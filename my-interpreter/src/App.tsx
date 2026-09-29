@@ -20,6 +20,7 @@ import {
 } from './api';
 import { requestWakeLock, releaseWakeLock } from './wakeLock';
 import { extractNewSuffix, isDuplicateSegment } from './textMerge';
+import { useSpeechPlayer } from './useSpeechPlayer';
 import { APP_UPDATE_EVENT, getAppBuildTime, getAppVersionLabel } from './appVersion';
 import {
   PARALLEL_WORKERS,
@@ -124,6 +125,20 @@ function glossaryEntriesToText(entries: GlossaryEntry[]): string {
     .join('\n');
 }
 
+/** Spoken-order version of the minutes: headline items first, full record last. */
+function buildMinutesSpeechText(result: MeetingMinutesResult): string {
+  const numbered = (items: string[]) => items.map((p, i) => `${i + 1}. ${p}`).join(' ');
+  const parts: string[] = ['Meeting minutes.'];
+  if (result.executiveSummary.trim()) parts.push(`Executive summary. ${result.executiveSummary.trim()}`);
+  if (result.keyPoints?.length) parts.push(`Key points. ${numbered(result.keyPoints)}`);
+  if (result.decisions.length) parts.push(`Decisions. ${numbered(result.decisions)}`);
+  if (result.actionItems.length) parts.push(`Action items. ${numbered(result.actionItems)}`);
+  if (result.openQuestions.length) parts.push(`Open questions. ${numbered(result.openQuestions)}`);
+  if (result.chronologicalRecord.trim()) parts.push(`Full chronological record. ${result.chronologicalRecord.trim()}`);
+  parts.push('End of meeting minutes.');
+  return parts.join('\n');
+}
+
 function formatMinutesDownload(result: MeetingMinutesResult): string {
   const lines = [
     'MEETING MINUTES',
@@ -162,6 +177,21 @@ function App() {
       message,
     });
   }, []);
+
+  const {
+    status: speechStatus,
+    activeSource: speechSource,
+    toggle: toggleSpeech,
+    stop: stopSpeech,
+  } = useSpeechPlayer(
+    useCallback(
+      (msg: string) => {
+        setError(msg);
+        pushErrorLog('error', `Read aloud: ${msg}`);
+      },
+      [pushErrorLog],
+    ),
+  );
 
   const [profiles, setProfiles] = useState<ScenarioProfile[]>(loadProfiles);
   const [activeProfileId, setActiveProfileId] = useState<string>(() => loadActiveProfileId(profiles));
@@ -847,6 +877,7 @@ function App() {
     setMinutesResult(null);
     setMinutesStatus('idle');
     setMinutesError(null);
+    stopSpeech();
     if (mode === 'rooted_android' && !loopbackDeviceId.trim()) {
       const msg = 'Enter a loopback device ID for Rooted Android, or switch to Face-to-Face (Mic) mode.';
       setError(msg);
@@ -1130,7 +1161,7 @@ function App() {
       setError(msg);
       pushErrorLog('error', `Start capture: ${msg}`);
     }
-  }, [mode, loopbackDeviceId, uploadFile, uploadMinutesOnly, pushErrorLog, enqueueSegment, drainSegmentQueue, finishUploadSession]);
+  }, [mode, loopbackDeviceId, uploadFile, uploadMinutesOnly, pushErrorLog, enqueueSegment, drainSegmentQueue, finishUploadSession, stopSpeech]);
 
   const stopInterpretation = useCallback(() => {
     stopCaptureRef.current?.();
@@ -1555,9 +1586,26 @@ function App() {
               </motion.button>
               <motion.button
                 type="button"
+                className={`app__btn ${speechSource === 'script' && speechStatus !== 'idle' ? 'app__btn--stop' : 'app__btn--listen'}`}
+                onClick={() => {
+                  const scriptText = translationSegments.map((s) => s.text.trim()).filter(Boolean).join('\n');
+                  toggleSpeech('script', scriptText);
+                }}
+                whileTap={{ scale: 0.98 }}
+                title="Read the full English translation aloud so you can listen while doing other work."
+              >
+                {speechSource === 'script' && speechStatus === 'loading'
+                  ? 'Preparing audio…'
+                  : speechSource === 'script' && speechStatus === 'playing'
+                    ? 'Stop reading'
+                    : 'Read translation aloud'}
+              </motion.button>
+              <motion.button
+                type="button"
                 className="app__btn app__btn--secondary"
                 disabled={minutesStatus === 'loading'}
                 onClick={() => {
+                  stopSpeech();
                   setTranslationSegments([]);
                   setMinutesStatus('idle');
                   setMinutesResult(null);
@@ -1654,6 +1702,18 @@ function App() {
 
               <button
                 type="button"
+                className={`app__btn ${speechSource === 'minutes' && speechStatus !== 'idle' ? 'app__btn--stop' : 'app__btn--listen'}`}
+                onClick={() => toggleSpeech('minutes', buildMinutesSpeechText(minutesResult))}
+                title="Read the summary, decisions, action items and full record aloud so you can listen while doing other work."
+              >
+                {speechSource === 'minutes' && speechStatus === 'loading'
+                  ? 'Preparing audio…'
+                  : speechSource === 'minutes' && speechStatus === 'playing'
+                    ? 'Stop reading'
+                    : 'Read minutes aloud'}
+              </button>
+              <button
+                type="button"
                 className="app__btn app__btn--secondary app__clean-download"
                 onClick={() => {
                   const blob = new Blob([formatMinutesDownload(minutesResult)], { type: 'text/plain;charset=utf-8' });
@@ -1670,6 +1730,7 @@ function App() {
                 type="button"
                 className="app__btn app__btn--secondary"
                 onClick={() => {
+                  stopSpeech();
                   setMinutesStatus('idle');
                   setMinutesResult(null);
                 }}

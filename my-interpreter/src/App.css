@@ -302,6 +302,15 @@
   background: #b91c1c;
 }
 
+.app__btn--listen {
+  background: #047857;
+  color: white;
+}
+
+.app__btn--listen:hover {
+  background: #065f46;
+}
+
 .app__btn--secondary {
   background: #6b7280;
   color: #ffffff;

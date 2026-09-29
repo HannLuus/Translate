@@ -313,6 +313,28 @@ function normalizeMinutes(data: Partial<MeetingMinutesResult>): MeetingMinutesRe
   };
 }
 
+/**
+ * POST /functions/v1/speak – synthesize speech for read-aloud (meeting minutes, scripts).
+ * Callers chunk long text client-side; the server caps each request at ~4500 bytes.
+ */
+export async function speakText(text: string, language: 'en-US' | 'my-MM' = 'en-US'): Promise<string | null> {
+  const res = await fetchWithTimeout(
+    `${API_BASE}/speak`,
+    {
+      method: 'POST',
+      headers: baseHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ text, language }),
+    },
+    FETCH_TIMEOUT_MS.default,
+  );
+  if (!res.ok) {
+    const raw = await res.text();
+    throw new Error(formatApiErrorMessage(res.status, raw, 'Read aloud failed'));
+  }
+  const data = (await res.json()) as { audioBase64?: string | null };
+  return data.audioBase64 ?? null;
+}
+
 export interface ResponseAudioResult {
   englishText: string;
   burmeseText: string;

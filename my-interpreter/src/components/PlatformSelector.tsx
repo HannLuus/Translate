@@ -1,12 +1,11 @@
 import { useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Monitor, Smartphone, Mic, Upload, CheckCircle2, CircleDot } from 'lucide-react';
+import { Monitor, Mic, Upload, CheckCircle2, CircleDot } from 'lucide-react';
 import type { CaptureMode } from '../types';
 
 const MODES: { id: CaptureMode; label: string; icon: typeof Monitor }[] = [
   { id: 'record_meeting', label: 'Record meeting (Teams)', icon: CircleDot },
   { id: 'desktop', label: 'Desktop (Work PC)', icon: Monitor },
-  { id: 'rooted_android', label: 'Rooted Android', icon: Smartphone },
   { id: 'face_to_face', label: 'Face-to-Face (Mic)', icon: Mic },
   { id: 'upload_recording', label: 'From file', icon: Upload },
 ];

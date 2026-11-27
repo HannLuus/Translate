@@ -71,7 +71,6 @@ function normalizeStoredMode(stored: string | null): CaptureMode {
   if (
     stored === 'desktop' ||
     stored === 'record_meeting' ||
-    stored === 'rooted_android' ||
     stored === 'face_to_face' ||
     stored === 'upload_recording'
   ) {

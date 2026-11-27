@@ -8,6 +8,9 @@ import { errorCode, PCM_BYTES_PER_SECOND, recordUsage } from './usage.ts';
 export type { SttAlternative, SttResult } from './sttTypes.ts';
 
 const SPEECH_REGION = 'asia-southeast1';
+/** After ElevenLabs says quota_exceeded, go straight to Google for this long. */
+const ELEVENLABS_QUOTA_PAUSE_MS = 15 * 60 * 1000;
+let elevenLabsPausedUntil = 0;
 const SAMPLE_RATE_HZ = 16000;
 const BYTES_PER_SAMPLE = 2;
 const BYTES_PER_SECOND = SAMPLE_RATE_HZ * BYTES_PER_SAMPLE;
@@ -210,15 +213,19 @@ export async function transcribeBurmeseDetailed(
 
   // Primary path (WhisperWarp-proven): ElevenLabs Scribe for Myanmar Unicode Burmese.
   const seconds = audioBytes.length / PCM_BYTES_PER_SECOND;
-  if (!options?.forceGoogle && Deno.env.get('ELEVENLABS_API_KEY')) {
+  if (!options?.forceGoogle && Deno.env.get('ELEVENLABS_API_KEY') && Date.now() >= elevenLabsPausedUntil) {
     try {
       const scribe = await transcribeBurmeseElevenLabs(audioBytes, meetingContext);
       recordUsage({ provider: 'elevenlabs', op: 'stt', audio_seconds: seconds, ok: true,
         detail: { empty: !scribe.transcript } });
       if (scribe.transcript) return scribe;
     } catch (err) {
-      recordUsage({ provider: 'elevenlabs', op: 'stt', audio_seconds: seconds, ok: false,
-        error_code: errorCode(err) });
+      const code = errorCode(err);
+      recordUsage({ provider: 'elevenlabs', op: 'stt', audio_seconds: seconds, ok: false, error_code: code });
+      if (code === 'quota_exceeded') {
+        // Out of credits: stop paying a wasted round trip on every segment for a while.
+        elevenLabsPausedUntil = Date.now() + ELEVENLABS_QUOTA_PAUSE_MS;
+      }
       console.warn('[STT] ElevenLabs Scribe failed, falling back to Google Chirp:', err);
     }
   }
@@ -264,7 +271,7 @@ export async function refineBurmeseTranscription(
     return primary;
   }
 
-  if (Deno.env.get('ELEVENLABS_API_KEY')) {
+  if (Deno.env.get('ELEVENLABS_API_KEY') && Date.now() >= elevenLabsPausedUntil) {
     const seconds = audioBytes.length / PCM_BYTES_PER_SECOND;
     try {
       const refined = await transcribeBurmeseElevenLabs(audioBytes, meetingContext);

@@ -1,5 +1,6 @@
 import { getAccessToken, getProjectId } from './googleAuth.ts';
 import type { InterpretDiagnostics } from './metrics.ts';
+import { recordUsage } from './usage.ts';
 import {
   applyTermLock,
   buildTerminologyPrompt,
@@ -224,6 +225,7 @@ async function vertexGenerateContent(
   if (!res.ok) {
     const errText = await res.text();
     const apiLabel = apiKey ? 'Gemini API' : 'Vertex AI';
+    recordUsage({ provider: 'gemini', op: 'generate', ok: false, error_code: `http_${res.status}` });
     throw new Error(`${apiLabel} error ${res.status}: ${errText}`);
   }
 
@@ -232,6 +234,20 @@ async function vertexGenerateContent(
   const candidate = data.candidates?.[0];
   const finishReason = candidate?.finishReason;
   const text = candidate?.content?.parts?.[0]?.text ?? '';
+  const um = (data as { usageMetadata?: Record<string, number> }).usageMetadata ?? {};
+  recordUsage({
+    provider: 'gemini',
+    op: 'generate',
+    ok: !blockReason && (finishReason === 'STOP' || (finishReason === 'MAX_TOKENS' && !!text)),
+    error_code: blockReason ?? (finishReason && finishReason !== 'STOP' ? finishReason : null),
+    detail: {
+      model: apiKey ? GEMINI_DEV_MODEL : VERTEX_MODEL,
+      in_tokens: um.promptTokenCount ?? null,
+      out_tokens: um.candidatesTokenCount ?? null,
+      thinking_tokens: um.thoughtsTokenCount ?? null,
+      empty: !text,
+    },
+  });
 
   return { text: text.trim(), blockReason, finishReason };
 }

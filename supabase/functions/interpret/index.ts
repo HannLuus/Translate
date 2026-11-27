@@ -1,5 +1,6 @@
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { transcribeAndTranslateAudio } from '../_shared/gemini.ts';
+import { decodeImaAdpcmToPcm, IMA_ADPCM_CODEC } from '../_shared/imaAdpcm.ts';
 import { createDiagnostics, logInterpretMetrics } from '../_shared/metrics.ts';
 import { transcribeEnglish } from '../_shared/speech.ts';
 import { synthesizeSpeech } from '../_shared/tts.ts';
@@ -98,6 +99,8 @@ Deno.serve(async (req) => {
     if (contentType.includes('application/json')) {
       const body = await req.json() as {
         audioBase64?: string;
+        audioCodec?: string;
+        sampleCount?: number;
         meetingContext?: string | null;
         termLock?: unknown;
         recentContext?: unknown;
@@ -111,6 +114,11 @@ Deno.serve(async (req) => {
         );
       }
       audioBytes = base64ToBytes(body.audioBase64);
+      if (body.audioCodec === IMA_ADPCM_CODEC) {
+        const declared = typeof body.sampleCount === 'number' ? Math.floor(body.sampleCount) : audioBytes.length * 2;
+        const sampleCount = Math.max(0, Math.min(declared, 16000 * 180));
+        audioBytes = decodeImaAdpcmToPcm(audioBytes, sampleCount);
+      }
       meetingContext = typeof body.meetingContext === 'string' ? body.meetingContext : null;
       termLock = parseTermLock(body.termLock);
       recentContext = parseRecentContext(body.recentContext);

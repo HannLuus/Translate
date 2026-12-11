@@ -57,7 +57,7 @@ else
 fi
 
 echo "==> Restarting edge-runtime + Kong"
-remote "sudo docker restart supabasetranslate-functions-1 supabasetranslate-kong-1 >/dev/null"
+remote "sudo docker restart supabasetranslate-functions-1 supabasetranslate-api-gw-1 >/dev/null"
 remote "sleep 4; curl -fsS https://translate.lucas-dev-server.tech/functions/v1/health; echo"
 
 echo "==> Deploy complete"

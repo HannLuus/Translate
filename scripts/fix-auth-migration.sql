@@ -1,0 +1,1 @@
+INSERT INTO auth.schema_migrations (version) VALUES ('20250731150234') ON CONFLICT DO NOTHING;

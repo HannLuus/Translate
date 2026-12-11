@@ -22,6 +22,17 @@ import { requestWakeLock, releaseWakeLock } from './wakeLock';
 import { extractNewSuffix, isDuplicateSegment } from './textMerge';
 import { useSpeechPlayer } from './useSpeechPlayer';
 import { APP_UPDATE_EVENT, getAppBuildTime, getAppVersionLabel } from './appVersion';
+import { AuthScreen } from './components/AuthScreen';
+import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
+import { CompleteProfile } from './components/CompleteProfile';
+import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
+import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { buildMinutesSpeechText, formatMinutesDownload } from './lib/meetingFormat';
+import { consumeRecordingSeconds, getRecordingBalanceSeconds } from './lib/supabase';
+import { createSavedMeeting, updateSavedMeeting } from './services/meetingsDb';
+import { readUserPref, writeUserPref } from './lib/userLocalPrefs';
+import { loadWorkspaceForUser, upsertInterpreterWorkspace } from './services/interpreterWorkspaceDb';
 import {
   PARALLEL_WORKERS,
   MAX_SEGMENT_ATTEMPTS,
@@ -55,12 +66,12 @@ function mergeSegmentText(candidate: string, lastLine: string): string | null {
 }
 
 const MODE_STORAGE_KEY = 'interpreter-capture-mode';
-const LOOPBACK_STORAGE_KEY = 'interpreter-loopback-device-id';
 const TESTING_MODE_STORAGE_KEY = 'interpreter-testing-mode';
-const USE_GLOSSARY_BRIEFING_STORAGE_KEY = 'interpreter-use-glossary-briefing';
-const SCENARIO_PROFILES_KEY = 'interpreter-scenario-profiles';
-const ACTIVE_PROFILE_ID_KEY = 'interpreter-active-profile-id';
 const UPLOAD_MINUTES_ONLY_KEY = 'interpreter-upload-minutes-only';
+
+const EMPTY_PROFILES: ScenarioProfile[] = [
+  { id: 'profile-default', name: 'My scenario', briefing: '', glossary: [], createdAt: 0 },
+];
 
 function isMinutesOnlyMode(mode: CaptureMode, uploadMinutesOnly: boolean): boolean {
   return mode === 'record_meeting' || (mode === 'upload_recording' && uploadMinutesOnly);
@@ -68,10 +79,10 @@ function isMinutesOnlyMode(mode: CaptureMode, uploadMinutesOnly: boolean): boole
 
 function normalizeStoredMode(stored: string | null): CaptureMode {
   if (stored === 'english_meeting') return 'record_meeting';
+  if (stored === 'rooted_android') return 'face_to_face';
   if (
     stored === 'desktop' ||
     stored === 'record_meeting' ||
-    stored === 'rooted_android' ||
     stored === 'face_to_face' ||
     stored === 'upload_recording'
   ) {
@@ -82,42 +93,6 @@ function normalizeStoredMode(stored: string | null): CaptureMode {
 
 type ErrorLogEntry = { timestamp: string; type: string; message: string };
 
-function parseLegacyGlossary(raw: string): GlossaryEntry[] {
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.every((e) => e && typeof e.term === 'string' && typeof e.meaning === 'string')) {
-      return parsed.map((e) => ({ id: e.id ?? Date.now() + Math.random(), term: e.term.trim(), meaning: e.meaning.trim() }));
-    }
-  } catch { /* fall through */ }
-  const entries: GlossaryEntry[] = [];
-  const lines = raw.split(/[\n,;]/).map((s) => s.trim()).filter(Boolean);
-  for (const line of lines) {
-    const match = line.match(/^(.+?)\s*[=:]\s*(.+)$/);
-    if (match) entries.push({ id: Date.now() + Math.random(), term: match[1].trim(), meaning: match[2].trim() });
-  }
-  return entries;
-}
-
-function loadProfiles(): ScenarioProfile[] {
-  const stored = localStorage.getItem(SCENARIO_PROFILES_KEY);
-  if (stored) {
-    try {
-      const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed as ScenarioProfile[];
-    } catch { /* fall through */ }
-  }
-  const oldBriefing = localStorage.getItem('interpreter-meeting-context') ?? '';
-  const oldGlossaryRaw = localStorage.getItem('interpreter-permanent-glossary');
-  const oldGlossary: GlossaryEntry[] = oldGlossaryRaw ? parseLegacyGlossary(oldGlossaryRaw) : [];
-  return [{ id: 'profile-default', name: 'My Default', briefing: oldBriefing, glossary: oldGlossary, createdAt: Date.now() }];
-}
-
-function loadActiveProfileId(profiles: ScenarioProfile[]): string {
-  const stored = localStorage.getItem(ACTIVE_PROFILE_ID_KEY);
-  if (stored && profiles.find((p) => p.id === stored)) return stored;
-  return profiles[0].id;
-}
-
 function glossaryEntriesToText(entries: GlossaryEntry[]): string {
   return entries
     .filter((e) => e.term.trim() || e.meaning.trim())
@@ -125,49 +100,18 @@ function glossaryEntriesToText(entries: GlossaryEntry[]): string {
     .join('\n');
 }
 
-/** Spoken-order version of the minutes: headline items first, full record last. */
-function buildMinutesSpeechText(result: MeetingMinutesResult): string {
-  const numbered = (items: string[]) => items.map((p, i) => `${i + 1}. ${p}`).join(' ');
-  const parts: string[] = ['Meeting minutes.'];
-  if (result.executiveSummary.trim()) parts.push(`Executive summary. ${result.executiveSummary.trim()}`);
-  if (result.keyPoints?.length) parts.push(`Key points. ${numbered(result.keyPoints)}`);
-  if (result.decisions.length) parts.push(`Decisions. ${numbered(result.decisions)}`);
-  if (result.actionItems.length) parts.push(`Action items. ${numbered(result.actionItems)}`);
-  if (result.openQuestions.length) parts.push(`Open questions. ${numbered(result.openQuestions)}`);
-  if (result.chronologicalRecord.trim()) parts.push(`Full chronological record. ${result.chronologicalRecord.trim()}`);
-  parts.push('End of meeting minutes.');
-  return parts.join('\n');
-}
-
-function formatMinutesDownload(result: MeetingMinutesResult): string {
-  const lines = [
-    'MEETING MINUTES',
-    `Generated: ${new Date().toISOString()}`,
-    '',
-    '## Executive summary',
-    result.executiveSummary || '(none)',
-    '',
-    '## Chronological record',
-    result.chronologicalRecord || '(none)',
-    '',
-    '## Decisions',
-    ...(result.decisions.length ? result.decisions.map((d) => `- ${d}`) : ['(none)']),
-    '',
-    '## Action items',
-    ...(result.actionItems.length ? result.actionItems.map((d) => `- ${d}`) : ['(none)']),
-    '',
-    '## Open questions',
-    ...(result.openQuestions.length ? result.openQuestions.map((d) => `- ${d}`) : ['(none)']),
-    '',
-    '## Key points',
-    ...(result.keyPoints?.length
-      ? result.keyPoints.map((d) => `- ${d}`)
-      : ['(none)']),
-  ];
-  return lines.join('\n');
-}
-
-function App() {
+function InterpreterApp() {
+  const {
+    user,
+    profile,
+    balanceSeconds,
+    refreshBalance,
+    signOut,
+  } = useAuth();
+  const [showBooking, setShowBooking] = useState(false);
+  const [showSavedMeetings, setShowSavedMeetings] = useState(false);
+  const savedMeetingIdRef = useRef<string | null>(null);
+  const recordingSecondsUsedRef = useRef(0);
   const errorLogRef = useRef<ErrorLogEntry[]>([]);
 
   const pushErrorLog = useCallback((type: string, message: string) => {
@@ -177,6 +121,25 @@ function App() {
       message,
     });
   }, []);
+
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+
+  const persistSavedMeeting = useCallback(
+    async (patch: Parameters<typeof updateSavedMeeting>[1]) => {
+      const id = savedMeetingIdRef.current;
+      if (!id) return;
+      try {
+        await updateSavedMeeting(id, {
+          recording_seconds_used: recordingSecondsUsedRef.current,
+          ...patch,
+        });
+      } catch (e) {
+        pushErrorLog('warn', `Save meeting: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    [pushErrorLog],
+  );
 
   const {
     status: speechStatus,
@@ -193,8 +156,9 @@ function App() {
     ),
   );
 
-  const [profiles, setProfiles] = useState<ScenarioProfile[]>(loadProfiles);
-  const [activeProfileId, setActiveProfileId] = useState<string>(() => loadActiveProfileId(profiles));
+  const [profiles, setProfiles] = useState<ScenarioProfile[]>(EMPTY_PROFILES);
+  const [activeProfileId, setActiveProfileId] = useState<string>('profile-default');
+  const [workspaceReady, setWorkspaceReady] = useState(false);
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const appVersionLabel = getAppVersionLabel();
@@ -206,25 +170,13 @@ function App() {
     return () => window.removeEventListener(APP_UPDATE_EVENT, onUpdate);
   }, []);
 
-  const [useGlossaryAndBriefing, setUseGlossaryAndBriefing] = useState(() => {
-    const stored = localStorage.getItem(USE_GLOSSARY_BRIEFING_STORAGE_KEY);
-    return stored !== '0';
-  });
+  const [useGlossaryAndBriefing, setUseGlossaryAndBriefing] = useState(true);
 
-  const [mode, setMode] = useState<CaptureMode>(() => normalizeStoredMode(localStorage.getItem(MODE_STORAGE_KEY)));
-  const [uploadMinutesOnly, setUploadMinutesOnly] = useState(() => {
-    const stored = localStorage.getItem(UPLOAD_MINUTES_ONLY_KEY);
-    if (stored != null) return stored === '1';
-    return localStorage.getItem('interpreter-upload-english-only') === '1';
-  });
-  const [loopbackDeviceId, setLoopbackDeviceId] = useState(() => {
-    return localStorage.getItem(LOOPBACK_STORAGE_KEY) ?? '';
-  });
+  const [mode, setMode] = useState<CaptureMode>('face_to_face');
+  const [uploadMinutesOnly, setUploadMinutesOnly] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [testingMode, setTestingMode] = useState(() => {
-    const stored = localStorage.getItem(TESTING_MODE_STORAGE_KEY);
-    return stored !== '0';
-  });
+  const [testingMode, setTestingMode] = useState(true);
+  const prevUserIdRef = useRef<string | null>(null);
   const [permissionState, setPermissionState] = useState<PermissionState>({
     tabAudio: 'unknown',
     microphone: 'unknown',
@@ -236,6 +188,24 @@ function App() {
   const [playResponseTtsEnabled, setPlayResponseTtsEnabled] = useState(false);
   const [active, setActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void completePaypalReturnIfNeeded().then((msg) => {
+      if (msg) {
+        setError(msg);
+        void refreshBalance();
+      }
+    });
+  }, [refreshBalance]);
+
+  useEffect(() => {
+    if (!savedMeetingIdRef.current || translationSegments.length === 0) return;
+    const t = window.setTimeout(() => {
+      void persistSavedMeeting({ segments: translationSegments });
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [translationSegments, persistSavedMeeting]);
+
   const [backendStatus, setBackendStatus] = useState<'unknown' | 'ok' | 'unreachable'>('unknown');
   const [backendError, setBackendError] = useState<string | null>(null);
   const [captureStream, setCaptureStream] = useState<MediaStream | null>(null);
@@ -338,26 +308,78 @@ function App() {
   }, [active]);
 
   useEffect(() => {
-    localStorage.setItem(MODE_STORAGE_KEY, mode);
-  }, [mode]);
+    const uid = user?.id;
+    if (!uid) return;
+    writeUserPref(uid, MODE_STORAGE_KEY, mode);
+  }, [user?.id, mode]);
   useEffect(() => {
-    localStorage.setItem(LOOPBACK_STORAGE_KEY, loopbackDeviceId);
-  }, [loopbackDeviceId]);
+    const uid = user?.id;
+    if (!uid) return;
+    writeUserPref(uid, TESTING_MODE_STORAGE_KEY, testingMode ? '1' : '0');
+  }, [user?.id, testingMode]);
   useEffect(() => {
-    localStorage.setItem(TESTING_MODE_STORAGE_KEY, testingMode ? '1' : '0');
-  }, [testingMode]);
+    const uid = user?.id;
+    if (!uid) return;
+    writeUserPref(uid, UPLOAD_MINUTES_ONLY_KEY, uploadMinutesOnly ? '1' : '0');
+  }, [user?.id, uploadMinutesOnly]);
+
   useEffect(() => {
-    localStorage.setItem(SCENARIO_PROFILES_KEY, JSON.stringify(profiles));
-  }, [profiles]);
+    const uid = user?.id ?? null;
+    const prev = prevUserIdRef.current;
+    if (prev && prev !== uid) {
+      void clearAllSegments();
+    }
+    prevUserIdRef.current = uid;
+
+    if (!uid) return;
+    setMode(normalizeStoredMode(readUserPref(uid, MODE_STORAGE_KEY)));
+    const uploadPref = readUserPref(uid, UPLOAD_MINUTES_ONLY_KEY);
+    if (uploadPref != null) {
+      setUploadMinutesOnly(uploadPref === '1');
+    } else {
+      setUploadMinutesOnly(localStorage.getItem('interpreter-upload-english-only') === '1');
+    }
+    const testingPref = readUserPref(uid, TESTING_MODE_STORAGE_KEY);
+    setTestingMode(testingPref !== '0');
+  }, [user?.id]);
+
   useEffect(() => {
-    localStorage.setItem(ACTIVE_PROFILE_ID_KEY, activeProfileId);
-  }, [activeProfileId]);
+    const uid = user?.id;
+    if (!uid) return;
+    let cancelled = false;
+    setWorkspaceReady(false);
+    void loadWorkspaceForUser(uid)
+      .then((ws) => {
+        if (cancelled) return;
+        setProfiles(ws.scenario_profiles);
+        setActiveProfileId(ws.active_scenario_id ?? ws.scenario_profiles[0]?.id ?? 'profile-default');
+        setUseGlossaryAndBriefing(ws.use_glossary_briefing);
+        setWorkspaceReady(true);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        pushErrorLog('error', `Could not load your scenario profiles: ${e instanceof Error ? e.message : String(e)}`);
+        setWorkspaceReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, pushErrorLog]);
+
   useEffect(() => {
-    localStorage.setItem(USE_GLOSSARY_BRIEFING_STORAGE_KEY, useGlossaryAndBriefing ? '1' : '0');
-  }, [useGlossaryAndBriefing]);
-  useEffect(() => {
-    localStorage.setItem(UPLOAD_MINUTES_ONLY_KEY, uploadMinutesOnly ? '1' : '0');
-  }, [uploadMinutesOnly]);
+    const uid = user?.id;
+    if (!uid || !workspaceReady) return;
+    const t = window.setTimeout(() => {
+      void upsertInterpreterWorkspace(uid, {
+        scenario_profiles: profiles,
+        active_scenario_id: activeProfileId,
+        use_glossary_briefing: useGlossaryAndBriefing,
+      }).catch((e) => {
+        pushErrorLog('warn', `Could not save scenario profiles: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [user?.id, workspaceReady, profiles, activeProfileId, useGlossaryAndBriefing, pushErrorLog]);
 
   const minutesOnlySession = isMinutesOnlyMode(mode, uploadMinutesOnly);
 
@@ -585,6 +607,25 @@ function App() {
           attempts: job.attempts,
           revision: job.revision,
         });
+        const prof = profileRef.current;
+        if (prof && !prof.is_owner && job.durationMs > 0) {
+          const sec = job.durationMs / 1000;
+          recordingSecondsUsedRef.current += sec;
+          try {
+            const consumed = await consumeRecordingSeconds(sec);
+            void refreshBalance();
+            if (consumed.ok === false) {
+              setError(
+                'Recording balance used up. Book more time before your next meeting.',
+              );
+            }
+          } catch (consumeErr) {
+            pushErrorLog(
+              'warn',
+              `Balance consume failed: ${consumeErr instanceof Error ? consumeErr.message : String(consumeErr)}`,
+            );
+          }
+        }
         if (!minutesOnlyRef.current) flushOrderedDisplay();
         bumpQueueUi();
         return;
@@ -626,7 +667,7 @@ function App() {
       await persistJob(job);
       bumpQueueUi();
     }
-  }, [persistJob, bumpQueueUi, playTts, flushOrderedDisplay, pushErrorLog, upsertTranslation]);
+  }, [persistJob, bumpQueueUi, playTts, flushOrderedDisplay, pushErrorLog, upsertTranslation, refreshBalance]);
 
   const finishUploadSession = useCallback(() => {
     isUploadSessionRef.current = false;
@@ -662,6 +703,7 @@ function App() {
       setMinutesResult(result);
       setMinutesStatus('success');
       setSessionStatusLine('Meeting minutes ready');
+      void persistSavedMeeting({ minutes: result });
       return true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Meeting minutes failed';
@@ -671,7 +713,7 @@ function App() {
       pushErrorLog('error', `Meeting minutes: ${msg}`);
       return false;
     }
-  }, [pushErrorLog]);
+  }, [pushErrorLog, persistSavedMeeting]);
 
   const drainSegmentQueue = useCallback(async () => {
     if (drainRunningRef.current) return;
@@ -878,12 +920,6 @@ function App() {
     setMinutesStatus('idle');
     setMinutesError(null);
     stopSpeech();
-    if (mode === 'rooted_android' && !loopbackDeviceId.trim()) {
-      const msg = 'Enter a loopback device ID for Rooted Android, or switch to Face-to-Face (Mic) mode.';
-      setError(msg);
-      pushErrorLog('error', msg);
-      return;
-    }
     if (mode === 'upload_recording' && !uploadFile) {
       const msg = 'Choose a meeting recording file before starting.';
       setError(msg);
@@ -893,6 +929,18 @@ function App() {
     if (drainRunningRef.current || activeWorkersRef.current > 0) {
       setError('Still finishing the previous session’s translations. Wait a moment, then Start again.');
       return;
+    }
+    if (profileRef.current && !profileRef.current.is_owner) {
+      try {
+        const bal = await getRecordingBalanceSeconds();
+        if (bal <= 0) {
+          setError('No recording time left. Book more hours before starting.');
+          return;
+        }
+      } catch {
+        setError('Could not check your recording balance. Try again.');
+        return;
+      }
     }
     try {
       // Invalidate any leftover async work from a prior session.
@@ -915,6 +963,20 @@ function App() {
       uploadSegmentTotalRef.current = 0;
       uploadSessionGenRef.current = null;
       setUploadOutcome(null);
+
+      recordingSecondsUsedRef.current = 0;
+      savedMeetingIdRef.current = null;
+      try {
+        savedMeetingIdRef.current = await createSavedMeeting(
+          `Meeting ${new Date().toLocaleString()}`,
+          mode,
+        );
+      } catch (e) {
+        pushErrorLog(
+          'warn',
+          `Could not create saved meeting row: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
 
       const sessionId = `session-${Date.now()}`;
       sessionIdRef.current = sessionId;
@@ -1097,10 +1159,7 @@ function App() {
         return;
       }
 
-      const stream = await getCaptureStream(
-        mode,
-        mode === 'rooted_android' ? loopbackDeviceId.trim() || undefined : undefined
-      );
+      const stream = await getCaptureStream(mode);
       setCaptureStream(stream);
       isUploadSessionRef.current = false;
       setActive(true);
@@ -1161,7 +1220,7 @@ function App() {
       setError(msg);
       pushErrorLog('error', `Start capture: ${msg}`);
     }
-  }, [mode, loopbackDeviceId, uploadFile, uploadMinutesOnly, pushErrorLog, enqueueSegment, drainSegmentQueue, finishUploadSession, stopSpeech]);
+  }, [mode, uploadFile, uploadMinutesOnly, pushErrorLog, enqueueSegment, drainSegmentQueue, finishUploadSession, stopSpeech]);
 
   const stopInterpretation = useCallback(() => {
     stopCaptureRef.current?.();
@@ -1265,6 +1324,34 @@ function App() {
             )}
           </p>
         </div>
+        {profile && (
+          <div className="app__account-bar">
+            {profile.is_owner ? (
+              <span className="app__account-badge">Owner — unlimited</span>
+            ) : (
+              <span className="app__account-balance">
+                Recording time:{' '}
+                {balanceSeconds != null
+                  ? `${Math.max(0, Math.floor(balanceSeconds / 60))} min`
+                  : '…'}
+              </span>
+            )}
+            {!profile.is_owner && (
+              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowBooking(true)}>
+                Book time
+              </button>
+            )}
+            <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowSavedMeetings(true)}>
+              Saved meetings
+            </button>
+            <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
+        )}
+        {profile?.is_owner && (
+          <OwnerConfirmPanel onConfirmed={() => void refreshBalance()} />
+        )}
         {mode !== 'upload_recording' && (
           <PermissionChecker
             permissionState={permissionState}
@@ -1280,8 +1367,6 @@ function App() {
             <PlatformSelector
               mode={mode}
               onModeChange={setMode}
-              loopbackDeviceId={loopbackDeviceId}
-              onLoopbackDeviceIdChange={setLoopbackDeviceId}
               uploadFile={uploadFile}
               onUploadFileChange={(file) => {
                 setUploadFile(file);
@@ -1573,6 +1658,7 @@ function App() {
                     );
                     setMinutesResult(result);
                     setMinutesStatus('success');
+                    void persistSavedMeeting({ minutes: result });
                   } catch (e) {
                     const msg = e instanceof Error ? e.message : 'Meeting minutes failed';
                     setMinutesError(msg);
@@ -1742,6 +1828,22 @@ function App() {
         </section>
       </main>
 
+      {showBooking && profile && !profile.is_owner && (
+        <div className="app__modal-backdrop">
+          <BookingPanel
+            profile={profile}
+            onBooked={() => void refreshBalance()}
+            onClose={() => setShowBooking(false)}
+          />
+        </div>
+      )}
+
+      {showSavedMeetings && (
+        <div className="app__modal-backdrop">
+          <SavedMeetingsPanel onClose={() => setShowSavedMeetings(false)} />
+        </div>
+      )}
+
       {error && (
         <motion.p
           className="app__error"
@@ -1764,4 +1866,24 @@ function App() {
   );
 }
 
-export default App;
+function AppGate() {
+  const { session, profile, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="auth-screen">
+        <p>Loading…</p>
+      </div>
+    );
+  }
+  if (!session) return <AuthScreen />;
+  if (!profile) return <CompleteProfile />;
+  return <InterpreterApp />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppGate />
+    </AuthProvider>
+  );
+}

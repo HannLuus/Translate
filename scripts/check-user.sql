@@ -1,0 +1,2 @@
+SELECT id, email, email_confirmed_at IS NOT NULL AS confirmed FROM auth.users WHERE email ILIKE 'hann.luus@gmail.com';
+SELECT id, is_owner, payer_region FROM public.profiles WHERE id IN (SELECT id FROM auth.users WHERE email ILIKE 'hann.luus@gmail.com');

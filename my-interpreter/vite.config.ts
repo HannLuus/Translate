@@ -39,7 +39,7 @@ export default defineConfig({
       manifest: {
         name: 'Burmese–English Interpreter',
         short_name: 'Interpreter',
-        description: 'Real-time Burmese to English interpreter with Tab Audio, Mic, and Rooted Android support',
+        description: 'Real-time Burmese to English interpreter with meeting, desktop, mic, and file upload',
         start_url: '/',
         display: 'standalone',
         background_color: '#242424',

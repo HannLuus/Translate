@@ -86,7 +86,12 @@ export function ScenarioProfilePanel({
 
   return (
     <details className="app__context-panel">
-      <summary>Scenario Profile &amp; Glossary</summary>
+      <summary>Scenario profile — glossary &amp; meeting briefing</summary>
+
+      <p className="app__context-privacy" role="note">
+        Profile name, glossary, and meeting briefing are saved to <strong>your account only</strong> (not
+        visible to other users). Each scenario profile has its own glossary and briefing text.
+      </p>
 
       <label
         className="app__glossary-use-toggle"
@@ -276,10 +281,10 @@ export function ScenarioProfilePanel({
 
       {/* Briefing */}
       <div className="app__context-group">
-        <label className="app__context-label">Meeting briefing</label>
+        <label className="app__context-label">Meeting briefing (this profile)</label>
         <p className="app__context-hint">
-          Context sent to the AI when interpretation starts (if toggle above is on). Changes save
-          automatically.
+          Company context, agenda, participants, and topics for this scenario. Sent to the AI with the
+          glossary when the toggle above is on. Saves to your account with this profile.
         </p>
         <textarea
           className="app__context-input"

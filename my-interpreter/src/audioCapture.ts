@@ -78,10 +78,7 @@ function tailFrames(frames: Int16Array[], count: number): Int16Array[] {
 // Stream capture
 // ---------------------------------------------------------------------------
 
-export async function getCaptureStream(
-  mode: CaptureMode,
-  loopbackDeviceId?: string
-): Promise<MediaStream> {
+export async function getCaptureStream(mode: CaptureMode): Promise<MediaStream> {
   if (mode === 'upload_recording') {
     throw new Error('Upload recording mode does not use live capture. Choose a file and Start.');
   }
@@ -96,11 +93,6 @@ export async function getCaptureStream(
   if (mode === 'record_meeting') {
     const { stream } = await getRecordMeetingCapture();
     return stream;
-  }
-  if (mode === 'rooted_android' && loopbackDeviceId) {
-    return navigator.mediaDevices.getUserMedia({
-      audio: { deviceId: { exact: loopbackDeviceId } },
-    });
   }
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },

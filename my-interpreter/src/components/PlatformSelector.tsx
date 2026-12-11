@@ -1,12 +1,11 @@
 import { useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Monitor, Smartphone, Mic, Upload, CheckCircle2, CircleDot } from 'lucide-react';
+import { Monitor, Mic, Upload, CheckCircle2, CircleDot } from 'lucide-react';
 import type { CaptureMode } from '../types';
 
 const MODES: { id: CaptureMode; label: string; icon: typeof Monitor }[] = [
   { id: 'record_meeting', label: 'Record meeting (Teams)', icon: CircleDot },
   { id: 'desktop', label: 'Desktop (Work PC)', icon: Monitor },
-  { id: 'rooted_android', label: 'Rooted Android', icon: Smartphone },
   { id: 'face_to_face', label: 'Face-to-Face (Mic)', icon: Mic },
   { id: 'upload_recording', label: 'From file', icon: Upload },
 ];
@@ -14,8 +13,6 @@ const MODES: { id: CaptureMode; label: string; icon: typeof Monitor }[] = [
 interface PlatformSelectorProps {
   mode: CaptureMode;
   onModeChange: (mode: CaptureMode) => void;
-  loopbackDeviceId: string;
-  onLoopbackDeviceIdChange: (id: string) => void;
   uploadFile: File | null;
   onUploadFileChange: (file: File | null) => void;
   uploadFileInputKey?: number;
@@ -27,8 +24,6 @@ interface PlatformSelectorProps {
 export function PlatformSelector({
   mode,
   onModeChange,
-  loopbackDeviceId,
-  onLoopbackDeviceIdChange,
   uploadFile,
   onUploadFileChange,
   uploadFileInputKey = 0,
@@ -62,32 +57,6 @@ export function PlatformSelector({
           When you click Start, allow <strong>screen/tab share with audio</strong> and your <strong>microphone</strong>.
           Headphones recommended so your voice is not picked up twice.
         </p>
-      )}
-      {mode === 'rooted_android' && (
-        <motion.div
-          className="platform-selector__loopback"
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
-        >
-          <label htmlFor="loopback-device-id">
-            Loopback device ID (paste from companion app or system settings)
-          </label>
-          <input
-            id="loopback-device-id"
-            type="text"
-            value={loopbackDeviceId}
-            onChange={(e) => onLoopbackDeviceIdChange(e.target.value)}
-            placeholder="e.g. default or device ID"
-            className="platform-selector__input"
-            disabled={disabled}
-          />
-          <p className="platform-selector__hint">
-            On rooted Android, use an app that exposes system audio as a virtual
-            device and paste its device ID here. Get the ID from your audio app
-            settings or <code>getUserMedia</code> device list.
-          </p>
-        </motion.div>
       )}
       {mode === 'upload_recording' && (
         <motion.div

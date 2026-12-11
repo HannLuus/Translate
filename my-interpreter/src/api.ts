@@ -1,3 +1,4 @@
+import { encodePcm16ToImaAdpcm, IMA_ADPCM_CODEC } from './imaAdpcm';
 import type {
   CleanSummarizeResult,
   InterpretDiagnostics,
@@ -20,7 +21,9 @@ const API_BASE = import.meta.env.DEV ? '/functions/v1' : `${SUPABASE_PROJECT_URL
  * The anon key is safe to be public (it's read-only by design in Supabase).
  * Override with VITE_SUPABASE_ANON_KEY in Vercel env vars if needed.
  */
-const SUPABASE_ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || 'sb_publishable_RZ_ZRT_WlrPdfxuAscHE0w_p96zEzI9';
+const SUPABASE_ANON_KEY =
+  import.meta.env?.VITE_SUPABASE_ANON_KEY ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzQ4OTk1MjAwLCJleHAiOjE5MDY3NjE2MDB9.jubwcM_kFYqzNNuiGBaWH3pyqb-25dpAnNuL_YYaYgM';
 
 function baseHeaders(extra?: Record<string, string>): Record<string, string> {
   return {
@@ -168,7 +171,8 @@ function capTermLock(termLock?: TermLockMap, maxEntries = 80): TermLockMap | und
 }
 
 /**
- * Batch interpret: ~1-minute PCM segment with context in JSON body (avoids header bloat / Kong CORS).
+ * Batch interpret: ~1-minute segment with context in JSON body (avoids header bloat / Kong CORS).
+ * PCM is IMA-ADPCM packed first so the upload is about a quarter of raw PCM.
  * TTS is only synthesized when wantTts is true (matches "Play translation aloud").
  */
 export async function interpretSegment(
@@ -179,8 +183,15 @@ export async function interpretSegment(
   wantTts = false,
   englishTranscribeOnly = false,
 ): Promise<InterpretResult> {
+  const packed = encodePcm16ToImaAdpcm(audioPcm16khz);
+  const packedBuffer = packed.bytes.buffer.slice(
+    packed.bytes.byteOffset,
+    packed.bytes.byteOffset + packed.bytes.byteLength,
+  ) as ArrayBuffer;
   const body = JSON.stringify({
-    audioBase64: arrayBufferToBase64(audioPcm16khz),
+    audioBase64: arrayBufferToBase64(packedBuffer),
+    audioCodec: IMA_ADPCM_CODEC,
+    sampleCount: packed.sampleCount,
     sampleRate: 16000,
     meetingContext: capMeetingContext(meetingContext),
     termLock: capTermLock(termLock) ?? {},

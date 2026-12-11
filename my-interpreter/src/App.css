@@ -831,6 +831,17 @@
   color: #475569;
 }
 
+.app__context-privacy {
+  font-size: 0.8rem;
+  color: #334155;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.5rem 0.65rem;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  line-height: 1.45;
+}
+
 .app__context-hint {
   font-size: 0.8rem;
   color: #64748b;
@@ -1341,6 +1352,311 @@
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.85; }
+}
+
+.auth-screen {
+  --auth-text: #0f172a;
+  --auth-muted: #475569;
+  --auth-surface: #ffffff;
+  --auth-border: #cbd5e1;
+  --auth-page-bg: #e2e8f0;
+
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  color: var(--auth-text);
+  background: var(--auth-page-bg);
+  box-sizing: border-box;
+}
+
+.auth-screen h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--auth-text);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 1.5rem;
+  border-radius: 12px;
+  background: var(--auth-surface);
+  border: 1px solid var(--auth-border);
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+  color: var(--auth-text);
+}
+
+.auth-card__title {
+  margin: 0 0 0.25rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--auth-text);
+}
+
+.auth-card__subtitle {
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  color: var(--auth-muted);
+  line-height: 1.45;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--auth-text);
+}
+
+.auth-field input {
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--auth-border);
+  background: #fff;
+  color: var(--auth-text);
+  font-size: 1rem;
+}
+
+.auth-field input:focus {
+  outline: 2px solid #4f46e5;
+  outline-offset: 1px;
+  border-color: #4f46e5;
+}
+
+.auth-region {
+  border: 1px solid var(--auth-border);
+  border-radius: 8px;
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--auth-text);
+}
+
+.auth-region legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
+}
+
+.auth-agreement {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  margin-bottom: 1rem;
+  color: var(--auth-muted);
+}
+
+.auth-message {
+  font-size: 0.9rem;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  margin: 0 0 0.75rem;
+}
+
+.auth-card__submit {
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.auth-forgot,
+.auth-switch button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #4338ca;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.auth-forgot:hover,
+.auth-switch button:hover {
+  color: #312e81;
+}
+
+.auth-switch {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--auth-muted);
+}
+
+.app__account-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.app__account-btn {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.app__account-badge {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.app__modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.booking-panel,
+.saved-meetings {
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.25rem;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+}
+
+.booking-panel__header,
+.saved-meetings .booking-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.booking-panel__close {
+  background: none;
+  border: none;
+  color: #475569;
+  font-size: 1.5rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.booking-panel__close:hover {
+  color: #0f172a;
+}
+
+.booking-panel__total {
+  font-size: 1.1rem;
+  margin: 0.75rem 0;
+}
+
+.booking-panel__hint {
+  font-size: 0.85rem;
+  color: #475569;
+  margin: 0.5rem 0;
+}
+
+.booking-panel__qrs {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.booking-panel__qrs img {
+  max-width: 160px;
+  border-radius: 8px;
+}
+
+.owner-confirm {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  font-size: 0.85rem;
+  color: #1e293b;
+}
+
+.owner-confirm__list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.owner-confirm__list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.saved-meetings__layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 720px) {
+  .saved-meetings {
+    width: min(900px, 100%);
+  }
+  .saved-meetings__layout {
+    grid-template-columns: 220px 1fr;
+  }
+}
+
+.saved-meetings__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.saved-meetings__item {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem;
+  margin-bottom: 0.35rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.saved-meetings__item--active {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+.saved-meetings__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.saved-meetings__delete {
+  margin-top: 0.5rem;
 }
 
 @media (prefers-color-scheme: light) {

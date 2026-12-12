@@ -65,11 +65,22 @@ export interface PermissionState {
 
 export type GlossaryEntry = { id: number; term: string; meaning: string };
 
+export type DirectoryCategory = 'person' | 'place' | 'branch';
+
+export type DirectoryEntry = {
+  id: number;
+  name: string;
+  category: DirectoryCategory;
+  notes?: string;
+  active: boolean;
+};
+
 export interface ScenarioProfile {
   id: string;
   name: string;
   briefing: string;
   glossary: GlossaryEntry[];
+  directory?: DirectoryEntry[];
   createdAt: number;
 }
 

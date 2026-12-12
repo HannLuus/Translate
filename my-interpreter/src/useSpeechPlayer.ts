@@ -76,13 +76,44 @@ type ChunkFetch = { b64?: string | null; error?: string };
  * chunk while the current one plays). A single shared instance means starting
  * one source (minutes / script) automatically stops the other.
  */
+export const SPEECH_SPEEDS = [1, 1.25, 1.5, 2] as const;
+export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
+
+const SPEED_STORAGE_KEY = 'tts_playback_rate';
+
+function loadSavedSpeed(): SpeechSpeed {
+  try {
+    const raw = Number(localStorage.getItem(SPEED_STORAGE_KEY));
+    if (SPEECH_SPEEDS.includes(raw as SpeechSpeed)) return raw as SpeechSpeed;
+  } catch {
+    /* ignore */
+  }
+  return 1;
+}
+
 export function useSpeechPlayer(onError?: (message: string) => void) {
   const [status, setStatus] = useState<SpeechPlayerStatus>('idle');
   const [activeSource, setActiveSource] = useState<string | null>(null);
+  const [playbackRate, setPlaybackRateState] = useState<SpeechSpeed>(loadSavedSpeed);
+  const playbackRateRef = useRef<SpeechSpeed>(playbackRate);
+  playbackRateRef.current = playbackRate;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const genRef = useRef(0);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+
+  const setPlaybackRate = useCallback((rate: SpeechSpeed) => {
+    setPlaybackRateState(rate);
+    playbackRateRef.current = rate;
+    try {
+      localStorage.setItem(SPEED_STORAGE_KEY, String(rate));
+    } catch {
+      /* ignore */
+    }
+    if (audioRef.current) {
+      audioRef.current.playbackRate = rate;
+    }
+  }, []);
 
   const stop = useCallback(() => {
     genRef.current += 1;
@@ -125,6 +156,8 @@ export function useSpeechPlayer(onError?: (message: string) => void) {
           setStatus('playing');
           await new Promise<void>((resolve) => {
             const audio = new Audio('data:audio/mp3;base64,' + result.b64);
+            audio.preservesPitch = true;
+            audio.playbackRate = playbackRateRef.current;
             audioRef.current = audio;
             audio.onended = () => resolve();
             audio.onerror = () => resolve();
@@ -167,5 +200,5 @@ export function useSpeechPlayer(onError?: (message: string) => void) {
     [],
   );
 
-  return { status, activeSource, toggle, stop };
+  return { status, activeSource, toggle, stop, playbackRate, setPlaybackRate };
 }

@@ -3,11 +3,11 @@ import { motion } from 'framer-motion';
 import { Monitor, Mic, Upload, CheckCircle2, CircleDot } from 'lucide-react';
 import type { CaptureMode } from '../types';
 
-const MODES: { id: CaptureMode; label: string; icon: typeof Monitor }[] = [
-  { id: 'record_meeting', label: 'Record meeting (Teams)', icon: CircleDot },
-  { id: 'desktop', label: 'Desktop (Work PC)', icon: Monitor },
-  { id: 'face_to_face', label: 'Face-to-Face (Mic)', icon: Mic },
-  { id: 'upload_recording', label: 'From file', icon: Upload },
+const MODES: { id: CaptureMode; label: string; desc: string; icon: typeof Monitor }[] = [
+  { id: 'desktop', label: 'Live Meeting (Tab)', desc: 'Burmese → English from Teams/Zoom', icon: Monitor },
+  { id: 'face_to_face', label: 'In-Person (Mic)', desc: 'Two-way Burmese ↔ English', icon: Mic },
+  { id: 'upload_recording', label: 'From File', desc: 'Upload MP3, M4A, or WAV', icon: Upload },
+  { id: 'record_meeting', label: 'Record for Minutes', desc: 'Full call → English minutes', icon: CircleDot },
 ];
 
 interface PlatformSelectorProps {
@@ -37,7 +37,7 @@ export function PlatformSelector({
     <div className="platform-selector">
       <p className="platform-selector__label">Capture mode</p>
       <div className="platform-selector__buttons">
-        {MODES.map(({ id, label, icon: Icon }) => (
+        {MODES.map(({ id, label, desc, icon: Icon }) => (
           <motion.button
             key={id}
             type="button"
@@ -46,8 +46,11 @@ export function PlatformSelector({
             disabled={disabled}
             whileTap={{ scale: 0.98 }}
           >
-            <Icon size={18} aria-hidden />
-            <span>{label}</span>
+            <Icon size={18} aria-hidden className="platform-selector__icon" />
+            <span className="platform-selector__btn-text">
+              <span className="platform-selector__btn-title">{label}</span>
+              <span className="platform-selector__btn-desc">{desc}</span>
+            </span>
           </motion.button>
         ))}
       </div>

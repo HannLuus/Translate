@@ -5,6 +5,17 @@ const anonKey =
   import.meta.env?.VITE_SUPABASE_ANON_KEY ||
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzQ4OTk1MjAwLCJleHAiOjE5MDY3NjE2MDB9.jubwcM_kFYqzNNuiGBaWH3pyqb-25dpAnNuL_YYaYgM';
 
+/**
+ * A password-reset link signs the user in. Remember that it was a reset link
+ * BEFORE the client strips the URL, so the app can demand a new password
+ * instead of walking straight in. Cleared only when a new password is saved
+ * or the user signs out.
+ */
+export const RECOVERY_FLAG = 'pw-recovery-pending';
+if (typeof window !== 'undefined' && /(^|[#&?])type=recovery(&|$)/.test(window.location.hash + window.location.search)) {
+  try { window.localStorage.setItem(RECOVERY_FLAG, '1'); } catch { /* storage blocked */ }
+}
+
 export const supabase = createClient(url, anonKey, {
   auth: {
     persistSession: true,

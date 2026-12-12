@@ -64,7 +64,9 @@ export async function listSavedMeetings(): Promise<SavedMeetingRow[]> {
     .select('id,title,capture_mode,segments,minutes,recording_seconds_used,created_at,updated_at')
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return (data ?? []) as SavedMeetingRow[];
+  return ((data ?? []) as SavedMeetingRow[]).filter(
+    (m) => (m.segments?.length ?? 0) > 0 || m.minutes != null || (m.recording_seconds_used ?? 0) > 0,
+  );
 }
 
 export async function deleteSavedMeeting(id: string): Promise<void> {

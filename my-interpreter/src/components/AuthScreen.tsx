@@ -62,81 +62,96 @@ export function AuthScreen() {
     <div className="auth-screen">
       <motion.div className="auth-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="auth-card__title">Burmese–English Interpreter</h1>
-        <p className="auth-card__subtitle">Sign in to save meetings and book recording time.</p>
+        <p className="auth-card__subtitle">
+          Understand Burmese meetings in real time, reply in natural Burmese, and save AI meeting minutes.
+        </p>
+        <ul className="auth-card__highlights">
+          <li><strong>Live meetings:</strong> Teams, Zoom, or face-to-face via mic</li>
+          <li><strong>Two-way reply:</strong> Speak English → plays/shows Burmese</li>
+          <li><strong>Saved records:</strong> Full transcripts &amp; structured minutes</li>
+        </ul>
 
-        <label className="auth-field">
-          <span>Email</span>
-          <input
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-
-        {mode !== 'forgot' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy && email.trim() && (mode === 'forgot' || password)) {
+              void submit();
+            }
+          }}
+        >
           <label className="auth-field">
-            <span>Password</span>
+            <span>Email</span>
             <input
-              type="password"
-              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-        )}
 
-        {mode === 'signup' && (
-          <>
-            <fieldset className="auth-region">
-              <legend>Where you pay from</legend>
-              <label>
-                <input
-                  type="radio"
-                  name="region"
-                  checked={region === 'myanmar'}
-                  onChange={() => setRegion('myanmar')}
-                />
-                Myanmar (KBZPay / WavePay)
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="region"
-                  checked={region === 'international'}
-                  onChange={() => setRegion('international')}
-                />
-                Outside Myanmar (card)
-              </label>
-            </fieldset>
-            <label className="auth-agreement">
-              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>{DATA_AGREEMENT_TEXT}</span>
+          {mode !== 'forgot' && (
+            <label className="auth-field">
+              <span>Password</span>
+              <input
+                type="password"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </label>
-          </>
-        )}
+          )}
 
-        {message && (
-          <p className="auth-message" role="status">
-            {message}
-          </p>
-        )}
+          {mode === 'signup' && (
+            <>
+              <fieldset className="auth-region">
+                <legend>Where you pay from</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="region"
+                    checked={region === 'myanmar'}
+                    onChange={() => setRegion('myanmar')}
+                  />
+                  Myanmar (KBZPay / WavePay)
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="region"
+                    checked={region === 'international'}
+                    onChange={() => setRegion('international')}
+                  />
+                  Outside Myanmar (Card / PayPal)
+                </label>
+              </fieldset>
+              <label className="auth-agreement">
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+                <span>{DATA_AGREEMENT_TEXT}</span>
+              </label>
+            </>
+          )}
 
-        <motion.button
-          type="button"
-          className="app__btn app__btn--start auth-card__submit"
-          disabled={busy || !email.trim() || (mode !== 'forgot' && !password)}
-          onClick={() => void submit()}
-          whileTap={{ scale: 0.98 }}
-        >
-          {busy
-            ? 'Please wait…'
-            : mode === 'login'
-              ? 'Sign in'
-              : mode === 'signup'
-                ? 'Create account'
-                : 'Send reset link'}
-        </motion.button>
+          {message && (
+            <p className="auth-message" role="status">
+              {message}
+            </p>
+          )}
+
+          <motion.button
+            type="submit"
+            className="app__btn app__btn--start auth-card__submit"
+            disabled={busy || !email.trim() || (mode !== 'forgot' && !password)}
+            whileTap={{ scale: 0.98 }}
+          >
+            {busy
+              ? 'Please wait…'
+              : mode === 'login'
+                ? 'Sign in'
+                : mode === 'signup'
+                  ? 'Create account'
+                  : 'Send reset link'}
+          </motion.button>
+        </form>
 
         <a
           href="/"

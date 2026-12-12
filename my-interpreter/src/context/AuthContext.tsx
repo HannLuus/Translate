@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { fetchProfile, getRecordingBalanceSeconds, type UserProfile } from '../lib/supabase';
-import { supabase } from '../lib/supabase';
+import { supabase, RECOVERY_FLAG } from '../lib/supabase';
 
 type AuthState = {
   session: Session | null;
@@ -20,6 +20,8 @@ type AuthState = {
   refreshProfile: () => Promise<void>;
   refreshBalance: () => Promise<void>;
   signOut: () => Promise<void>;
+  recoveryPending: boolean;
+  completeRecovery: (password: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -29,6 +31,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [balanceSeconds, setBalanceSeconds] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recoveryPending, setRecoveryPending] = useState(() => {
+    try { return window.localStorage.getItem(RECOVERY_FLAG) === '1'; } catch { return false; }
+  });
 
   const refreshProfile = useCallback(async () => {
     const uid = session?.user?.id;
@@ -67,7 +72,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        try { window.localStorage.setItem(RECOVERY_FLAG, '1'); } catch { /* ignore */ }
+        setRecoveryPending(true);
+      }
+      if (event === 'SIGNED_OUT') {
+        try { window.localStorage.removeItem(RECOVERY_FLAG); } catch { /* ignore */ }
+        setRecoveryPending(false);
+      }
       setSession(next);
     });
     return () => {
@@ -84,7 +97,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshBalance();
   }, [refreshBalance]);
 
+  const completeRecovery = useCallback(async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    try { window.localStorage.removeItem(RECOVERY_FLAG); } catch { /* ignore */ }
+    setRecoveryPending(false);
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
+
   const signOut = useCallback(async () => {
+    try { window.localStorage.removeItem(RECOVERY_FLAG); } catch { /* ignore */ }
+    setRecoveryPending(false);
     await supabase.auth.signOut();
     setProfile(null);
     setBalanceSeconds(null);
@@ -100,8 +125,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProfile,
       refreshBalance,
       signOut,
+      recoveryPending,
+      completeRecovery,
     }),
-    [session, profile, balanceSeconds, loading, refreshProfile, refreshBalance, signOut],
+    [session, profile, balanceSeconds, loading, refreshProfile, refreshBalance, signOut, recoveryPending, completeRecovery],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

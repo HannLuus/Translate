@@ -20,9 +20,10 @@ import {
 } from './api';
 import { requestWakeLock, releaseWakeLock } from './wakeLock';
 import { extractNewSuffix, isDuplicateSegment } from './textMerge';
-import { useSpeechPlayer } from './useSpeechPlayer';
+import { SPEECH_SPEEDS, useSpeechPlayer } from './useSpeechPlayer';
 import { APP_UPDATE_EVENT, getAppBuildTime, getAppVersionLabel } from './appVersion';
 import { AuthScreen } from './components/AuthScreen';
+import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
 import { CompleteProfile } from './components/CompleteProfile';
 import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
@@ -51,6 +52,7 @@ import type {
   TermLockMap,
   TranslationSegment,
   MeetingMinutesResult,
+  DirectoryEntry,
   GlossaryEntry,
   ScenarioProfile,
   SegmentJob,
@@ -100,6 +102,20 @@ function glossaryEntriesToText(entries: GlossaryEntry[]): string {
     .join('\n');
 }
 
+function directoryEntriesToText(entries: DirectoryEntry[] | undefined): string {
+  const active = (entries ?? []).filter((e) => e.active && e.name.trim());
+  if (active.length === 0) return '';
+  const fmt = (e: DirectoryEntry) => (e.notes?.trim() ? `${e.name.trim()} (${e.notes.trim()})` : e.name.trim());
+  const people = active.filter((e) => e.category === 'person').map(fmt);
+  const places = active.filter((e) => e.category === 'place').map(fmt);
+  const branches = active.filter((e) => e.category === 'branch').map(fmt);
+  const lines: string[] = ['Confirmed attendees, people, places & branches (use exact spellings):'];
+  if (people.length) lines.push(`- People: ${people.join(', ')}`);
+  if (places.length) lines.push(`- Places: ${places.join(', ')}`);
+  if (branches.length) lines.push(`- Branches: ${branches.join(', ')}`);
+  return lines.join('\n');
+}
+
 function InterpreterApp() {
   const {
     user,
@@ -110,7 +126,13 @@ function InterpreterApp() {
   } = useAuth();
   const [showBooking, setShowBooking] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
+  const [meetingTitle, setMeetingTitle] = useState('');
+  const meetingTitleRef = useRef('');
+  meetingTitleRef.current = meetingTitle;
+  const sessionModeRef = useRef<CaptureMode>('desktop');
+  const sessionStartedAtRef = useRef<Date | null>(null);
   const savedMeetingIdRef = useRef<string | null>(null);
+  const creatingMeetingPromiseRef = useRef<Promise<string | null> | null>(null);
   const recordingSecondsUsedRef = useRef(0);
   const errorLogRef = useRef<ErrorLogEntry[]>([]);
 
@@ -125,9 +147,34 @@ function InterpreterApp() {
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
+  const ensureSavedMeetingId = useCallback(async (): Promise<string | null> => {
+    if (savedMeetingIdRef.current) return savedMeetingIdRef.current;
+    if (creatingMeetingPromiseRef.current) return creatingMeetingPromiseRef.current;
+    const started = sessionStartedAtRef.current ?? new Date();
+    const fallbackTitle = `Meeting · ${started.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const title = meetingTitleRef.current.trim() || fallbackTitle;
+    const p = createSavedMeeting(title, sessionModeRef.current)
+      .then((id) => {
+        savedMeetingIdRef.current = id;
+        return id;
+      })
+      .catch((e) => {
+        pushErrorLog(
+          'warn',
+          `Could not create saved meeting row: ${e instanceof Error ? e.message : String(e)}`,
+        );
+        return null;
+      })
+      .finally(() => {
+        creatingMeetingPromiseRef.current = null;
+      });
+    creatingMeetingPromiseRef.current = p;
+    return p;
+  }, [pushErrorLog]);
+
   const persistSavedMeeting = useCallback(
     async (patch: Parameters<typeof updateSavedMeeting>[1]) => {
-      const id = savedMeetingIdRef.current;
+      const id = await ensureSavedMeetingId();
       if (!id) return;
       try {
         await updateSavedMeeting(id, {
@@ -138,7 +185,7 @@ function InterpreterApp() {
         pushErrorLog('warn', `Save meeting: ${e instanceof Error ? e.message : String(e)}`);
       }
     },
-    [pushErrorLog],
+    [ensureSavedMeetingId, pushErrorLog],
   );
 
   const {
@@ -146,6 +193,8 @@ function InterpreterApp() {
     activeSource: speechSource,
     toggle: toggleSpeech,
     stop: stopSpeech,
+    playbackRate,
+    setPlaybackRate,
   } = useSpeechPlayer(
     useCallback(
       (msg: string) => {
@@ -199,7 +248,7 @@ function InterpreterApp() {
   }, [refreshBalance]);
 
   useEffect(() => {
-    if (!savedMeetingIdRef.current || translationSegments.length === 0) return;
+    if (!sessionStartedAtRef.current || translationSegments.length === 0) return;
     const t = window.setTimeout(() => {
       void persistSavedMeeting({ segments: translationSegments });
     }, 1000);
@@ -720,7 +769,13 @@ function InterpreterApp() {
     drainRunningRef.current = true;
 
     const combinedContext = useGlossaryAndBriefing
-      ? [glossaryEntriesToText(activeProfile.glossary), activeProfile.briefing.trim()].filter(Boolean).join('\n\n')
+      ? [
+          glossaryEntriesToText(activeProfile.glossary),
+          directoryEntriesToText(activeProfile.directory),
+          activeProfile.briefing.trim(),
+        ]
+          .filter(Boolean)
+          .join('\n\n')
       : '';
     const drainGen = sessionGenRef.current;
 
@@ -966,17 +1021,9 @@ function InterpreterApp() {
 
       recordingSecondsUsedRef.current = 0;
       savedMeetingIdRef.current = null;
-      try {
-        savedMeetingIdRef.current = await createSavedMeeting(
-          `Meeting ${new Date().toLocaleString()}`,
-          mode,
-        );
-      } catch (e) {
-        pushErrorLog(
-          'warn',
-          `Could not create saved meeting row: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
+      creatingMeetingPromiseRef.current = null;
+      sessionModeRef.current = mode;
+      sessionStartedAtRef.current = new Date();
 
       const sessionId = `session-${Date.now()}`;
       sessionIdRef.current = sessionId;
@@ -1302,53 +1349,57 @@ function InterpreterApp() {
       ) : null}
 
       <header className="app__header">
-        <div className="app__title-row">
-          <h1 className="app__title">Burmese–English Interpreter</h1>
-          <p
-            className="app__version"
-            title={appBuildTime ? `Built ${appBuildTime}` : undefined}
-          >
-            {appVersionLabel}
-          </p>
-          <p className="app__backend-status" aria-live="polite">
-            {backendStatus === 'ok' && (
-              <span className="app__backend-ok">Backend connected</span>
-            )}
-            {backendStatus === 'unreachable' && (
-              <span className="app__backend-unreachable">
-                Backend unreachable{backendError ? `: ${backendError}` : ''}.
-              </span>
-            )}
-            {backendStatus === 'unknown' && (
-              <span className="app__backend-unknown">Checking backend…</span>
-            )}
-          </p>
-        </div>
-        {profile && (
-          <div className="app__account-bar">
-            {profile.is_owner ? (
-              <span className="app__account-badge">Owner — unlimited</span>
-            ) : (
-              <span className="app__account-balance">
-                Recording time:{' '}
-                {balanceSeconds != null
-                  ? `${Math.max(0, Math.floor(balanceSeconds / 60))} min`
-                  : '…'}
-              </span>
-            )}
-            {!profile.is_owner && (
-              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowBooking(true)}>
-                Book time
-              </button>
-            )}
-            <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowSavedMeetings(true)}>
-              Saved meetings
-            </button>
-            <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => void signOut()}>
-              Sign out
-            </button>
+        <div className="app__header-top">
+          <div className="app__title-row">
+            <h1 className="app__title">Burmese–English Interpreter</h1>
+            <p
+              className="app__version"
+              title={appBuildTime ? `Built ${appBuildTime}` : undefined}
+            >
+              {appVersionLabel}
+            </p>
+            <p className="app__backend-status" aria-live="polite">
+              {backendStatus === 'ok' && (
+                <span className="app__backend-ok">Backend connected</span>
+              )}
+              {backendStatus === 'unreachable' && (
+                <span className="app__backend-unreachable">
+                  Backend unreachable{backendError ? `: ${backendError}` : ''}.
+                </span>
+              )}
+              {backendStatus === 'unknown' && (
+                <span className="app__backend-unknown">Checking backend…</span>
+              )}
+            </p>
           </div>
-        )}
+          {profile && (
+            <div className="app__account-bar">
+              {profile.is_owner ? (
+                <span className="app__account-badge">Owner — unlimited</span>
+              ) : (
+                <span className="app__account-balance">
+                  Time left:{' '}
+                  <strong>
+                    {balanceSeconds != null
+                      ? `${Math.max(0, Math.floor(balanceSeconds / 60))} min`
+                      : '…'}
+                  </strong>
+                </span>
+              )}
+              {!profile.is_owner && (
+                <button type="button" className="app__btn app__btn--start app__account-btn" onClick={() => setShowBooking(true)}>
+                  Book time
+                </button>
+              )}
+              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowSavedMeetings(true)}>
+                Saved meetings
+              </button>
+              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => void signOut()}>
+                Sign out
+              </button>
+            </div>
+          )}
+        </div>
         {profile?.is_owner && (
           <OwnerConfirmPanel onConfirmed={() => void refreshBalance()} />
         )}
@@ -1378,17 +1429,6 @@ function InterpreterApp() {
               onUploadMinutesOnlyChange={setUploadMinutesOnly}
             />
 
-            {mode !== 'record_meeting' && (
-            <label className="app__tts-toggle app__tts-toggle--testing" title="Keep full script on screen for the whole session so you can compare and give feedback.">
-              <input
-                type="checkbox"
-                checked={testingMode}
-                onChange={(e) => setTestingMode(e.target.checked)}
-              />
-              <span>Testing mode — keep full script</span>
-            </label>
-            )}
-
             {!active && (
               <ScenarioProfilePanel
                 profiles={profiles}
@@ -1398,6 +1438,13 @@ function InterpreterApp() {
                 onUseGlossaryAndBriefingChange={setUseGlossaryAndBriefing}
                 onProfilesChange={setProfiles}
                 onActiveProfileIdChange={setActiveProfileId}
+                meetingTitle={meetingTitle}
+                onMeetingTitleChange={setMeetingTitle}
+                onMeetingTitleBlur={() => {
+                  if (savedMeetingIdRef.current && meetingTitle.trim()) {
+                    void persistSavedMeeting({ title: meetingTitle.trim() });
+                  }
+                }}
               />
             )}
 
@@ -1552,24 +1599,39 @@ function InterpreterApp() {
               </div>
             )}
 
-            <div className="app__error-log">
-              <motion.button
-                type="button"
-                className="app__btn app__btn--error-log"
-                onClick={downloadMetricsLog}
-                whileTap={{ scale: 0.98 }}
-              >
-                Download metrics log
-              </motion.button>
-              <motion.button
-                type="button"
-                className="app__btn app__btn--error-log"
-                onClick={downloadErrorLog}
-                whileTap={{ scale: 0.98 }}
-              >
-                Download error log
-              </motion.button>
-            </div>
+            <details className="app__advanced">
+              <summary className="app__advanced-summary">Advanced &amp; diagnostics</summary>
+              <div className="app__advanced-body">
+                {mode !== 'record_meeting' && (
+                  <label className="app__tts-toggle app__tts-toggle--testing" title="Keep full script on screen for the whole session so you can compare and give feedback.">
+                    <input
+                      type="checkbox"
+                      checked={testingMode}
+                      onChange={(e) => setTestingMode(e.target.checked)}
+                    />
+                    <span>Show Burmese + English side-by-side (full script)</span>
+                  </label>
+                )}
+                <div className="app__error-log">
+                  <motion.button
+                    type="button"
+                    className="app__btn app__btn--error-log"
+                    onClick={downloadMetricsLog}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Download metrics log
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    className="app__btn app__btn--error-log"
+                    onClick={downloadErrorLog}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Download error log
+                  </motion.button>
+                </div>
+              </div>
+            </details>
           </div>
         </aside>
 
@@ -1612,6 +1674,35 @@ function InterpreterApp() {
             </div>
           )}
 
+          {!minutesOnlySession && translationSegments.length === 0 && !active && !uploadOutcome && (
+            <div className="app__quickstart" role="region" aria-label="How to start">
+              <h2 className="app__quickstart-title">Quick start</h2>
+              <ol className="app__quickstart-steps">
+                {mode === 'desktop' && (
+                  <>
+                    <li>Click <strong>Start interpretation</strong> on the left.</li>
+                    <li>Pick your Teams/Zoom browser tab and check <strong>Share tab audio</strong>.</li>
+                    <li>English translations appear here every ~{Math.round(SEGMENT_MS / 60000)} minute. Use <strong>Speak in English</strong> on the left to reply in Burmese.</li>
+                  </>
+                )}
+                {mode === 'face_to_face' && (
+                  <>
+                    <li>Click <strong>Start interpretation</strong> and allow microphone access.</li>
+                    <li>Let the Burmese speaker talk — English translations appear here automatically.</li>
+                    <li>Use <strong>Speak in English</strong> on the left whenever you want to reply in Burmese.</li>
+                  </>
+                )}
+                {mode === 'upload_recording' && (
+                  <>
+                    <li>Click <strong>Choose recording file…</strong> on the left (MP3, WAV, M4A, or WebM).</li>
+                    <li>Optional: add names or terms in <strong>Meeting context / glossary</strong> for sharper accuracy.</li>
+                    <li>Click <strong>Start processing</strong> — segments appear here as they finish, then generate AI minutes.</li>
+                  </>
+                )}
+              </ol>
+            </div>
+          )}
+
           {!minutesOnlySession && (
           <ConversationView
             translationText={visibleSegments.map((s) => s.text).join('\n')}
@@ -1648,7 +1739,13 @@ function InterpreterApp() {
                       segmentIndex: s.segmentIndex,
                     }));
                   const combinedContext = useGlossaryAndBriefing
-                    ? [glossaryEntriesToText(activeProfile.glossary), activeProfile.briefing.trim()].filter(Boolean).join('\n\n')
+                    ? [
+                        glossaryEntriesToText(activeProfile.glossary),
+                        directoryEntriesToText(activeProfile.directory),
+                        activeProfile.briefing.trim(),
+                      ]
+                        .filter(Boolean)
+                        .join('\n\n')
                     : '';
                   try {
                     const result = await generateMeetingMinutes(
@@ -1686,6 +1783,18 @@ function InterpreterApp() {
                     ? 'Stop reading'
                     : 'Read translation aloud'}
               </motion.button>
+              <div className="speed-control speed-control--inline" role="group" aria-label="Voice playback speed">
+                {SPEECH_SPEEDS.map((spd) => (
+                  <button
+                    key={spd}
+                    type="button"
+                    className={`speed-control__btn${playbackRate === spd ? ' active' : ''}`}
+                    onClick={() => setPlaybackRate(spd)}
+                  >
+                    {spd}×
+                  </button>
+                ))}
+              </div>
               <motion.button
                 type="button"
                 className="app__btn app__btn--secondary"
@@ -1867,7 +1976,7 @@ function InterpreterApp() {
 }
 
 function AppGate() {
-  const { session, profile, loading } = useAuth();
+  const { session, profile, loading, recoveryPending } = useAuth();
   if (loading) {
     return (
       <div className="auth-screen">
@@ -1876,6 +1985,8 @@ function AppGate() {
     );
   }
   if (!session) return <AuthScreen />;
+  // A reset link must never act as a plain login: lock the app until a new password is saved.
+  if (recoveryPending) return <SetNewPasswordScreen />;
   if (!profile) return <CompleteProfile />;
   return <InterpreterApp />;
 }

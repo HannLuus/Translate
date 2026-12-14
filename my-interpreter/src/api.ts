@@ -368,3 +368,63 @@ export async function responseAudio(pcm16khz: ArrayBuffer): Promise<ResponseAudi
   }
   return res.json() as Promise<ResponseAudioResult>;
 }
+
+export async function translateDocumentPage(
+  imageBase64: string,
+  mime: string,
+  accessToken: string,
+): Promise<{
+  printed_page_number: number | null;
+  blocks: Array<{ type: 'heading' | 'item' | 'text'; number: string; burmese: string; english: string }>;
+}> {
+  const res = await fetchWithTimeout(
+    `${API_BASE}/translate-document-page`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ image_base64: imageBase64, mime }),
+    },
+    FETCH_TIMEOUT_MS.interpretSegment,
+  );
+  if (!res.ok) {
+    const raw = await res.text();
+    throw new Error(formatApiErrorMessage(res.status, raw, 'Page translation failed'));
+  }
+  return res.json();
+}
+
+export async function translateDocumentSummary(
+  englishText: string,
+  accessToken: string,
+): Promise<{
+  title: string;
+  from: string;
+  what_it_is: string;
+  main_points: string[];
+  what_it_means: string;
+  actions_deadlines: string;
+  check_with_official: string;
+}> {
+  const res = await fetchWithTimeout(
+    `${API_BASE}/translate-document-summary`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ english_text: englishText }),
+    },
+    FETCH_TIMEOUT_MS.meetingMinutes,
+  );
+  if (!res.ok) {
+    const raw = await res.text();
+    throw new Error(formatApiErrorMessage(res.status, raw, 'Document summary failed'));
+  }
+  return res.json();
+}

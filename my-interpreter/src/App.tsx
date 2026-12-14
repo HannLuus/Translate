@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { PlatformSelector } from './components/PlatformSelector';
+import { DocumentTranslator } from './components/DocumentTranslator';
 import { PermissionChecker, checkPermissions } from './components/PermissionChecker';
 import { ConversationView } from './components/ConversationView';
 import { WavizVisualizer } from './components/WavizVisualizer';
@@ -86,7 +87,8 @@ function normalizeStoredMode(stored: string | null): CaptureMode {
     stored === 'desktop' ||
     stored === 'record_meeting' ||
     stored === 'face_to_face' ||
-    stored === 'upload_recording'
+    stored === 'upload_recording' ||
+    stored === 'translate_document'
   ) {
     return stored;
   }
@@ -118,6 +120,7 @@ function directoryEntriesToText(entries: DirectoryEntry[] | undefined): string {
 
 function InterpreterApp() {
   const {
+    session,
     user,
     profile,
     balanceSeconds,
@@ -1403,7 +1406,7 @@ function InterpreterApp() {
         {profile?.is_owner && (
           <OwnerConfirmPanel onConfirmed={() => void refreshBalance()} />
         )}
-        {mode !== 'upload_recording' && (
+        {mode !== 'upload_recording' && mode !== 'translate_document' && (
           <PermissionChecker
             permissionState={permissionState}
             onDismiss={() => {}}
@@ -1429,7 +1432,7 @@ function InterpreterApp() {
               onUploadMinutesOnlyChange={setUploadMinutesOnly}
             />
 
-            {!active && (
+            {!active && mode !== 'translate_document' && (
               <ScenarioProfilePanel
                 profiles={profiles}
                 activeProfileId={activeProfileId}
@@ -1468,12 +1471,19 @@ function InterpreterApp() {
               </p>
             )}
 
-            {mode !== 'upload_recording' && mode !== 'record_meeting' && !active && (
+            {mode !== 'upload_recording' && mode !== 'record_meeting' && mode !== 'translate_document' && !active && (
               <p className="app__desktop-hint" role="status">
                 Mode: batch segments (~1 min each, overlapping). You will be a few minutes behind — by design, for clearer Burmese→English.
               </p>
             )}
 
+            {mode === 'translate_document' && (
+              <p className="app__desktop-hint" role="status">
+                <strong>Document mode</strong>: upload a scanned Burmese PDF or photos on the right to get a plain-English summary and downloadable Word file.
+              </p>
+            )}
+
+            {mode !== 'translate_document' && (
             <div className="app__controls">
               {!active ? (
                 <motion.button
@@ -1507,8 +1517,9 @@ function InterpreterApp() {
                 </motion.button>
               )}
             </div>
+            )}
 
-            {mode !== 'upload_recording' && mode !== 'record_meeting' && (
+            {mode !== 'upload_recording' && mode !== 'record_meeting' && mode !== 'translate_document' && (
               <label className="app__tts-toggle app__tts-toggle--interpret">
                 <input
                   type="checkbox"
@@ -1519,7 +1530,7 @@ function InterpreterApp() {
               </label>
             )}
 
-            {mode !== 'upload_recording' && (
+            {mode !== 'upload_recording' && mode !== 'translate_document' && (
               <WavizVisualizer
                 stream={captureStream}
                 active={active}
@@ -1568,13 +1579,13 @@ function InterpreterApp() {
               </div>
             )}
 
-            {!active && (
+            {!active && mode !== 'translate_document' && (
               <p className="app__script-hint" role="status">
                 Starting a new session clears the script.
               </p>
             )}
 
-            {!minutesOnlySession && (
+            {!minutesOnlySession && mode !== 'translate_document' && (
               <div className="app__response">
                 <p className="app__response-hint" aria-hidden="true">
                   Speak in English — translation appears in Burmese for the other person.
@@ -1599,6 +1610,7 @@ function InterpreterApp() {
               </div>
             )}
 
+            {mode !== 'translate_document' && (
             <details className="app__advanced">
               <summary className="app__advanced-summary">Advanced &amp; diagnostics</summary>
               <div className="app__advanced-body">
@@ -1632,10 +1644,15 @@ function InterpreterApp() {
                 </div>
               </div>
             </details>
+            )}
           </div>
         </aside>
 
-        <section className="app__workspace" aria-label={minutesOnlySession ? 'Meeting minutes' : 'Translation'}>
+        <section className="app__workspace" aria-label={mode === 'translate_document' ? 'Document translation' : minutesOnlySession ? 'Meeting minutes' : 'Translation'}>
+          {mode === 'translate_document' ? (
+            <DocumentTranslator accessToken={session?.access_token} />
+          ) : (
+          <>
           {minutesOnlySession && (active || minutesStatus === 'loading') && minutesStatus !== 'success' && (
             <div className="app__upload-progress" role="status">
               <p className="app__upload-progress-title">
@@ -1933,6 +1950,8 @@ function InterpreterApp() {
                 Dismiss
               </button>
             </div>
+          )}
+          </>
           )}
         </section>
       </main>

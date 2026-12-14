@@ -2,7 +2,8 @@ export type CaptureMode =
   | 'desktop'
   | 'record_meeting'
   | 'face_to_face'
-  | 'upload_recording';
+  | 'upload_recording'
+  | 'translate_document';
 
 export type SttPath =
   | 'elevenlabs_scribe'

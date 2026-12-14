@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Monitor, Mic, Upload, CheckCircle2, CircleDot } from 'lucide-react';
+import { Monitor, Mic, Upload, CheckCircle2, CircleDot, FileText } from 'lucide-react';
 import type { CaptureMode } from '../types';
 
 const MODES: { id: CaptureMode; label: string; desc: string; icon: typeof Monitor }[] = [
@@ -8,6 +8,7 @@ const MODES: { id: CaptureMode; label: string; desc: string; icon: typeof Monito
   { id: 'face_to_face', label: 'In-Person (Mic)', desc: 'Two-way Burmese ↔ English', icon: Mic },
   { id: 'upload_recording', label: 'From File', desc: 'Upload MP3, M4A, or WAV', icon: Upload },
   { id: 'record_meeting', label: 'Record for Minutes', desc: 'Full call → English minutes', icon: CircleDot },
+  { id: 'translate_document', label: 'Translate a document', desc: 'Scanned PDF or photos → Word doc', icon: FileText },
 ];
 
 interface PlatformSelectorProps {

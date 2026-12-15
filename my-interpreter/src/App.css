@@ -241,6 +241,7 @@
 
 .app__controls {
   display: flex;
+  flex-direction: column;
   justify-content: stretch;
   margin-top: 0.15rem;
 }

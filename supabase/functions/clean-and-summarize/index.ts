@@ -1,3 +1,4 @@
+import { requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { generateMeetingMinutes, type MeetingSegmentInput } from '../_shared/gemini.ts';
 
@@ -6,6 +7,10 @@ Deno.serve(async (req) => {
   if (cors) return cors;
 
   try {
+    const gate = await requireUserWithBalance(req);
+    if ('response' in gate) return gate.response;
+    const { billing } = gate;
+
     let body: {
       transcript?: unknown;
       meetingContext?: unknown;
@@ -60,7 +65,7 @@ Deno.serve(async (req) => {
 
     const result = await generateMeetingMinutes(transcript, meetingContext, segments);
 
-    return new Response(JSON.stringify(result), {
+    return new Response(JSON.stringify({ ...result, seconds_remaining: billing.secondsRemaining }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {

@@ -1,3 +1,4 @@
+import { requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { synthesizeSpeech } from '../_shared/tts.ts';
 
@@ -17,6 +18,10 @@ Deno.serve(async (req) => {
   if (cors) return cors;
 
   try {
+    const gate = await requireUserWithBalance(req);
+    if ('response' in gate) return gate.response;
+    const { billing } = gate;
+
     const body = await req.json() as { text?: unknown; language?: unknown };
     const text = typeof body?.text === 'string' ? body.text.trim() : '';
     if (!text) {
@@ -42,7 +47,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ audioBase64 }),
+      JSON.stringify({ audioBase64, seconds_remaining: billing.secondsRemaining }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (err) {

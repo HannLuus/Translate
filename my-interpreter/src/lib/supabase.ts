@@ -47,13 +47,11 @@ export async function getRecordingBalanceSeconds(): Promise<number> {
   return Number(data ?? 0);
 }
 
-export async function consumeRecordingSeconds(seconds: number): Promise<{ ok: boolean; seconds_remaining?: number }> {
-  const { data, error } = await supabase.rpc('consume_recording_seconds', { p_seconds: seconds });
-  if (error) throw error;
-  const row = data as { ok?: boolean; seconds_remaining?: number; owner?: boolean };
-  return { ok: row.ok !== false, seconds_remaining: row.seconds_remaining != null ? Number(row.seconds_remaining) : undefined };
-}
-
 export function getAccessToken(session: Session | null): string | null {
   return session?.access_token ?? null;
+}
+
+export async function getValidAccessToken(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return getAccessToken(data.session);
 }

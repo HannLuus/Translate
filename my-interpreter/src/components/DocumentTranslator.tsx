@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { FileText, Download, Upload, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { translateDocumentPage, translateDocumentSummary } from '../api';
+import { isAuthError, isNoBalanceError, translateDocumentPage, translateDocumentSummary } from '../api';
 import {
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENT_PAGES,
@@ -18,6 +18,8 @@ const CONCURRENCY = 4;
 
 interface DocumentTranslatorProps {
   accessToken: string | undefined;
+  onNoBalance?: () => void;
+  onAuthError?: () => void;
 }
 
 function triggerBlobDownload(blob: Blob, filename: string): void {
@@ -31,12 +33,13 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-export function DocumentTranslator({ accessToken }: DocumentTranslatorProps) {
+export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: DocumentTranslatorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [running, setRunning] = useState(false);
   const [progressText, setProgressText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [outOfMinutes, setOutOfMinutes] = useState(false);
 
   const [summary, setSummary] = useState<DocumentSummary | null>(null);
   const [orderedPages, setOrderedPages] = useState<OrderedTranslatedPage[]>([]);
@@ -68,6 +71,7 @@ export function DocumentTranslator({ accessToken }: DocumentTranslatorProps) {
 
     setRunning(true);
     setError(null);
+    setOutOfMinutes(false);
     setSummary(null);
     setOrderedPages([]);
     setDocxBlob(null);
@@ -79,11 +83,13 @@ export function DocumentTranslator({ accessToken }: DocumentTranslatorProps) {
       const rawResults: RawTranslatedPage[] = new Array(total);
       let completed = 0;
       let cursor = 0;
+      let fatalError: unknown = null;
 
       setProgressText(`Page 0 of ${total}…`);
 
       const worker = async () => {
         while (true) {
+          if (fatalError) return;
           const idx = cursor;
           cursor += 1;
           if (idx >= total) return;
@@ -97,6 +103,10 @@ export function DocumentTranslator({ accessToken }: DocumentTranslatorProps) {
               blocks: res.blocks,
             };
           } catch (err) {
+            if (isAuthError(err) || isNoBalanceError(err)) {
+              fatalError = err;
+              return;
+            }
             const msg = err instanceof Error ? err.message : 'Could not read page';
             rawResults[idx] = {
               uploadIndex: pageImg.uploadIndex,
@@ -114,7 +124,11 @@ export function DocumentTranslator({ accessToken }: DocumentTranslatorProps) {
       const workerCount = Math.min(CONCURRENCY, total);
       await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
-      const ordered = orderTranslatedPages(rawResults);
+      if (fatalError) {
+        throw fatalError;
+      }
+
+      const ordered = orderTranslatedPages(rawResults.filter(Boolean));
       setOrderedPages(ordered.pages);
       setWasReordered(ordered.wasReordered);
 
@@ -147,7 +161,15 @@ export function DocumentTranslator({ accessToken }: DocumentTranslatorProps) {
       triggerBlobDownload(blob, filename);
       setProgressText('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Document translation failed');
+      if (isNoBalanceError(err)) {
+        setOutOfMinutes(true);
+        setError('Your minutes are used up. Buy more to continue.');
+      } else if (isAuthError(err)) {
+        setError('Please sign in again.');
+        onAuthError?.();
+      } else {
+        setError(err instanceof Error ? err.message : 'Document translation failed');
+      }
       setProgressText('');
     } finally {
       setRunning(false);
@@ -235,6 +257,15 @@ export function DocumentTranslator({ accessToken }: DocumentTranslatorProps) {
           <p className="doc-translator__error" role="alert">
             <AlertTriangle size={16} aria-hidden />
             <span>{error}</span>
+            {outOfMinutes && onNoBalance && (
+              <button
+                type="button"
+                className="app__btn app__btn--start app__account-btn"
+                onClick={onNoBalance}
+              >
+                Buy more minutes
+              </button>
+            )}
           </p>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { transcribeEnglish } from '../_shared/speech.ts';
 import { translateWithGemini } from '../_shared/gemini.ts';
@@ -8,6 +9,10 @@ Deno.serve(async (req) => {
   if (cors) return cors;
 
   try {
+    const gate = await requireUserWithBalance(req);
+    if ('response' in gate) return gate.response;
+    const { billing } = gate;
+
     const arrayBuffer = await req.arrayBuffer();
     const audioBytes = new Uint8Array(arrayBuffer);
 
@@ -21,7 +26,12 @@ Deno.serve(async (req) => {
     const englishText = await transcribeEnglish(audioBytes);
     if (!englishText) {
       return new Response(
-        JSON.stringify({ englishText: '', burmeseText: '', audioBase64: null }),
+        JSON.stringify({
+          englishText: '',
+          burmeseText: '',
+          audioBase64: null,
+          seconds_remaining: billing.secondsRemaining,
+        }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
@@ -30,7 +40,12 @@ Deno.serve(async (req) => {
     const audioBase64 = await synthesizeSpeech(burmeseText, 'my-MM');
 
     return new Response(
-      JSON.stringify({ englishText, burmeseText, audioBase64 }),
+      JSON.stringify({
+        englishText,
+        burmeseText,
+        audioBase64,
+        seconds_remaining: billing.secondsRemaining,
+      }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (err) {

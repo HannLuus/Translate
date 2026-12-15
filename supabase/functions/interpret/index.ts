@@ -1,3 +1,4 @@
+import { chargeSeconds, requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { transcribeAndTranslateAudio } from '../_shared/gemini.ts';
 import { decodeImaAdpcmToPcm, IMA_ADPCM_CODEC } from '../_shared/imaAdpcm.ts';
@@ -86,6 +87,10 @@ Deno.serve(async (req) => {
   const startedAt = Date.now();
 
   try {
+    const gate = await requireUserWithBalance(req);
+    if ('response' in gate) return gate.response;
+    const { billing } = gate;
+
     const contentType = req.headers.get('content-type') ?? '';
     let audioBytes: Uint8Array;
     let meetingContext: string | null = null;
@@ -138,7 +143,14 @@ Deno.serve(async (req) => {
 
     if (!audioBytes.length) {
       return new Response(
-        JSON.stringify({ burmeseText: '', englishText: '', audioBase64: null, diagnostics: null, termLock: {} }),
+        JSON.stringify({
+          burmeseText: '',
+          englishText: '',
+          audioBase64: null,
+          diagnostics: null,
+          termLock: {},
+          seconds_remaining: billing.secondsRemaining,
+        }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
@@ -180,6 +192,26 @@ Deno.serve(async (req) => {
       latencyMs: diagnostics.latencyMs,
     }));
 
+    const decodedSamples = audioBytes.length / 2;
+    const rawSeconds = decodedSamples / 16000;
+    const billableSeconds = meetingSegment ? Math.max(0, rawSeconds - 5) : rawSeconds;
+    const roundedSeconds = Math.round(billableSeconds * 1000) / 1000;
+    const modeLabel = meetingSegment
+      ? 'segment'
+      : englishTranscribe
+      ? 'english_transcribe'
+      : 'live';
+
+    let secondsRemaining = billing.secondsRemaining;
+    if (!billing.owner && roundedSeconds > 0) {
+      const charged = await chargeSeconds(
+        billing.user.id,
+        roundedSeconds,
+        `interpret:${modeLabel}`,
+      );
+      secondsRemaining = charged.seconds_remaining;
+    }
+
     if (!englishText && !burmeseText) {
       return new Response(
         JSON.stringify({
@@ -188,6 +220,7 @@ Deno.serve(async (req) => {
           audioBase64: null,
           diagnostics,
           termLock: updatedLock,
+          seconds_remaining: secondsRemaining,
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
@@ -209,6 +242,7 @@ Deno.serve(async (req) => {
         audioBase64,
         diagnostics,
         termLock: updatedLock,
+        seconds_remaining: secondsRemaining,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );

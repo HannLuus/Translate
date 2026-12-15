@@ -18,6 +18,9 @@ import {
   appendInterpretMetrics,
   getInterpretMetrics,
   clearInterpretMetrics,
+  isAuthError,
+  isNoBalanceError,
+  onServerBalanceUpdate,
 } from './api';
 import { requestWakeLock, releaseWakeLock } from './wakeLock';
 import { extractNewSuffix, isDuplicateSegment } from './textMerge';
@@ -31,7 +34,7 @@ import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { buildMinutesSpeechText, formatMinutesDownload } from './lib/meetingFormat';
-import { consumeRecordingSeconds, getRecordingBalanceSeconds } from './lib/supabase';
+import { getRecordingBalanceSeconds } from './lib/supabase';
 import { createSavedMeeting, updateSavedMeeting } from './services/meetingsDb';
 import { readUserPref, writeUserPref } from './lib/userLocalPrefs';
 import { loadWorkspaceForUser, upsertInterpreterWorkspace } from './services/interpreterWorkspaceDb';
@@ -129,6 +132,46 @@ function InterpreterApp() {
   } = useAuth();
   const [showBooking, setShowBooking] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
+  const [outOfMinutes, setOutOfMinutes] = useState(false);
+  const [serverBalanceOverride, setServerBalanceOverride] = useState<number | null | undefined>(undefined);
+  const effectiveBalanceSeconds =
+    serverBalanceOverride !== undefined ? serverBalanceOverride : balanceSeconds;
+  const translationSegmentsRef = useRef<TranslationSegment[]>([]);
+
+  const saveTranscriptAndSignOut = useCallback(() => {
+    try {
+      if (translationSegmentsRef.current.length > 0) {
+        localStorage.setItem(
+          'interpreter-unsaved-transcript',
+          JSON.stringify({
+            savedAt: new Date().toISOString(),
+            title: meetingTitleRef.current,
+            segments: translationSegmentsRef.current,
+          }),
+        );
+      }
+    } catch {
+      // ignore storage failure
+    }
+    setError('Please sign in again.');
+    void signOut();
+  }, [signOut]);
+
+  useEffect(() => {
+    setServerBalanceOverride(undefined);
+    if (balanceSeconds != null && balanceSeconds > 0) {
+      setOutOfMinutes(false);
+    }
+  }, [balanceSeconds]);
+
+  useEffect(() => {
+    return onServerBalanceUpdate((secs) => {
+      setServerBalanceOverride(secs);
+      if (secs != null && secs > 0) {
+        setOutOfMinutes(false);
+      }
+    });
+  }, []);
   const [meetingTitle, setMeetingTitle] = useState('');
   const meetingTitleRef = useRef('');
   meetingTitleRef.current = meetingTitle;
@@ -201,10 +244,18 @@ function InterpreterApp() {
   } = useSpeechPlayer(
     useCallback(
       (msg: string) => {
+        if (/Your minutes are used up/i.test(msg)) {
+          setOutOfMinutes(true);
+          setServerBalanceOverride(0);
+        } else if (/Please sign in again/i.test(msg)) {
+          saveTranscriptAndSignOut();
+          pushErrorLog('error', `Read aloud: ${msg}`);
+          return;
+        }
         setError(msg);
         pushErrorLog('error', `Read aloud: ${msg}`);
       },
-      [pushErrorLog],
+      [pushErrorLog, saveTranscriptAndSignOut],
     ),
   );
 
@@ -234,6 +285,7 @@ function InterpreterApp() {
     microphone: 'unknown',
   });
   const [translationSegments, setTranslationSegments] = useState<TranslationSegment[]>([]);
+  translationSegmentsRef.current = translationSegments;
   const segmentIdRef = useRef(0);
   const [isPlayingTts, setIsPlayingTts] = useState(false);
   const [playTtsEnabled, setPlayTtsEnabled] = useState(false);
@@ -659,24 +711,8 @@ function InterpreterApp() {
           attempts: job.attempts,
           revision: job.revision,
         });
-        const prof = profileRef.current;
-        if (prof && !prof.is_owner && job.durationMs > 0) {
-          const sec = job.durationMs / 1000;
-          recordingSecondsUsedRef.current += sec;
-          try {
-            const consumed = await consumeRecordingSeconds(sec);
-            void refreshBalance();
-            if (consumed.ok === false) {
-              setError(
-                'Recording balance used up. Book more time before your next meeting.',
-              );
-            }
-          } catch (consumeErr) {
-            pushErrorLog(
-              'warn',
-              `Balance consume failed: ${consumeErr instanceof Error ? consumeErr.message : String(consumeErr)}`,
-            );
-          }
+        if (job.durationMs > 0) {
+          recordingSecondsUsedRef.current += job.durationMs / 1000;
         }
         if (!minutesOnlyRef.current) flushOrderedDisplay();
         bumpQueueUi();
@@ -684,6 +720,36 @@ function InterpreterApp() {
       } catch (e) {
         if (sessionGenRef.current !== owningGen) return;
         const msg = e instanceof Error ? e.message : 'Interpret failed';
+        if (isNoBalanceError(e)) {
+          job.status = 'failed';
+          job.error = msg;
+          await persistJob(job);
+          bumpQueueUi();
+          stopCaptureRef.current?.();
+          stopCaptureRef.current = null;
+          setActive(false);
+          setInterpretStatus('idle');
+          setSessionStatusLine('');
+          setServerBalanceOverride(0);
+          setOutOfMinutes(true);
+          setError('Your minutes are used up. Buy more to continue.');
+          pushErrorLog('error', `Segment ${job.segmentIndex}: ${msg}`);
+          return;
+        }
+        if (isAuthError(e)) {
+          job.status = 'failed';
+          job.error = msg;
+          await persistJob(job);
+          bumpQueueUi();
+          stopCaptureRef.current?.();
+          stopCaptureRef.current = null;
+          setActive(false);
+          setInterpretStatus('idle');
+          setSessionStatusLine('');
+          pushErrorLog('error', `Segment ${job.segmentIndex}: ${msg}`);
+          saveTranscriptAndSignOut();
+          return;
+        }
         if (job.attempts < MAX_SEGMENT_ATTEMPTS) {
           setError(`Segment ${job.segmentIndex} failed (attempt ${job.attempts}): ${msg}. Retrying…`);
           pushErrorLog('error', `Segment ${job.segmentIndex}: ${msg}`);
@@ -758,6 +824,12 @@ function InterpreterApp() {
       void persistSavedMeeting({ minutes: result });
       return true;
     } catch (e) {
+      if (isNoBalanceError(e)) {
+        setServerBalanceOverride(0);
+        setOutOfMinutes(true);
+      } else if (isAuthError(e)) {
+        saveTranscriptAndSignOut();
+      }
       const msg = e instanceof Error ? e.message : 'Meeting minutes failed';
       setMinutesError(msg);
       setMinutesStatus('error');
@@ -991,8 +1063,10 @@ function InterpreterApp() {
     if (profileRef.current && !profileRef.current.is_owner) {
       try {
         const bal = await getRecordingBalanceSeconds();
+        setServerBalanceOverride(bal);
         if (bal <= 0) {
-          setError('No recording time left. Book more hours before starting.');
+          setOutOfMinutes(true);
+          setError('Your minutes are used up. Buy more to continue.');
           return;
         }
       } catch {
@@ -1383,8 +1457,8 @@ function InterpreterApp() {
                 <span className="app__account-balance">
                   Time left:{' '}
                   <strong>
-                    {balanceSeconds != null
-                      ? `${Math.max(0, Math.floor(balanceSeconds / 60))} min`
+                    {effectiveBalanceSeconds != null
+                      ? `${Math.max(0, Math.floor(effectiveBalanceSeconds / 60))} min`
                       : '…'}
                   </strong>
                 </span>
@@ -1601,6 +1675,14 @@ function InterpreterApp() {
                 <ResponseButton
                   onResult={handleResponseResult}
                   onError={(e) => {
+                    if (isNoBalanceError(e)) {
+                      setServerBalanceOverride(0);
+                      setOutOfMinutes(true);
+                    } else if (isAuthError(e)) {
+                      saveTranscriptAndSignOut();
+                      pushErrorLog('error', `Response: ${e.message}`);
+                      return;
+                    }
                     setError(e.message);
                     pushErrorLog('error', `Response: ${e.message}`);
                   }}
@@ -1650,7 +1732,11 @@ function InterpreterApp() {
 
         <section className="app__workspace" aria-label={mode === 'translate_document' ? 'Document translation' : minutesOnlySession ? 'Meeting minutes' : 'Translation'}>
           {mode === 'translate_document' ? (
-            <DocumentTranslator accessToken={session?.access_token} />
+            <DocumentTranslator
+              accessToken={session?.access_token}
+              onNoBalance={() => setShowBooking(true)}
+              onAuthError={saveTranscriptAndSignOut}
+            />
           ) : (
           <>
           {minutesOnlySession && (active || minutesStatus === 'loading') && minutesStatus !== 'success' && (
@@ -1774,6 +1860,13 @@ function InterpreterApp() {
                     setMinutesStatus('success');
                     void persistSavedMeeting({ minutes: result });
                   } catch (e) {
+                    if (isNoBalanceError(e)) {
+                      setServerBalanceOverride(0);
+                      setOutOfMinutes(true);
+                      setError('Your minutes are used up. Buy more to continue.');
+                    } else if (isAuthError(e)) {
+                      saveTranscriptAndSignOut();
+                    }
                     const msg = e instanceof Error ? e.message : 'Meeting minutes failed';
                     setMinutesError(msg);
                     setMinutesStatus('error');
@@ -1980,10 +2073,22 @@ function InterpreterApp() {
           role="alert"
         >
           <span>{error}</span>
+          {outOfMinutes && !profile?.is_owner && (
+            <button
+              type="button"
+              className="app__btn app__btn--start app__account-btn"
+              onClick={() => setShowBooking(true)}
+            >
+              Buy more minutes
+            </button>
+          )}
           <button
             type="button"
             className="app__error-dismiss"
-            onClick={() => setError(null)}
+            onClick={() => {
+              setError(null);
+              setOutOfMinutes(false);
+            }}
             aria-label="Dismiss error"
           >
             ×

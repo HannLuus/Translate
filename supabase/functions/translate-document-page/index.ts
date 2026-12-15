@@ -1,6 +1,6 @@
+import { chargeSeconds, requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { callGeminiJson } from '../_shared/documentGemini.ts';
-import { getUserFromRequest, unauthorized } from '../_shared/supabaseAuth.ts';
 
 export const PAGE_TRANSLATION_PROMPT = `You are a professional Burmese→English translator. This image is ONE page of a scanned Myanmar document.
 Return JSON only:
@@ -52,8 +52,19 @@ export async function handleTranslateDocumentPage(req: Request): Promise<Respons
     });
   }
 
-  const user = await getUserFromRequest(req);
-  if (!user) return unauthorized();
+  let billing;
+  try {
+    const gate = await requireUserWithBalance(req);
+    if ('response' in gate) return gate.response;
+    billing = gate.billing;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Auth check failed';
+    console.error('[translate-document-page] auth/balance failed:', msg);
+    return new Response(JSON.stringify({ error: msg }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
 
   let body: { image_base64?: unknown; mime?: unknown };
   try {
@@ -82,7 +93,17 @@ export async function handleTranslateDocumentPage(req: Request): Promise<Respons
     ]);
 
     const result = normalizePageResult(raw);
-    return new Response(JSON.stringify(result), {
+    const rawEnv = Deno.env.get('DOC_SECONDS_PER_PAGE');
+    const parsedEnv = rawEnv ? Number(rawEnv) : 120;
+    const docSeconds = Number.isFinite(parsedEnv) && parsedEnv >= 0 ? parsedEnv : 120;
+
+    let secondsRemaining = billing.secondsRemaining;
+    if (!billing.owner && docSeconds > 0) {
+      const charged = await chargeSeconds(billing.user.id, docSeconds, 'document_page');
+      secondsRemaining = charged.seconds_remaining;
+    }
+
+    return new Response(JSON.stringify({ ...result, seconds_remaining: secondsRemaining }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {

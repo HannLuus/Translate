@@ -1,4 +1,5 @@
 import { encodePcm16ToImaAdpcm, IMA_ADPCM_CODEC } from './imaAdpcm';
+import { getValidAccessToken } from './lib/supabase';
 import type {
   CleanSummarizeResult,
   InterpretDiagnostics,
@@ -25,10 +26,62 @@ const SUPABASE_ANON_KEY =
   import.meta.env?.VITE_SUPABASE_ANON_KEY ||
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzQ4OTk1MjAwLCJleHAiOjE5MDY3NjE2MDB9.jubwcM_kFYqzNNuiGBaWH3pyqb-25dpAnNuL_YYaYgM';
 
-function baseHeaders(extra?: Record<string, string>): Record<string, string> {
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function isAuthError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401;
+}
+
+export function isNoBalanceError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 402;
+}
+
+type BalanceListener = (secondsRemaining: number | null) => void;
+const balanceListeners = new Set<BalanceListener>();
+
+export function onServerBalanceUpdate(fn: BalanceListener): () => void {
+  balanceListeners.add(fn);
+  return () => {
+    balanceListeners.delete(fn);
+  };
+}
+
+function notifyBalance(data: { seconds_remaining?: unknown } | null | undefined): void {
+  if (data && 'seconds_remaining' in data && data.seconds_remaining !== undefined) {
+    const val = data.seconds_remaining == null ? null : Number(data.seconds_remaining);
+    for (const fn of balanceListeners) fn(val);
+  }
+}
+
+function publicHeaders(extra?: Record<string, string>): Record<string, string> {
   return {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    ...extra,
+  };
+}
+
+async function authHeaders(
+  extra?: Record<string, string>,
+  fallbackToken?: string,
+): Promise<Record<string, string>> {
+  const token = (await getValidAccessToken()) ?? fallbackToken ?? null;
+  if (!token) {
+    throw new ApiError(401, 'Please sign in again.', 'login_required');
+  }
+  return {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${token}`,
     ...extra,
   };
 }
@@ -77,6 +130,17 @@ function formatApiErrorMessage(status: number, raw: string, fallback: string): s
   return msg;
 }
 
+async function throwApiError(res: Response, fallback: string): Promise<never> {
+  if (res.status === 401) {
+    throw new ApiError(401, 'Please sign in again.', 'login_required');
+  }
+  if (res.status === 402) {
+    throw new ApiError(402, 'Your minutes are used up. Buy more to continue.', 'no_balance');
+  }
+  const raw = await res.text();
+  throw new ApiError(res.status, formatApiErrorMessage(res.status, raw, fallback));
+}
+
 export function getApiBase(): string {
   return API_BASE;
 }
@@ -86,7 +150,7 @@ export async function healthCheck(): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetchWithTimeout(
       `${API_BASE}/health`,
-      { headers: baseHeaders() },
+      { headers: publicHeaders() },
       15_000,
     );
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
@@ -104,6 +168,9 @@ function isNetworkError(e: unknown): boolean {
 
 /** Transient failures worth retrying on long meetings. */
 function isRetryableInterpretError(e: unknown): boolean {
+  if (e instanceof ApiError && (e.status === 401 || e.status === 402)) {
+    return false;
+  }
   const msg = e instanceof Error ? e.message : String(e);
   return /503|502|504|429|quota|Quota exceeded|rate limit|free_tier|billing|timed out|timeout|Gateway/i.test(msg);
 }
@@ -200,7 +267,7 @@ export async function interpretSegment(
     wantTts,
   });
 
-  const headers = baseHeaders({ 'Content-Type': 'application/json' });
+  const headers = await authHeaders({ 'Content-Type': 'application/json' });
   const maxAttempts = 1 + INTERPRET_RETRY_DELAYS_MS.length;
   let lastError: unknown;
 
@@ -215,10 +282,11 @@ export async function interpretSegment(
         FETCH_TIMEOUT_MS.interpretSegment,
       );
       if (!res.ok) {
-        const text = await res.text();
-        throw new Error(formatApiErrorMessage(res.status, text, `Interpret failed (${res.status})`));
+        await throwApiError(res, `Interpret failed (${res.status})`);
       }
-      return res.json() as Promise<InterpretResult>;
+      const data = (await res.json()) as InterpretResult & { seconds_remaining?: number | null };
+      notifyBalance(data);
+      return data;
     } catch (e) {
       lastError = e;
       if (isNetworkError(e) && attempt < maxAttempts - 1) {
@@ -244,20 +312,22 @@ export async function interpretAudio(
 }
 
 export async function responseTranslate(englishText: string): Promise<ResponseResult> {
+  const headers = await authHeaders({ 'Content-Type': 'application/json' });
   const res = await fetchWithTimeout(
     `${API_BASE}/response`,
     {
       method: 'POST',
-      headers: baseHeaders({ 'Content-Type': 'application/json' }),
+      headers,
       body: JSON.stringify({ text: englishText }),
     },
     FETCH_TIMEOUT_MS.default,
   );
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(formatApiErrorMessage(res.status, text, 'Response failed'));
+    await throwApiError(res, 'Response failed');
   }
-  return res.json() as Promise<ResponseResult>;
+  const data = (await res.json()) as ResponseResult & { seconds_remaining?: number | null };
+  notifyBalance(data);
+  return data;
 }
 
 export interface TranscriptSegmentInput {
@@ -272,11 +342,12 @@ export async function generateMeetingMinutes(
   meetingContext?: string | null,
   segments?: TranscriptSegmentInput[],
 ): Promise<MeetingMinutesResult> {
+  const headers = await authHeaders({ 'Content-Type': 'application/json' });
   const res = await fetchWithTimeout(
     `${API_BASE}/clean-and-summarize`,
     {
       method: 'POST',
-      headers: baseHeaders({ 'Content-Type': 'application/json' }),
+      headers,
       body: JSON.stringify({
         transcript,
         meetingContext: meetingContext ?? null,
@@ -286,10 +357,10 @@ export async function generateMeetingMinutes(
     FETCH_TIMEOUT_MS.meetingMinutes,
   );
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(formatApiErrorMessage(res.status, text, 'Meeting minutes failed'));
+    await throwApiError(res, 'Meeting minutes failed');
   }
-  const data = (await res.json()) as MeetingMinutesResult;
+  const data = (await res.json()) as MeetingMinutesResult & { seconds_remaining?: number | null };
+  notifyBalance(data);
   return normalizeMinutes(data);
 }
 
@@ -329,20 +400,21 @@ function normalizeMinutes(data: Partial<MeetingMinutesResult>): MeetingMinutesRe
  * Callers chunk long text client-side; the server caps each request at ~4500 bytes.
  */
 export async function speakText(text: string, language: 'en-US' | 'my-MM' = 'en-US'): Promise<string | null> {
+  const headers = await authHeaders({ 'Content-Type': 'application/json' });
   const res = await fetchWithTimeout(
     `${API_BASE}/speak`,
     {
       method: 'POST',
-      headers: baseHeaders({ 'Content-Type': 'application/json' }),
+      headers,
       body: JSON.stringify({ text, language }),
     },
     FETCH_TIMEOUT_MS.default,
   );
   if (!res.ok) {
-    const raw = await res.text();
-    throw new Error(formatApiErrorMessage(res.status, raw, 'Read aloud failed'));
+    await throwApiError(res, 'Read aloud failed');
   }
-  const data = (await res.json()) as { audioBase64?: string | null };
+  const data = (await res.json()) as { audioBase64?: string | null; seconds_remaining?: number | null };
+  notifyBalance(data);
   return data.audioBase64 ?? null;
 }
 
@@ -353,20 +425,22 @@ export interface ResponseAudioResult {
 }
 
 export async function responseAudio(pcm16khz: ArrayBuffer): Promise<ResponseAudioResult> {
+  const headers = await authHeaders({ 'Content-Type': 'application/octet-stream' });
   const res = await fetchWithTimeout(
     `${API_BASE}/response-audio`,
     {
       method: 'POST',
-      headers: baseHeaders({ 'Content-Type': 'application/octet-stream' }),
+      headers,
       body: pcm16khz.slice(0),
     },
     FETCH_TIMEOUT_MS.default,
   );
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(formatApiErrorMessage(res.status, text, 'Response audio failed'));
+    await throwApiError(res, 'Response audio failed');
   }
-  return res.json() as Promise<ResponseAudioResult>;
+  const data = (await res.json()) as ResponseAudioResult & { seconds_remaining?: number | null };
+  notifyBalance(data);
+  return data;
 }
 
 export async function translateDocumentPage(
@@ -376,25 +450,28 @@ export async function translateDocumentPage(
 ): Promise<{
   printed_page_number: number | null;
   blocks: Array<{ type: 'heading' | 'item' | 'text'; number: string; burmese: string; english: string }>;
+  seconds_remaining?: number | null;
 }> {
+  const headers = await authHeaders({ 'Content-Type': 'application/json' }, accessToken);
   const res = await fetchWithTimeout(
     `${API_BASE}/translate-document-page`,
     {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({ image_base64: imageBase64, mime }),
     },
     FETCH_TIMEOUT_MS.interpretSegment,
   );
   if (!res.ok) {
-    const raw = await res.text();
-    throw new Error(formatApiErrorMessage(res.status, raw, 'Page translation failed'));
+    await throwApiError(res, 'Page translation failed');
   }
-  return res.json();
+  const data = (await res.json()) as {
+    printed_page_number: number | null;
+    blocks: Array<{ type: 'heading' | 'item' | 'text'; number: string; burmese: string; english: string }>;
+    seconds_remaining?: number | null;
+  };
+  notifyBalance(data);
+  return data;
 }
 
 export async function translateDocumentSummary(
@@ -409,22 +486,18 @@ export async function translateDocumentSummary(
   actions_deadlines: string;
   check_with_official: string;
 }> {
+  const headers = await authHeaders({ 'Content-Type': 'application/json' }, accessToken);
   const res = await fetchWithTimeout(
     `${API_BASE}/translate-document-summary`,
     {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({ english_text: englishText }),
     },
     FETCH_TIMEOUT_MS.meetingMinutes,
   );
   if (!res.ok) {
-    const raw = await res.text();
-    throw new Error(formatApiErrorMessage(res.status, raw, 'Document summary failed'));
+    await throwApiError(res, 'Document summary failed');
   }
   return res.json();
 }

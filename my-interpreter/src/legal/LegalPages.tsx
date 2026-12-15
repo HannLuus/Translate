@@ -58,6 +58,9 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
           <li>
             <strong>ElevenLabs:</strong> speech-to-text transcription for live and recorded audio.
           </li>
+<li>
+            <strong>Groq:</strong> speech-to-text for English speech (replies and English meetings).
+          </li>
           <li>
             <strong>PayPal &amp; PayFast:</strong> payment processing when you purchase hour packs.
           </li>

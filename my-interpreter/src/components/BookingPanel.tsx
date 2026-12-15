@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '../brand';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -199,6 +200,11 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
               <p className="booking-panel__pending">Waiting for confirmation.</p>
             )}
           </div>
+        ) : !kbzQr && !waveQr ? (
+          <p className="booking-panel__hint">
+            KBZPay / WavePay payment opens very soon. Your free minutes work now — for help or to buy
+            right away, email {SUPPORT_EMAIL}.
+          </p>
         ) : (
           <motion.button
             type="button"

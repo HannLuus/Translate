@@ -1,4 +1,4 @@
-import { chargeSeconds, requireUserWithBalance } from '../_shared/billing.ts';
+import { chargeSecondsSafe, requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { transcribeAndTranslateAudio } from '../_shared/gemini.ts';
 import { decodeImaAdpcmToPcm, IMA_ADPCM_CODEC } from '../_shared/imaAdpcm.ts';
@@ -204,12 +204,12 @@ Deno.serve(async (req) => {
 
     let secondsRemaining = billing.secondsRemaining;
     if (!billing.owner && roundedSeconds > 0) {
-      const charged = await chargeSeconds(
+      secondsRemaining = await chargeSecondsSafe(
         billing.user.id,
         roundedSeconds,
         `interpret:${modeLabel}`,
+        secondsRemaining,
       );
-      secondsRemaining = charged.seconds_remaining;
     }
 
     if (!englishText && !burmeseText) {

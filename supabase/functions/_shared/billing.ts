@@ -128,3 +128,18 @@ export async function requireUserWithBalance(
     },
   };
 }
+
+/** Charge without ever failing the request: a paid-for translation is never thrown away over a billing hiccup. */
+export async function chargeSecondsSafe(
+  userId: string,
+  seconds: number,
+  reason: string,
+  fallbackRemaining: number | null,
+): Promise<number | null> {
+  try {
+    return (await chargeSeconds(userId, seconds, reason)).seconds_remaining;
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'billing_charge_failed', userId, seconds, reason, error: String(err) }));
+    return fallbackRemaining;
+  }
+}

@@ -1,4 +1,4 @@
-import { chargeSeconds, requireUserWithBalance } from '../_shared/billing.ts';
+import { chargeSecondsSafe, requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { callGeminiJson } from '../_shared/documentGemini.ts';
 
@@ -99,8 +99,7 @@ export async function handleTranslateDocumentPage(req: Request): Promise<Respons
 
     let secondsRemaining = billing.secondsRemaining;
     if (!billing.owner && docSeconds > 0) {
-      const charged = await chargeSeconds(billing.user.id, docSeconds, 'document_page');
-      secondsRemaining = charged.seconds_remaining;
+      secondsRemaining = await chargeSecondsSafe(billing.user.id, docSeconds, 'document_page', secondsRemaining);
     }
 
     return new Response(JSON.stringify({ ...result, seconds_remaining: secondsRemaining }), {

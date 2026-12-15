@@ -65,8 +65,7 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
 
         <h2>4. Server location</h2>
         <p>
-          {/* TODO(Claude): confirm exact Hostinger VPS country/region before live */}
-          Our application and database run on a Hostinger VPS.
+          Our application and database run on a Hostinger server in Indonesia (Southeast Asia).
         </p>
 
         <h2>5. Deletion &amp; your rights</h2>

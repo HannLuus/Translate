@@ -13,7 +13,7 @@ describe('pricing & brand constants', () => {
   it('defines brand identity and support email', () => {
     expect(BRAND_NAME).toBe('Myanmar Meeting Assistant');
     expect(BRAND_BY).toBe('by Vetro Junction');
-    expect(SUPPORT_EMAIL).toBe('support@vetrojunction.com');
+    expect(SUPPORT_EMAIL).toBe('support@vetrojunction.co.za');
   });
 
   it('defines the 4 approved hour packs and calculates discount percentages', () => {

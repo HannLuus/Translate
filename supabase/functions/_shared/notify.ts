@@ -78,6 +78,60 @@ export function formatAutoConfirmedTelegramText(opts: {
   return `✅ Auto-confirmed ${amt} Ks → ${opts.email} ${opts.hours} h`;
 }
 
+export function formatElevenLabsLowCreditText(pct: number): string {
+  return `Meeting Assistant: ElevenLabs at ${Math.round(pct)} % of the monthly plan — top up before the next big meeting.`;
+}
+
+export async function maybeSendElevenLabsLowCreditAlert(opts: {
+  creditsUsed: number;
+  planCredits: number;
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  now?: Date;
+}): Promise<{ alerted: boolean; pct: number }> {
+  const pct = opts.planCredits > 0 ? Math.round((opts.creditsUsed / opts.planCredits) * 100) : 0;
+  if (pct < 80) return { alerted: false, pct };
+
+  const base = opts.supabaseUrl.replace(/\/+$/, '');
+  const monthKey = (opts.now ?? new Date()).toISOString().slice(0, 7);
+  const alertKey = `elevenlabs_80pct_${monthKey}`;
+
+  const insertRes = await fetch(`${base}/rest/v1/alerts_sent?on_conflict=alert_key`, {
+    method: 'POST',
+    headers: {
+      apikey: opts.serviceRoleKey,
+      Authorization: `Bearer ${opts.serviceRoleKey}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=ignore-duplicates,return=representation',
+    },
+    body: JSON.stringify({
+      alert_key: alertKey,
+      detail: { credits_used: opts.creditsUsed, plan_credits: opts.planCredits, pct },
+    }),
+  });
+  if (!insertRes.ok) {
+    console.warn('[notify] alerts_sent insert failed', insertRes.status);
+    return { alerted: false, pct };
+  }
+  const inserted = (await insertRes.json()) as Array<{ alert_key?: string }>;
+  if (!Array.isArray(inserted) || inserted.length === 0) {
+    return { alerted: false, pct };
+  }
+
+  const tg = await sendTelegramMessage(formatElevenLabsLowCreditText(pct));
+  if (!tg.ok) {
+    await fetch(`${base}/rest/v1/alerts_sent?alert_key=eq.${encodeURIComponent(alertKey)}`, {
+      method: 'DELETE',
+      headers: {
+        apikey: opts.serviceRoleKey,
+        Authorization: `Bearer ${opts.serviceRoleKey}`,
+      },
+    }).catch(() => {});
+    return { alerted: false, pct };
+  }
+  return { alerted: true, pct };
+}
+
 export type InlineButton = { text: string; callback_data?: string; url?: string };
 
 export async function sendTelegramMessage(

@@ -1,5 +1,6 @@
 import { corsHeaders } from './cors.ts';
 import { type AuthUser, getUserFromRequest, rest } from './supabaseAuth.ts';
+import { setCurrentUsageUserId } from './usage.ts';
 
 export type ChargeResult = {
   ok: boolean;
@@ -34,6 +35,7 @@ export async function requireUser(
 ): Promise<{ user: AuthUser } | { response: Response }> {
   const user = await getUserFromRequest(req);
   if (!user) return { response: loginRequiredResponse() };
+  setCurrentUsageUserId(user.id);
   return { user };
 }
 

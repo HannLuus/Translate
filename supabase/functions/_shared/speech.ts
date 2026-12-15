@@ -3,10 +3,14 @@ import { transcribeBurmeseElevenLabs } from './elevenlabsStt.ts';
 import { transcribeEnglishGroq } from './groqStt.ts';
 import { buildPhraseHints, parseGlossaryHints, type GlossaryHint } from './terminology.ts';
 import type { SttAlternative, SttResult } from './sttTypes.ts';
+import { errorCode, PCM_BYTES_PER_SECOND, recordUsage } from './usage.ts';
 
 export type { SttAlternative, SttResult } from './sttTypes.ts';
 
 const SPEECH_REGION = 'asia-southeast1';
+/** After ElevenLabs says quota_exceeded, go straight to Google for this long. */
+const ELEVENLABS_QUOTA_PAUSE_MS = 15 * 60 * 1000;
+let elevenLabsPausedUntil = 0;
 const SAMPLE_RATE_HZ = 16000;
 const BYTES_PER_SAMPLE = 2;
 const BYTES_PER_SECOND = SAMPLE_RATE_HZ * BYTES_PER_SAMPLE;
@@ -208,16 +212,44 @@ export async function transcribeBurmeseDetailed(
   const hints = parseGlossaryHints(meetingContext);
 
   // Primary path (WhisperWarp-proven): ElevenLabs Scribe for Myanmar Unicode Burmese.
-  if (!options?.forceGoogle && Deno.env.get('ELEVENLABS_API_KEY')) {
+  const seconds = audioBytes.length / PCM_BYTES_PER_SECOND;
+  if (!options?.forceGoogle && Deno.env.get('ELEVENLABS_API_KEY') && Date.now() >= elevenLabsPausedUntil) {
     try {
       const scribe = await transcribeBurmeseElevenLabs(audioBytes, meetingContext);
+      recordUsage({ provider: 'elevenlabs', op: 'stt', audio_seconds: seconds, ok: true,
+        detail: { empty: !scribe.transcript } });
       if (scribe.transcript) return scribe;
     } catch (err) {
+      const code = errorCode(err);
+      recordUsage({ provider: 'elevenlabs', op: 'stt', audio_seconds: seconds, ok: false, error_code: code });
+      if (code === 'quota_exceeded') {
+        // Out of credits: stop paying a wasted round trip on every segment for a while.
+        elevenLabsPausedUntil = Date.now() + ELEVENLABS_QUOTA_PAUSE_MS;
+      }
       console.warn('[STT] ElevenLabs Scribe failed, falling back to Google Chirp:', err);
     }
   }
 
-  return recognizePcmDetailed(audioBytes, ['my-MM'], hints, options?.preferredModel);
+  return meteredGoogle('stt', audioBytes, hints, options?.preferredModel);
+}
+
+async function meteredGoogle(
+  op: string,
+  audioBytes: Uint8Array,
+  hints: GlossaryHint[],
+  preferredModel?: string,
+): Promise<SttResult> {
+  const seconds = audioBytes.length / PCM_BYTES_PER_SECOND;
+  try {
+    const r = await recognizePcmDetailed(audioBytes, ['my-MM'], hints, preferredModel);
+    recordUsage({ provider: 'google_speech', op, audio_seconds: seconds, ok: true,
+      detail: { empty: !r.transcript, model: r.model } });
+    return r;
+  } catch (err) {
+    recordUsage({ provider: 'google_speech', op, audio_seconds: seconds, ok: false,
+      error_code: errorCode(err) });
+    throw err;
+  }
 }
 
 /** Second-pass refinement: alternate provider/model for low-confidence segments. */
@@ -231,7 +263,7 @@ export async function refineBurmeseTranscription(
   if (usedElevenLabs) {
     try {
       const hints = parseGlossaryHints(meetingContext);
-      const refined = await recognizePcmDetailed(audioBytes, ['my-MM'], hints, 'chirp_3');
+      const refined = await meteredGoogle('refine', audioBytes, hints, 'chirp_3');
       if (refined.transcript && refined.confidence >= primary.confidence) return refined;
     } catch (err) {
       console.warn('[STT] Google refine after ElevenLabs failed; keeping primary:', err);
@@ -239,11 +271,16 @@ export async function refineBurmeseTranscription(
     return primary;
   }
 
-  if (Deno.env.get('ELEVENLABS_API_KEY')) {
+  if (Deno.env.get('ELEVENLABS_API_KEY') && Date.now() >= elevenLabsPausedUntil) {
+    const seconds = audioBytes.length / PCM_BYTES_PER_SECOND;
     try {
       const refined = await transcribeBurmeseElevenLabs(audioBytes, meetingContext);
+      recordUsage({ provider: 'elevenlabs', op: 'refine', audio_seconds: seconds, ok: true,
+        detail: { empty: !refined.transcript } });
       if (refined.transcript && refined.confidence >= primary.confidence) return refined;
-    } catch {
+    } catch (err) {
+      recordUsage({ provider: 'elevenlabs', op: 'refine', audio_seconds: seconds, ok: false,
+        error_code: errorCode(err) });
       // keep primary
     }
   }

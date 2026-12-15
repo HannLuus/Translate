@@ -32,9 +32,14 @@ describe('Myanmar payment amount parser & unique amount generator', () => {
   });
 
   it('picks unique Kyat amounts without colliding with open 48h orders', () => {
+    let seed = 42;
+    const seededRandom = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
     const used = new Set<number>();
     for (let i = 0; i < 99; i++) {
-      const amt = pickUniqueKyatAmount(50_000, used);
+      const amt = pickUniqueKyatAmount(50_000, used, seededRandom);
       expect(amt).toBeGreaterThanOrEqual(50_001);
       expect(amt).toBeLessThanOrEqual(50_099);
       expect(used.has(amt)).toBe(false);
@@ -46,7 +51,12 @@ describe('Myanmar payment amount parser & unique amount generator', () => {
   });
 
   it('generates MM-XXXXXX reference codes', () => {
-    const ref = generateMyanmarRefCode();
+    let seed = 1337;
+    const seededRandom = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const ref = generateMyanmarRefCode(seededRandom);
     expect(ref).toMatch(/^MM-[A-Z2-9]{6}$/);
   });
 });

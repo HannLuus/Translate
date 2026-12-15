@@ -1,5 +1,6 @@
 import { getAccessToken, getProjectId } from './googleAuth.ts';
 import type { InterpretDiagnostics } from './metrics.ts';
+import { recordUsage } from './usage.ts';
 import {
   applyTermLock,
   buildTerminologyPrompt,
@@ -189,28 +190,41 @@ interface VertexGenerateResponse {
   promptFeedback?: { blockReason?: string };
 }
 
+interface GenerateOptions {
+  /** Override the model (used by the translation safety net). */
+  model?: string;
+  /** Gemini thinking budget in tokens; 0 = off (Flash only). */
+  thinkingBudget?: number;
+}
+
 async function vertexGenerateContent(
   contents: VertexContent[],
   systemInstruction?: string | null,
+  opts: GenerateOptions = {},
 ): Promise<{ text: string; blockReason?: string; finishReason?: string }> {
   const apiKey = Deno.env.get('VERTEX_AI_API_KEY');
+  const model = opts.model ?? (apiKey ? GEMINI_DEV_MODEL : VERTEX_MODEL);
 
   let url: string;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 
   if (apiKey) {
-    url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_DEV_MODEL}:generateContent?key=${apiKey}`;
+    url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   } else {
     const region = getVertexRegion();
     const projectId = getProjectId();
-    url = `https://${region}-aiplatform.googleapis.com/v1/projects/${projectId}/locations/${region}/publishers/google/models/${VERTEX_MODEL}:generateContent`;
+    url = `https://${region}-aiplatform.googleapis.com/v1/projects/${projectId}/locations/${region}/publishers/google/models/${model}:generateContent`;
     headers['Authorization'] = `Bearer ${await getAccessToken()}`;
   }
 
-  const body: VertexGenerateRequest = {
+  const generationConfig: Record<string, unknown> = { ...GENERATION_CONFIG };
+  if (opts.thinkingBudget !== undefined) {
+    generationConfig.thinkingConfig = { thinkingBudget: opts.thinkingBudget };
+  }
+  const body = {
     contents,
-    generationConfig: GENERATION_CONFIG,
-  };
+    generationConfig,
+  } as VertexGenerateRequest;
   if (systemInstruction?.trim()) {
     body.systemInstruction = { parts: [{ text: systemInstruction.trim() }] };
   }
@@ -224,6 +238,7 @@ async function vertexGenerateContent(
   if (!res.ok) {
     const errText = await res.text();
     const apiLabel = apiKey ? 'Gemini API' : 'Vertex AI';
+    recordUsage({ provider: 'gemini', op: 'generate', ok: false, error_code: `http_${res.status}` });
     throw new Error(`${apiLabel} error ${res.status}: ${errText}`);
   }
 
@@ -232,6 +247,20 @@ async function vertexGenerateContent(
   const candidate = data.candidates?.[0];
   const finishReason = candidate?.finishReason;
   const text = candidate?.content?.parts?.[0]?.text ?? '';
+  const um = (data as { usageMetadata?: Record<string, number> }).usageMetadata ?? {};
+  recordUsage({
+    provider: 'gemini',
+    op: 'generate',
+    ok: !blockReason && (finishReason === 'STOP' || (finishReason === 'MAX_TOKENS' && !!text)),
+    error_code: blockReason ?? (finishReason && finishReason !== 'STOP' ? finishReason : null),
+    detail: {
+      model,
+      in_tokens: um.promptTokenCount ?? null,
+      out_tokens: um.candidatesTokenCount ?? null,
+      thinking_tokens: um.thoughtsTokenCount ?? null,
+      empty: !text,
+    },
+  });
 
   return { text: text.trim(), blockReason, finishReason };
 }
@@ -261,10 +290,34 @@ async function translateBurmeseToEnglish(
   recentContext?: RecentContextPair[],
 ): Promise<{ englishText: string; termLock: TermLockMap }> {
   const context = buildTranslationContext(meetingContext, termLock);
-  const englishText = (await translateWithGemini(burmeseText, true, context, recentContext)).trim();
+  let englishText: string;
+  try {
+    englishText = (await translateWithGemini(burmeseText, true, context, recentContext)).trim();
+  } catch (primaryErr) {
+    // Safety net (2026-11-27 outage): Pro returned MAX_TOKENS-with-nothing / PROHIBITED_CONTENT
+    // and the whole segment failed. Retry once on Flash with thinking off; if that also fails,
+    // still return the Burmese so the meeting keeps flowing.
+    const reason = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+    console.warn('[translate] primary model failed, trying fallback model:', reason);
+    try {
+      englishText = (await translateWithGemini(burmeseText, true, context, recentContext, {
+        model: TRANSLATE_FALLBACK_MODEL,
+        thinkingBudget: 0,
+      })).trim();
+      recordUsage({ provider: 'gemini', op: 'translate_fallback', ok: true, error_code: reason.slice(0, 60) });
+    } catch (fallbackErr) {
+      const why = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+      console.warn('[translate] fallback model failed too; returning Burmese only:', why);
+      recordUsage({ provider: 'gemini', op: 'translate_fallback', ok: false, error_code: why.slice(0, 60) });
+      return { englishText: TRANSLATION_UNAVAILABLE, termLock };
+    }
+  }
   const hints = parseGlossaryHints(meetingContext);
   return applyTermLock(burmeseText, englishText, hints, termLock);
 }
+
+const TRANSLATE_FALLBACK_MODEL = Deno.env.get('TRANSLATE_FALLBACK_MODEL') ?? 'gemini-2.5-flash';
+const TRANSLATION_UNAVAILABLE = '[Translation unavailable for this part — see the Burmese text]';
 
 export async function restoreBurmesePunctuation(
   rawTranscript: string,
@@ -678,6 +731,7 @@ export async function translateWithGemini(
   toEnglish: boolean,
   meetingContextStr?: string | null,
   recentConversation?: RecentContextPair[],
+  genOpts: GenerateOptions = {},
 ): Promise<string> {
   if (!text?.trim()) return '';
 
@@ -697,7 +751,7 @@ export async function translateWithGemini(
       }
 
       const systemInstruction = toEnglish ? BURMESE_TO_ENGLISH_SYSTEM : ENGLISH_TO_BURMESE_SYSTEM;
-      const { text: out, blockReason, finishReason } = await vertexGenerateContent(contents, systemInstruction);
+      const { text: out, blockReason, finishReason } = await vertexGenerateContent(contents, systemInstruction, genOpts);
 
       if (blockReason) {
         throw new Error(`Vertex blocked: ${blockReason}`);

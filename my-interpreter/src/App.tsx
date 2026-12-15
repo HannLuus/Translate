@@ -40,6 +40,7 @@ import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
 import { CompleteProfile } from './components/CompleteProfile';
 import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
+import { OwnerDashboard } from './components/OwnerDashboard';
 import { PurchasesPanel } from './components/PurchasesPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -149,6 +150,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   } = useAuth();
   const [showBooking, setShowBooking] = useState(false);
   const [showPurchases, setShowPurchases] = useState(false);
+  const [showOwnerDashboard, setShowOwnerDashboard] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [showDeviceCheck, setShowDeviceCheck] = useState(false);
@@ -1533,7 +1535,16 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             <div className="app__account-bar">
               <LanguageSwitch />
               {profile.is_owner ? (
-                <span className="app__account-badge">{t('ownerBadge')}</span>
+                <>
+                  <span className="app__account-badge">{t('ownerBadge')}</span>
+                  <button
+                    type="button"
+                    className="app__btn app__btn--secondary app__account-btn"
+                    onClick={() => setShowOwnerDashboard(true)}
+                  >
+                    Owner Dashboard
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -1582,7 +1593,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           )}
         </div>
         {profile?.is_owner && (
-          <OwnerConfirmPanel onConfirmed={() => void refreshBalance()} />
+          <div id="owner-confirm-panel">
+            <OwnerConfirmPanel onConfirmed={() => void refreshBalance()} />
+          </div>
         )}
         {isTrialActive && !trialWelcomeDismissed && (
           <div
@@ -2201,6 +2214,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       {showPurchases && (
         <div className="app__modal-backdrop">
           <PurchasesPanel onClose={() => setShowPurchases(false)} />
+        </div>
+      )}
+
+      {showOwnerDashboard && profile?.is_owner && (
+        <div className="app__modal-backdrop">
+          <OwnerDashboard
+            onClose={() => setShowOwnerDashboard(false)}
+            onJumpToPending={() => {
+              setShowOwnerDashboard(false);
+              document.getElementById('owner-confirm-panel')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+          />
         </div>
       )}
 

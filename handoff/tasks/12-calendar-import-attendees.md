@@ -43,8 +43,29 @@ plus the OAuth start/callback + AES-GCM token storage in `calsync/index.ts`. Cop
    calendar and you can disconnect at any time." Add Microsoft and Google calendar to the processors list.
 5. i18n en + my (`// REVIEW: Thuzar (task 12)`).
 
+## ★ Names are the main prize (Lucas, 15 Dec): "the names of the people make the translation much more accurate"
+The People list is already sent to the AI with every segment (`directoryEntriesToText` in `App.tsx` → `meetingContext`).
+So the import must get the BEST possible name for every attendee — not just the email:
+1. Use the display name from the invitation (e.g. "Kyaw Zin Tun", "Daw Khin Thida").
+2. When there is no display name, build one from the email: `kyaw.zintun@x.com` / `kyaw_zin_tun@` / `kyawzintun@`
+   → "Kyaw Zin Tun" (split on . _ - and known Burmese name syllables: Kyaw, Zin, Tun, Aung, Min, Htet, Hlaing, Khin,
+   Thida, Su, Myat, Thu, Zar, Win, Naing, Oo, Phyo, Thet, Hnin, Wai, Yan, Lin, Soe, Moe, Nyein, Ei, Mya, Myo, Htun,
+   Thant, Pyae, Sandar, Nandar, Hein, Zaw, Kyi, Maung … keep the list in one file, easy to extend). Mark these as
+   "guessed from email" so the user can fix them in the review screen.
+3. Keep honorifics the user types (U, Daw, Ko, Ma, Saya, Sayama) — the review screen offers a quick U/Daw/Ko/Ma chip per person.
+4. **Burmese spelling for each name:** after import, ONE cheap AI call (same Gemini setup, no thinking, short prompt,
+   not charged to the user) returns the Burmese-script spelling of each name ("Kyaw Zin Tun" → "ကျော်ဇင်ထွန်း").
+   Store it with the person; `directoryEntriesToText` then sends "U Kyaw Zin Tun (ဦးကျော်ဇင်ထွန်း) — role" so the
+   AI can match what it HEARS in Burmese to the right English spelling. The user can correct it. Also do this for
+   names typed by hand (button "Add Burmese spellings").
+5. Company names from the email domains (e.g. @yoma.com.mm → "Yoma") go in as one glossary/place line
+   ("Companies in this meeting: …"), skipping gmail/outlook/yahoo/hotmail.
+6. Dedupe people across imports (same email = same person; keep the user's edits).
+
+Tests for 2 (5 email shapes), 4 (fake AI stand-in; format of the context line), 5 (free-mail domains skipped), 6.
+
 ## Files you MAY change / add
-`supabase/functions/calendar/` (new), `supabase/functions/_shared/calendar/` (new), new migration, `ScenarioProfilePanel.tsx`,
+`supabase/functions/calendar/` (new) (its `names` op does the Burmese-spelling call, `requireUser`, max 60 names, no charge), `supabase/functions/_shared/calendar/` (new), new migration, `ScenarioProfilePanel.tsx`,
 NEW `src/components/CalendarImport.tsx`, `src/services/*` (new calls), `types.ts`, `legal/LegalPages.tsx`, i18n, css, tests.
 Do not touch billing, payments, auth, other functions.
 

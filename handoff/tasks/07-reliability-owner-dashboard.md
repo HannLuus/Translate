@@ -43,3 +43,7 @@ is on branch `origin/merge-live-20261211` (commit 627df8d): it changes only `_sh
 ## Report
 `handoff/reports/07-reliability-owner-dashboard.md-REPORT.md` + "Claude deploy notes". Commit + push branch.
 After this task Claude merges the branch into `main` (so main = live again, B102) — you never push main. STOP.
+
+## Also (added by Claude 15 Dec after task 05 review)
+- One vitest test failed ONCE out of 8 runs (35 tests, then 35/35 on 7 re-runs) — find the flaky one (likely random unique-amount / timing) and make it deterministic (seeded random or fake timers).
+- Telegram uses URL buttons now (`TELEGRAM_BUTTON_MODE=link`, confirm page in `telegram-payment-callback` GET/POST). Keep it that way — @ClaudeHann_Bot polls, so it cannot get a webhook.

@@ -21,7 +21,7 @@ read them via `Deno.env.get(...)` only. Build and test against **sandbox** (`PAY
 1. **Packs, one source of truth** in `_shared/bookingPricing.ts`:
    `LAUNCH_OFFER_ACTIVE = true` and packs with list + launch price:
    `[{id:'h1',hours:1,list_usd:3.90,list_mmk:16000,usd:3,mmk:12000},{id:'h5',hours:5,list_usd:16.90,list_mmk:65000,usd:13,mmk:50000},{id:'h10',hours:10,list_usd:31,list_mmk:117000,usd:24,mmk:90000},{id:'h25',hours:25,list_usd:71.50,list_mmk:260000,usd:55,mmk:200000}]`
-   — charge `usd`/`mmk` while the offer is active, else `list_usd`/`list_mmk`. Receipts show "Launch offer −23 %".
+   — charge `usd`/`mmk` while the offer is active, else `list_usd`/`list_mmk`. Receipts show "Launch offer" + the % calculated from list vs paid price.
    validity 365 days. The client sends only `pack_id`; the SERVER decides price and hours (never trust a price
    from the browser). Remove the free "hours" number input.
 2. **PayPal (international)**: Orders v2 create → approve → capture. Capture verifies amount + currency +

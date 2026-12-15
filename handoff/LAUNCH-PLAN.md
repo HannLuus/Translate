@@ -50,6 +50,7 @@ What blocks a public launch (in order of danger):
   | 5 h  | US$16.90 / 65,000 Ks | **US$13 / 50,000 Ks** |
   | 10 h | US$31 / 117,000 Ks | **US$24 / 90,000 Ks** |
   | 25 h | US$71.50 / 260,000 Ks | **US$55 / 200,000 Ks** |
+  The % badge is CALCULATED per pack from list vs launch price (1 h in Kyat = −25 %, the rest ≈ −23 %), never typed by hand.
   Hours valid 12 months. 30 free minutes once per confirmed email. Prices + the offer switch live in ONE file
   (`_shared/bookingPricing.ts`, `LAUNCH_OFFER_ACTIVE = true`); turning the offer off charges the list price.
   Honest: a real launch offer — no fake countdown timers, no "only 3 left".

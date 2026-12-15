@@ -18,3 +18,11 @@ Tasks 02–07 take the app from Lucas's own tool to a public product. Read `hand
 5. Queue: do the lowest-numbered task in `handoff/tasks/` that has no report in `handoff/reports/`.
    Report = `handoff/reports/<task file>-REPORT.md`. Commit + push the branch, then STOP.
 6. Lucas is not a developer. Report in plain English: what works, what you tested (real numbers), what is left.
+
+
+## ⚠ Rule: no test may hang (Claude, 15 Dec 2026 — task 08 froze 2 h 45 min on a Playwright `.click()`)
+- Every Playwright script: `page.setDefaultTimeout(15000)` and `page.setDefaultNavigationTimeout(30000)` right after
+  creating the page (library mode has NO click timeout by default).
+- Run every check script under a hard limit: `timeout 600 node script.mjs` (10 min), and kill the preview server after.
+- If a check fails or times out: fix it or write FAIL in the report — never wait on it.
+- Claude's queue watchdog kills any of your scratch `node` scripts still running after 20 minutes.

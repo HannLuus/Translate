@@ -1,4 +1,4 @@
-# Burmese Interpreter — Launch Plan (from "my own tool" to "public product we advertise")
+# Myanmar Meeting Assistant — Launch Plan (from "my own tool" to "public product we advertise")
 
 Written by Claude, 15 Dec 2026, after a full check of the code (branch `feature/document-translation`,
 which is what is LIVE), the live server, the database and the website.
@@ -29,14 +29,16 @@ What blocks a public launch (in order of danger):
 | 9 | Gemini key hard-coded in docker-compose.yml (B188). | Secret hygiene before going public. | Claude |
 | 10 | Owner dashboard: no view of users, hours sold, pending Myanmar payments, cost per hour. | Lucas can't run it as a business. | AGY task 07 |
 
-## Money check (rough, from the 27 Nov measurements)
-ElevenLabs ≈ 4,000 credits per meeting hour → ~US$0.70/h on Starter/Creator, plus Gemini ≈ US$0.10–0.30/h.
-Cost ≈ **under US$1 per hour**. Current price US$7.20 / 36,000 MMK per hour → healthy margin. Hour packs fit
-the cost (usage-based), so we keep hours — but sell them as packs where bigger = cheaper, like the other apps.
+## Money check (MEASURED 27 Nov–10 Dec, 1.58 meeting-hours in usage_events)
+- Gemini 2.5 Pro: 146k input + 14k output + 97k THINKING tokens → ≈ US$0.80 per meeting hour (thinking = 87 % of it).
+- ElevenLabs Scribe: ≈ 3,900 credits/h → ≈ US$0.65/h (Starter). Google Chirp fallback ≈ US$0.96/h when used.
+- **Real cost today ≈ US$1.50 per meeting hour.** Capping Gemini thinking (or Flash for translation) can bring it to
+  ≈ US$0.90/h — must be quality-tested on a real Burmese meeting first.
+- Lucas 15 Dec: the old prices (US$7.20/h) are too high for the market. New price ladder: see Defaults (pending his OK).
 
 ## Defaults Claude chose (Lucas can change any of these; AGY builds them as settings, not hard-coded)
-- **Name on the page:** "Burmese Interpreter — by Vetro Junction". Kept in one constant (`BRAND_NAME`).
-- **Address:** keep `app.translate.lucas-dev-server.tech` working, add `interpreter.vetrojunction.com`
+- **Name on the page:** "Myanmar Meeting Assistant — by Vetro Junction" (Lucas 15 Dec). Kept in one constant (`BRAND_NAME`).
+- **Address:** keep `app.translate.lucas-dev-server.tech` working, add `meetings.vetrojunction.com`
   (like limits.vetrojunction.com). Claude does DNS + Caddy.
 - **Free trial:** 30 free minutes once per confirmed email (setting `TRIAL_SECONDS`).
 - **Hour packs:** 1 h US$7.20 / 36,000 MMK · 5 h US$32 / 160,000 MMK · 10 h US$58 / 290,000 MMK ·

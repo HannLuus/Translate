@@ -13,7 +13,7 @@ groups. PayPal and PayFast also require public Terms, Privacy and Refund pages b
   heavy router is fine: `/` landing (or the app when signed in), `/login`, `/signup`, `/pricing`, `/terms`,
   `/privacy`, `/refund`. Caddy already serves index.html for deep routes (SPA fallback is live).
 - `index.html` (meta, OG tags), `public/` (OG image 1200×630, robots.txt, sitemap.xml)
-- NEW `my-interpreter/src/brand.ts`: `BRAND_NAME = 'Burmese Interpreter'`, `BRAND_BY = 'by Vetro Junction'`,
+- NEW `my-interpreter/src/brand.ts`: `BRAND_NAME = 'Myanmar Meeting Assistant'`, `BRAND_BY = 'by Vetro Junction'`,
   support email `support@vetrojunction.com` — every page reads from here (Lucas may rename).
 
 ## Landing page content (honest — no fake reviews, no fake user counts, no invented logos)
@@ -52,7 +52,7 @@ groups. PayPal and PayFast also require public Terms, Privacy and Refund pages b
 - Mobile first (most Myanmar visitors are on phones), Lighthouse ≥ 90 performance + accessibility on the landing.
 - Burmese font: Noto Sans Myanmar (already used in documents). Page text in English for now; task 06 adds Burmese.
 - Same colours as the app (indigo theme `#4f46e5`). No stock photos of fake people.
-- SEO: title "Burmese to English Live Interpreter for Meetings | Vetro Junction", meta description, OG image,
+- SEO: title "Myanmar Meeting Assistant — live Burmese to English for meetings | Vetro Junction", meta description, OG image,
   `lang`, sitemap with the 5 public URLs. Keep `noindex` OFF only on the landing/pricing/legal pages.
 
 ## Test

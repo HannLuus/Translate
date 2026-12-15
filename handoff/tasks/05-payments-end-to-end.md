@@ -35,7 +35,7 @@ read them via `Deno.env.get(...)` only. Build and test against **sandbox** (`PAY
    "I have paid" and may upload a screenshot of the transfer (store in a private Supabase storage bucket
    `payment-proofs`, owner-only read, auto-delete after 90 days). Grant stays `pending`.
    → `notify.ts` sends Lucas a Telegram message (env `TELEGRAM_BOT_TOKEN`, `OWNER_TELEGRAM_CHAT_ID`):
-   "💰 Interpreter: <email> paid 160,000 Ks for 5 h (ref MM-4K2P9Q). Confirm in the owner panel."
+   "💰 Meeting Assistant: <email> paid 160,000 Ks for 5 h (ref MM-4K2P9Q). Confirm in the owner panel."
    Owner panel lists pending with the screenshot, buttons Confirm / Reject (reject asks for a reason, emails it).
 5. **Receipts**: after any activation, email the user (Resend, from `no-reply@lucas-dev-server.tech`, env
    `RESEND_API_KEY`): pack, amount, method, hours added, new balance, expiry date, refund line.

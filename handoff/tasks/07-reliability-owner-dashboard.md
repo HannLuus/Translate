@@ -33,7 +33,7 @@ is on branch `origin/merge-live-20261211` (commit 627df8d): it changes only `_sh
      estimated cost per meeting hour, with a red warning at 80 % of the plan.
    All numbers from SQL views in the migration (security definer, service role only), fetched via `owner-stats`.
 4. **Low-credit alert**: when ElevenLabs credits pass 80 % of the plan, `notify.ts` (task 05) sends Lucas ONE
-   Telegram message per month: "Interpreter: ElevenLabs at 82 % of the monthly plan — top up before the next
+   Telegram message per month: "Meeting Assistant: ElevenLabs at 82 % of the monthly plan — top up before the next
    big meeting." (dedupe via a small `alerts_sent` table).
 
 ## Test

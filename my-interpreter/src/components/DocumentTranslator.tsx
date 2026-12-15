@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { FileText, Download, Upload, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { isAuthError, isNoBalanceError, translateDocumentPage, translateDocumentSummary } from '../api';
+import { useI18n } from '../i18n';
+import { formatUserError } from '../lib/errorMessages';
 import {
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENT_PAGES,
@@ -34,6 +36,7 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: DocumentTranslatorProps) {
+  const { lang, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [running, setRunning] = useState(false);
@@ -56,15 +59,15 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
     setFiles(picked);
     setError(null);
     if (picked.length > MAX_DOCUMENT_PAGES) {
-      setError(`You selected ${picked.length} files. Maximum is ${MAX_DOCUMENT_PAGES} pages per document.`);
+      setError(t('errDocTooManyPages', { count: picked.length, max: MAX_DOCUMENT_PAGES }));
     } else if (picked.reduce((s, f) => s + f.size, 0) > MAX_DOCUMENT_BYTES) {
-      setError('Selected files exceed the 25 MB limit.');
+      setError(t('errDocTooLarge'));
     }
   };
 
   const handleTranslate = async () => {
     if (!accessToken) {
-      setError('Please sign in to translate documents.');
+      setError(t('errAuthRequired'));
       return;
     }
     if (files.length === 0 || running) return;
@@ -107,7 +110,7 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
               fatalError = err;
               return;
             }
-            const msg = err instanceof Error ? err.message : 'Could not read page';
+            const msg = formatUserError(err, 'document', lang);
             rawResults[idx] = {
               uploadIndex: pageImg.uploadIndex,
               printed_page_number: null,
@@ -134,7 +137,7 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
 
       const readablePages = ordered.pages.filter((p) => !p.error && p.blocks.length > 0);
       if (readablePages.length === 0) {
-        throw new Error('None of the pages could be read. Please check image quality and try again.');
+        throw new Error(t('errDocNoText'));
       }
 
       setProgressText('Writing plain-English summary…');
@@ -163,12 +166,12 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
     } catch (err) {
       if (isNoBalanceError(err)) {
         setOutOfMinutes(true);
-        setError('Your minutes are used up. Buy more to continue.');
+        setError(t('errOutOfMinutes'));
       } else if (isAuthError(err)) {
-        setError('Please sign in again.');
+        setError(t('errAuthRequired'));
         onAuthError?.();
       } else {
-        setError(err instanceof Error ? err.message : 'Document translation failed');
+        setError(formatUserError(err, 'document', lang));
       }
       setProgressText('');
     } finally {

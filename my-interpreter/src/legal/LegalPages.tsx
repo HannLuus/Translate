@@ -1,4 +1,5 @@
 import { BRAND_COMPANY, BRAND_NAME, SUPPORT_EMAIL } from '../brand';
+import { useI18n } from '../i18n';
 import { PublicLayout } from '../landing/PublicLayout';
 
 export interface LegalPageProps {
@@ -6,14 +7,27 @@ export interface LegalPageProps {
   isSignedIn?: boolean;
 }
 
+function BurmeseSummaryBox({ summary }: { summary: string }) {
+  const { lang, t } = useI18n();
+  if (lang !== 'my') return null;
+  return (
+    <div className="pub-legal__summary" lang="my">
+      <strong>{t('legalEnglishNotice')}</strong>
+      <p>{summary}</p>
+    </div>
+  );
+}
+
 export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
+  const { t } = useI18n();
   return (
     <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
       <article className="pub-container pub-legal">
-        <h1>Privacy Policy</h1>
+        <h1>{t('legalPrivacyTitle')}</h1>
         <p className="pub-legal__updated">
           {BRAND_NAME} · Operated by {BRAND_COMPANY} · Updated December 2026
         </p>
+        <BurmeseSummaryBox summary={t('legalPrivacySummary')} />
         {/* TODO(Lucas): add Vetro Junction company registration number and business address if required */}
 
         <h2>1. What we store</h2>
@@ -90,13 +104,15 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
 }
 
 export function TermsPage({ onNavigate, isSignedIn }: LegalPageProps) {
+  const { t } = useI18n();
   return (
     <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
       <article className="pub-container pub-legal">
-        <h1>Terms of Service</h1>
+        <h1>{t('legalTermsTitle')}</h1>
         <p className="pub-legal__updated">
           {BRAND_NAME} · Operated by {BRAND_COMPANY} · Updated December 2026
         </p>
+        <BurmeseSummaryBox summary={t('legalTermsSummary')} />
         {/* TODO(Lucas): add Vetro Junction company registration number and business address if required */}
 
         <h2>1. AI interpretation, not certified translation</h2>
@@ -145,13 +161,15 @@ export function TermsPage({ onNavigate, isSignedIn }: LegalPageProps) {
 }
 
 export function RefundPage({ onNavigate, isSignedIn }: LegalPageProps) {
+  const { t } = useI18n();
   return (
     <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
       <article className="pub-container pub-legal">
-        <h1>Refund Policy</h1>
+        <h1>{t('legalRefundTitle')}</h1>
         <p className="pub-legal__updated">
           {BRAND_NAME} · Operated by {BRAND_COMPANY} · Updated December 2026
         </p>
+        <BurmeseSummaryBox summary={t('legalRefundSummary')} />
         {/* TODO(Lucas): add Vetro Junction company registration number and business address if required */}
 
         <h2>1. Free trial</h2>

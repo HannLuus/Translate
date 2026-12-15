@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from '../i18n';
+import { formatUserError } from '../lib/errorMessages';
 import type { MeetingMinutesResult, TranslationSegment } from '../types';
 import {
   buildMinutesSpeechText,
@@ -84,6 +86,7 @@ type Props = {
 };
 
 export function SavedMeetingsPanel({ onClose }: Props) {
+  const { lang, t } = useI18n();
   const [meetings, setMeetings] = useState<SavedMeetingRow[]>([]);
   const [selected, setSelected] = useState<SavedMeetingRow | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -107,9 +110,9 @@ export function SavedMeetingsPanel({ onClose }: Props) {
       }
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(formatUserError(e, 'general', lang));
     }
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     void load();
@@ -128,7 +131,7 @@ export function SavedMeetingsPanel({ onClose }: Props) {
       await updateSavedMeeting(selected.id, { title: trimmed });
       await load(selected.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(formatUserError(e, 'general', lang));
     } finally {
       setSavingTitle(false);
     }
@@ -148,8 +151,8 @@ export function SavedMeetingsPanel({ onClose }: Props) {
   return (
     <div className="saved-meetings">
       <div className="booking-panel__header">
-        <h2>Saved meetings</h2>
-        <button type="button" className="booking-panel__close" onClick={onClose} aria-label="Close">
+        <h2>{t('savedMeetingsTitle')}</h2>
+        <button type="button" className="booking-panel__close" onClick={onClose} aria-label={t('close')}>
           ×
         </button>
       </div>
@@ -158,7 +161,12 @@ export function SavedMeetingsPanel({ onClose }: Props) {
       <div className="saved-meetings__layout">
         {!selected ? (
           <ul className="saved-meetings__list">
-            {meetings.length === 0 && <li className="booking-panel__hint">No saved meetings yet.</li>}
+            {meetings.length === 0 && (
+              <li className="saved-meetings__empty">
+                <strong>{t('savedMeetingsEmptyTitle')}</strong>
+                <p>{t('savedMeetingsEmptyDesc')}</p>
+              </li>
+            )}
             {meetings.map((m) => {
               const { dateStr, rangeStr, durStr } = formatMeetingRow(m);
               return (

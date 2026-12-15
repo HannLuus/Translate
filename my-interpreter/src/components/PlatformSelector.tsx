@@ -1,14 +1,15 @@
 import { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Monitor, Mic, Upload, CheckCircle2, CircleDot, FileText } from 'lucide-react';
+import { useI18n, type TranslationKey } from '../i18n';
 import type { CaptureMode } from '../types';
 
-const MODES: { id: CaptureMode; label: string; desc: string; icon: typeof Monitor }[] = [
-  { id: 'desktop', label: 'Live Meeting (Tab)', desc: 'Burmese → English from Teams/Zoom', icon: Monitor },
-  { id: 'face_to_face', label: 'In-Person (Mic)', desc: 'Two-way Burmese ↔ English', icon: Mic },
-  { id: 'upload_recording', label: 'From File', desc: 'Upload MP3, M4A, or WAV', icon: Upload },
-  { id: 'record_meeting', label: 'Record for Minutes', desc: 'Full call → English minutes', icon: CircleDot },
-  { id: 'translate_document', label: 'Translate a document', desc: 'Scanned PDF or photos → Word doc', icon: FileText },
+const MODES: { id: CaptureMode; labelKey: TranslationKey; descKey: TranslationKey; icon: typeof Monitor }[] = [
+  { id: 'desktop', labelKey: 'modeDesktopTitle', descKey: 'modeDesktopDesc', icon: Monitor },
+  { id: 'face_to_face', labelKey: 'modeMicTitle', descKey: 'modeMicDesc', icon: Mic },
+  { id: 'upload_recording', labelKey: 'modeUploadTitle', descKey: 'modeUploadDesc', icon: Upload },
+  { id: 'record_meeting', labelKey: 'modeRecordTitle', descKey: 'modeRecordDesc', icon: CircleDot },
+  { id: 'translate_document', labelKey: 'modeDocTitle', descKey: 'modeDocDesc', icon: FileText },
 ];
 
 interface PlatformSelectorProps {
@@ -32,13 +33,14 @@ export function PlatformSelector({
   uploadMinutesOnly = false,
   onUploadMinutesOnlyChange,
 }: PlatformSelectorProps) {
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="platform-selector">
-      <p className="platform-selector__label">Capture mode</p>
+      <p className="platform-selector__label">{t('captureModeLabel')}</p>
       <div className="platform-selector__buttons">
-        {MODES.map(({ id, label, desc, icon: Icon }) => (
+        {MODES.map(({ id, labelKey, descKey, icon: Icon }) => (
           <motion.button
             key={id}
             type="button"
@@ -49,8 +51,8 @@ export function PlatformSelector({
           >
             <Icon size={18} aria-hidden className="platform-selector__icon" />
             <span className="platform-selector__btn-text">
-              <span className="platform-selector__btn-title">{label}</span>
-              <span className="platform-selector__btn-desc">{desc}</span>
+              <span className="platform-selector__btn-title">{t(labelKey)}</span>
+              <span className="platform-selector__btn-desc">{t(descKey)}</span>
             </span>
           </motion.button>
         ))}

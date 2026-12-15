@@ -6,6 +6,7 @@ import {
   BRAND_URL,
   SUPPORT_EMAIL,
 } from '../brand';
+import { LanguageSwitch, useI18n } from '../i18n';
 import './landing.css';
 
 export interface PublicLayoutProps {
@@ -15,6 +16,7 @@ export interface PublicLayoutProps {
 }
 
 export function PublicLayout({ children, onNavigate, isSignedIn }: PublicLayoutProps) {
+  const { t } = useI18n();
   const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -35,12 +37,13 @@ export function PublicLayout({ children, onNavigate, isSignedIn }: PublicLayoutP
           </a>
 
           <nav className="pub-nav" aria-label="Primary">
+            <LanguageSwitch />
             <a
               href="/pricing"
               className="pub-nav__link"
               onClick={(e) => handleNav(e, '/pricing')}
             >
-              Pricing
+              {t('navPricing')}
             </a>
             {isSignedIn ? (
               <a
@@ -48,7 +51,7 @@ export function PublicLayout({ children, onNavigate, isSignedIn }: PublicLayoutP
                 className="pub-btn pub-btn--primary pub-btn--sm"
                 onClick={(e) => handleNav(e, '/')}
               >
-                Open app
+                {t('navOpenApp')}
               </a>
             ) : (
               <>
@@ -57,14 +60,14 @@ export function PublicLayout({ children, onNavigate, isSignedIn }: PublicLayoutP
                   className="pub-nav__link"
                   onClick={(e) => handleNav(e, '/login')}
                 >
-                  Log in
+                  {t('navLogin')}
                 </a>
                 <a
                   href="/signup"
                   className="pub-btn pub-btn--primary pub-btn--sm"
                   onClick={(e) => handleNav(e, '/signup')}
                 >
-                  Try 30 min free
+                  {t('navTryFree')}
                 </a>
               </>
             )}
@@ -77,7 +80,7 @@ export function PublicLayout({ children, onNavigate, isSignedIn }: PublicLayoutP
       <footer className="pub-footer">
         <div className="pub-container pub-footer__inner">
           <div>
-            Built by{' '}
+            {t('footerBuiltBy')}{' '}
             <a href={BRAND_URL} target="_blank" rel="noopener noreferrer">
               {BRAND_COMPANY}
             </a>{' '}
@@ -86,16 +89,16 @@ export function PublicLayout({ children, onNavigate, isSignedIn }: PublicLayoutP
           </div>
           <div className="pub-footer__links">
             <a href="/pricing" onClick={(e) => handleNav(e, '/pricing')}>
-              Pricing
+              {t('navPricing')}
             </a>
             <a href="/terms" onClick={(e) => handleNav(e, '/terms')}>
-              Terms
+              {t('footerTerms')}
             </a>
             <a href="/privacy" onClick={(e) => handleNav(e, '/privacy')}>
-              Privacy
+              {t('footerPrivacy')}
             </a>
             <a href="/refund" onClick={(e) => handleNav(e, '/refund')}>
-              Refunds
+              {t('footerRefunds')}
             </a>
           </div>
         </div>

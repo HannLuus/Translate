@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { APP_UPDATE_EVENT } from './appVersion'
+import { LanguageProvider } from './i18n'
 import './index.css'
 import { RootRouter } from './landing/RootRouter';
 
@@ -16,6 +17,8 @@ registerSW({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RootRouter />
+    <LanguageProvider>
+      <RootRouter />
+    </LanguageProvider>
   </StrictMode>,
 )

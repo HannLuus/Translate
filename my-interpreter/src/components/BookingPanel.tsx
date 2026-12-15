@@ -1,6 +1,8 @@
 import { SUPPORT_EMAIL } from '../brand';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { useI18n } from '../i18n';
+import { formatUserError } from '../lib/errorMessages';
 import {
   HOUR_PACKS,
   LAUNCH_OFFER_ACTIVE,
@@ -31,6 +33,7 @@ type Props = {
 };
 
 export function BookingPanel({ profile, onBooked, onClose }: Props) {
+  const { lang, t } = useI18n();
   const [selectedPackId, setSelectedPackId] = useState<HourPack['id']>('5h');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +54,7 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
       setProofFile(null);
       onBooked();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(formatUserError(e, 'general', lang));
     } finally {
       setBusy(false);
     }
@@ -74,7 +77,7 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
       );
       onBooked();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(formatUserError(e, 'general', lang));
     } finally {
       setBusy(false);
     }
@@ -93,7 +96,7 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
       sessionStorage.setItem('paypal_checkout', JSON.stringify({ order_id, grant_id }));
       window.location.href = approval_url;
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(formatUserError(e, 'general', lang));
       setBusy(false);
     }
   };
@@ -101,8 +104,8 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
   return (
     <motion.div className="booking-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="booking-panel__header">
-        <h2>Buy hour pack</h2>
-        <button type="button" className="booking-panel__close" onClick={onClose} aria-label="Close">
+        <h2>{t('buyMoreHours')}</h2>
+        <button type="button" className="booking-panel__close" onClick={onClose} aria-label={t('close')}>
           ×
         </button>
       </div>

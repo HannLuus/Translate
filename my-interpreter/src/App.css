@@ -2718,3 +2718,301 @@
   justify-content: space-between;
   align-items: center;
 }
+
+.auth-card__top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.app__account-balance--btn {
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #1e1b4b;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app__account-balance--btn:hover {
+  background: #e0e7ff;
+}
+
+.saved-meetings__empty {
+  padding: 1.25rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #334155;
+  list-style: none;
+}
+
+.saved-meetings__empty p {
+  margin: 0.4rem 0 0;
+  font-size: 0.92rem;
+}
+
+/* First-Run Guide & Device Check Modals */
+.guide-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.guide-modal {
+  background: #ffffff;
+  color: #0f172a;
+  width: 100%;
+  max-width: 640px;
+  max-height: 92vh;
+  overflow-y: auto;
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  box-sizing: border-box;
+}
+
+.guide-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.guide-modal__title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.guide-modal__sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.92rem;
+  color: #475569;
+}
+
+.guide-modal__close {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.guide-choices {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.guide-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: left;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  min-height: 64px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.guide-choice:hover {
+  border-color: #4f46e5;
+  background: #eef2ff;
+}
+
+.guide-choice__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #4f46e5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.guide-choice__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.guide-choice__text strong {
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.guide-choice__text span {
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.guide-detail__img-wrap {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 1rem;
+  background: #f8fafc;
+}
+
+.guide-detail__img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guide-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.guide-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+
+.guide-steps__badge {
+  background: #eef2ff;
+  color: #4338ca;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.guide-modal__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.guide-detail__dual-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.device-check__meta {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+  color: #334155;
+}
+
+.device-check__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+  margin-bottom: 1rem;
+}
+
+.device-check__alert-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.device-check__alert-body p {
+  margin: 0.35rem 0 0.65rem;
+  font-size: 0.9rem;
+}
+
+.device-check__mic-box {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem;
+  background: #f8fafc;
+}
+
+.device-check__status {
+  margin: 0.65rem 0 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.device-check__status--ok {
+  color: #065f46;
+}
+
+.device-check__status--warn {
+  color: #92400e;
+}
+
+.device-check__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .app {
+    height: auto;
+    min-height: 100%;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: visible;
+    padding: 0.5rem 0.65rem 1.25rem;
+  }
+
+  .app__header-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .app__account-bar {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .app__btn,
+  .platform-selector__btn,
+  .booking-pack,
+  .auth-card__submit,
+  .lang-switch__btn {
+    min-height: 44px;
+  }
+
+  .conversation-view__text,
+  .conversation-view__burmese {
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+}

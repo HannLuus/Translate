@@ -4,8 +4,9 @@
   flex-direction: column;
   background: #ffffff;
   color: #0f172a;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: system-ui, 'Noto Sans Myanmar', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.6;
+  overflow-x: hidden;
 }
 
 .pub-shell a {
@@ -591,4 +592,76 @@
 .pub-footer a:hover {
   color: #4f46e5;
   text-decoration: underline;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 2px;
+  background: #f8fafc;
+  gap: 2px;
+}
+
+.lang-switch__btn {
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.lang-switch__btn.is-active {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.pub-legal__summary {
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  margin: 1rem 0 1.5rem;
+  color: #1e1b4b;
+}
+
+.pub-legal__summary p {
+  margin: 0.4rem 0 0;
+}
+
+@media (max-width: 640px) {
+  .pub-header__inner {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .pub-nav {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .pub-btn,
+  .pub-nav__link,
+  .lang-switch__btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pub-hero__title {
+    font-size: 1.75rem;
+  }
+
+  .pub-container {
+    padding: 0 0.9rem;
+  }
 }

@@ -30,7 +30,12 @@ import { AuthScreen } from './components/AuthScreen';
 import { LandingPage } from './landing/LandingPage';
 import { PricingPage } from './landing/PricingPage';
 import { PrivacyPage, RefundPage, TermsPage } from './legal/LegalPages';
-import { BRAND_COMPANY, BRAND_URL } from './brand';
+import { BRAND_COMPANY, BRAND_NAME, BRAND_URL, SUPPORT_EMAIL } from './brand';
+import { LanguageSwitch, useI18n } from './i18n';
+import { formatUserError } from './lib/errorMessages';
+import { detectDevice, isTabAudioMode } from './lib/deviceDetect';
+import { FirstRunGuide } from './components/FirstRunGuide';
+import { DeviceCheckModal } from './components/DeviceCheckModal';
 import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
 import { CompleteProfile } from './components/CompleteProfile';
@@ -127,6 +132,7 @@ function directoryEntriesToText(entries: DirectoryEntry[] | undefined): string {
 }
 
 function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const { lang, t } = useI18n();
   useEffect(() => {
     document.body.classList.add('app-locked');
     return () => {
@@ -144,6 +150,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [showBooking, setShowBooking] = useState(false);
   const [showPurchases, setShowPurchases] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
+  const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
+  const [showDeviceCheck, setShowDeviceCheck] = useState(false);
   const [outOfMinutes, setOutOfMinutes] = useState(false);
   const [isTrialActive, setIsTrialActive] = useState(false);
   const [trialWelcomeDismissed, setTrialWelcomeDismissed] = useState(true);
@@ -186,6 +194,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         window.localStorage.setItem(`trial-welcome-dismissed:${user.id}`, '1');
       } catch { /* storage blocked */ }
     }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    if (readUserPref(user.id, 'mma-onboarding-seen') !== '1') {
+      setShowFirstRunGuide(true);
+    }
+  }, [user?.id]);
+
+  const closeFirstRunGuide = useCallback(() => {
+    setShowFirstRunGuide(false);
+    writeUserPref(user?.id, 'mma-onboarding-seen', '1');
   }, [user?.id]);
 
   const saveTranscriptAndSignOut = useCallback(() => {
@@ -801,7 +821,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           return;
         }
         if (job.attempts < MAX_SEGMENT_ATTEMPTS) {
-          setError(`Segment ${job.segmentIndex} failed (attempt ${job.attempts}): ${msg}. Retrying…`);
+          setError(formatUserError(e, 'recording_segment', lang));
           pushErrorLog('error', `Segment ${job.segmentIndex}: ${msg}`);
           await persistJob(job);
           await new Promise((r) => setTimeout(r, 2000 * job.attempts));
@@ -814,9 +834,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           flushOrderedDisplay();
         }
         setFailedSegmentLocalId(job.localId);
-        setError(`Segment ${job.segmentIndex} failed after ${job.attempts} attempts: ${msg}`);
+        const keptBurmese = Boolean(job.error && /burmese/i.test(job.error));
+        setError(formatUserError(e, keptBurmese ? 'recording_segment_kept' : 'recording_segment', lang));
         pushErrorLog('error', `Segment ${job.segmentIndex} final: ${msg}`);
-        setSessionStatusLine(`Segment ${job.segmentIndex} failed — continuing with next`);
+        setSessionStatusLine(t('errServerSegmentNext'));
         await persistJob(job);
         bumpQueueUi();
         return;
@@ -880,11 +901,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       } else if (isAuthError(e)) {
         saveTranscriptAndSignOut();
       }
-      const msg = e instanceof Error ? e.message : 'Meeting minutes failed';
+      const msg = formatUserError(e, 'general', lang);
       setMinutesError(msg);
       setMinutesStatus('error');
       setError(msg);
-      pushErrorLog('error', `Meeting minutes: ${msg}`);
+      pushErrorLog('error', `Meeting minutes: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
   }, [pushErrorLog, persistSavedMeeting]);
@@ -1109,6 +1130,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     if (drainRunningRef.current || activeWorkersRef.current > 0) {
       setError('Still finishing the previous session’s translations. Wait a moment, then Start again.');
       return;
+    }
+    if (mode !== 'upload_recording' && mode !== 'translate_document') {
+      const dev = detectDevice();
+      const tabBlocked = isTabAudioMode(mode) && !dev.supportsTabAudio;
+      const checkDone = readUserPref(user?.id, 'mma-device-check-done') === '1';
+      if (tabBlocked || !checkDone) {
+        setShowDeviceCheck(true);
+        return;
+      }
     }
     if (profileRef.current && !profileRef.current.is_owner) {
       try {
@@ -1390,9 +1420,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       isUploadSessionRef.current = false;
       setInterpretStatus('idle');
       setActive(false);
-      const msg = e instanceof Error ? e.message : 'Failed to start capture';
-      setError(msg);
-      pushErrorLog('error', `Start capture: ${msg}`);
+      const rawMsg = e instanceof Error ? e.message : 'Failed to start capture';
+      setError(formatUserError(e, 'general', lang));
+      pushErrorLog('error', `Start capture: ${rawMsg}`);
     }
   }, [mode, uploadFile, uploadMinutesOnly, pushErrorLog, enqueueSegment, drainSegmentQueue, finishUploadSession, stopSpeech]);
 
@@ -1478,7 +1508,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       <header className="app__header">
         <div className="app__header-top">
           <div className="app__title-row">
-            <h1 className="app__title">Burmese–English Interpreter</h1>
+            <h1 className="app__title">{t('appTitle')}</h1>
             <p
               className="app__version"
               title={appBuildTime ? `Built ${appBuildTime}` : undefined}
@@ -1487,55 +1517,66 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </p>
             <p className="app__backend-status" aria-live="polite">
               {backendStatus === 'ok' && (
-                <span className="app__backend-ok">Backend connected</span>
+                <span className="app__backend-ok">{t('backendConnected')}</span>
               )}
               {backendStatus === 'unreachable' && (
-                <span className="app__backend-unreachable">
-                  Backend unreachable{backendError ? `: ${backendError}` : ''}.
+                <span className="app__backend-unreachable" title={backendError ?? undefined}>
+                  {t('backendUnreachable')}
                 </span>
               )}
               {backendStatus === 'unknown' && (
-                <span className="app__backend-unknown">Checking backend…</span>
+                <span className="app__backend-unknown">{t('backendChecking')}</span>
               )}
             </p>
           </div>
           {profile && (
             <div className="app__account-bar">
+              <LanguageSwitch />
               {profile.is_owner ? (
-                <span className="app__account-badge">Owner — unlimited</span>
+                <span className="app__account-badge">{t('ownerBadge')}</span>
               ) : (
-                <span className="app__account-balance">
+                <button
+                  type="button"
+                  className="app__account-balance app__account-balance--btn"
+                  onClick={() => setShowPurchases(true)}
+                  title={t('balanceChipTitle')}
+                >
                   {isTrialActive && effectiveBalanceSeconds != null && effectiveBalanceSeconds > 0 ? (
-                    <>
-                      Trial · <strong>{Math.max(0, Math.floor(effectiveBalanceSeconds / 60))} min left</strong>
-                    </>
+                    t('trialLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })
+                  ) : effectiveBalanceSeconds != null ? (
+                    t('timeLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })
                   ) : (
-                    <>
-                      Time left:{' '}
-                      <strong>
-                        {effectiveBalanceSeconds != null
-                          ? `${Math.max(0, Math.floor(effectiveBalanceSeconds / 60))} min`
-                          : '…'}
-                      </strong>
-                    </>
+                    t('timeLoading')
                   )}
-                </span>
+                </button>
               )}
               {!profile.is_owner && (
                 <button type="button" className="app__btn app__btn--start app__account-btn" onClick={() => setShowBooking(true)}>
-                  Book time
+                  {t('bookTime')}
                 </button>
               )}
               {!profile.is_owner && (
                 <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowPurchases(true)}>
-                  Purchases
+                  {t('purchases')}
                 </button>
               )}
               <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowSavedMeetings(true)}>
-                Saved meetings
+                {t('savedMeetings')}
               </button>
+              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowFirstRunGuide(true)}>
+                {t('help')}
+              </button>
+              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowDeviceCheck(true)}>
+                {t('deviceCheckOpenBtn')}
+              </button>
+              <a
+                className="app__btn app__btn--secondary app__account-btn"
+                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${BRAND_NAME} feedback`)}&body=${encodeURIComponent(`\n\n---\nApp: ${appVersionLabel}\nBrowser: ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`)}`}
+              >
+                {t('sendFeedback')}
+              </a>
               <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => void signOut()}>
-                Sign out
+                {t('signOut')}
               </button>
             </div>
           )}
@@ -1561,14 +1602,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             }}
           >
             <span>
-              <strong>Welcome!</strong> You have 30 free minutes. Try it in your next meeting.
+              <strong>{t('trialWelcomeStrong')}</strong> {t('trialWelcomeText')}
             </span>
             <button
               type="button"
               className="app__btn app__btn--secondary app__account-btn"
               onClick={dismissTrialWelcome}
             >
-              Got it
+              {t('gotIt')}
             </button>
           </div>
         )}
@@ -2161,6 +2202,28 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         <div className="app__modal-backdrop">
           <PurchasesPanel onClose={() => setShowPurchases(false)} />
         </div>
+      )}
+
+      {showFirstRunGuide && (
+        <FirstRunGuide
+          onSelectMode={(nextMode) => setMode(nextMode)}
+          onClose={closeFirstRunGuide}
+        />
+      )}
+
+      {showDeviceCheck && (
+        <DeviceCheckModal
+          mode={mode}
+          onSwitchToMic={() => {
+            setMode('face_to_face');
+            setShowDeviceCheck(false);
+          }}
+          onComplete={() => {
+            writeUserPref(user?.id, 'mma-device-check-done', '1');
+            setShowDeviceCheck(false);
+          }}
+          onClose={() => setShowDeviceCheck(false)}
+        />
       )}
 
       {error && (

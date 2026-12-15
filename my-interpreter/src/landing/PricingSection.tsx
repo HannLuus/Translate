@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import {
   calcDiscountPercent,
   DOC_MINUTES_PER_PAGE,
@@ -15,15 +16,15 @@ export interface PricingSectionProps {
 }
 
 export function PricingSection({ onNavigate, headingLevel = 'h2' }: PricingSectionProps) {
+  const { t } = useI18n();
   const Heading = headingLevel;
 
   return (
     <section id="pricing" className="pub-section pub-section--alt">
       <div className="pub-container">
-        <Heading className="pub-section__title">Simple hour packs — no subscription</Heading>
+        <Heading className="pub-section__title">{t('pricingTitle')}</Heading>
         <p className="pub-section__lead">
-          Start with <strong>{TRIAL_MINUTES} free minutes</strong> when you confirm your email.
-          After that, buy hours only when you need them.
+          {t('pricingLead', { minutes: TRIAL_MINUTES })}
         </p>
 
         <div className="pub-pricing-grid">
@@ -46,7 +47,8 @@ export function PricingSection({ onNavigate, headingLevel = 'h2' }: PricingSecti
 
                 {LAUNCH_OFFER_ACTIVE && usdDiscount > 0 && (
                   <span className="pub-pack__offer">
-                    Launch offer −{usdDiscount}%{kyatDiscount !== usdDiscount ? ` (−${kyatDiscount}% Ks)` : ''}
+                    {t('pricingOffer', { pct: usdDiscount })}
+                    {kyatDiscount !== usdDiscount ? ` (−${kyatDiscount}% Ks)` : ''}
                   </span>
                 )}
 
@@ -65,7 +67,9 @@ export function PricingSection({ onNavigate, headingLevel = 'h2' }: PricingSecti
                 </div>
 
                 {pack.id === '25h' && (
-                  <p className="pub-pack__rate">{formatUsd(perHourUsd)}/hour</p>
+                  <p className="pub-pack__rate">
+                    {t('pricingPerHour', { price: formatUsd(perHourUsd) })}
+                  </p>
                 )}
 
                 <a
@@ -77,7 +81,7 @@ export function PricingSection({ onNavigate, headingLevel = 'h2' }: PricingSecti
                     onNavigate('/signup');
                   }}
                 >
-                  Start free trial
+                  {t('pricingStartTrial')}
                 </a>
               </div>
             );
@@ -86,13 +90,15 @@ export function PricingSection({ onNavigate, headingLevel = 'h2' }: PricingSecti
 
         <div className="pub-pricing-notes">
           <div>
-            <strong>Valid {PACK_VALIDITY_MONTHS} months:</strong> purchased hours stay in your balance for a full year.
+            <strong>{t('pricingValidTitle', { months: PACK_VALIDITY_MONTHS })}</strong>{' '}
+            {t('pricingValidText')}
           </div>
           <div>
-            <strong>Documents:</strong> 1 scanned or PDF page uses {DOC_MINUTES_PER_PAGE} minutes from your balance.
+            <strong>{t('pricingDocsTitle')}</strong>{' '}
+            {t('pricingDocsText', { minutes: DOC_MINUTES_PER_PAGE })}
           </div>
           <div>
-            <strong>Payment methods:</strong> PayPal / card (international), PayFast (South Africa), KBZPay &amp; WavePay (Myanmar).
+            <strong>{t('pricingMethodsTitle')}</strong> {t('pricingMethodsText')}
           </div>
         </div>
       </div>

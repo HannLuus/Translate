@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BRAND_BY, BRAND_NAME } from '../brand';
+import { LanguageSwitch, useI18n } from '../i18n';
 import { DATA_AGREEMENT_TEXT } from '../lib/bookingConstants';
+import { formatUserError } from '../lib/errorMessages';
 import { savePendingSignupPrefs, supabase } from '../lib/supabase';
 import { setupProfile } from '../services/productApi';
 
@@ -14,6 +16,7 @@ export interface AuthScreenProps {
 }
 
 export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProps = {}) {
+  const { lang, t } = useI18n();
   const [mode, setMode] = useState<Mode>(initialMode);
 
   useEffect(() => {
@@ -49,9 +52,9 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
       });
       if (error) throw error;
       setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
-      setMessage('Confirmation email sent again.');
+      setMessage(t('authResentMsg'));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(formatUserError(e, 'general', lang));
     } finally {
       setBusy(false);
     }
@@ -66,7 +69,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
           redirectTo: `${window.location.origin}/`,
         });
         if (error) throw error;
-        setMessage('If that email is registered, a reset link has been sent.');
+        setMessage(t('authResetSentMsg'));
         return;
       }
       if (mode === 'login') {
@@ -76,7 +79,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
         });
         if (error) {
           if (error.message.toLowerCase().includes('email not confirmed')) {
-            setMessage('Please confirm your email before signing in.');
+            setMessage(t('authConfirmFirstMsg'));
             setMode('confirm_pending');
             return;
           }
@@ -85,7 +88,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
         return;
       }
       if (!agreed) {
-        setMessage('Please accept the data agreement to create an account.');
+        setMessage(t('authAgreeRequiredMsg'));
         return;
       }
       savePendingSignupPrefs({ email: email.trim(), region, agreed });
@@ -102,9 +105,9 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
         return;
       }
       await setupProfile(region);
-      setMessage('Account created.');
+      setMessage(t('authAccountCreatedMsg'));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(formatUserError(e, 'general', lang));
     } finally {
       setBusy(false);
     }
@@ -114,9 +117,12 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
     return (
       <div className="auth-screen">
         <motion.div className="auth-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-          <h1 className="auth-card__title">Check your email</h1>
+          <div className="auth-card__top-row">
+            <LanguageSwitch />
+          </div>
+          <h1 className="auth-card__title">{t('authCheckEmailTitle')}</h1>
           <p className="auth-card__subtitle">
-            We sent a link to <strong>{email.trim()}</strong>. Open it on this device to finish.
+            {t('authCheckEmailBody', { email: email.trim() })}
           </p>
           {message && (
             <p className="auth-message" role="status">
@@ -130,7 +136,9 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
             onClick={() => void resendConfirmation()}
             whileTap={{ scale: 0.98 }}
           >
-            {cooldownSeconds > 0 ? `Resend email (${cooldownSeconds}s)` : 'Resend email'}
+            {cooldownSeconds > 0
+              ? t('authResendCountdown', { seconds: cooldownSeconds })
+              : t('authResendEmail')}
           </motion.button>
           <p className="auth-switch">
             <button
@@ -140,7 +148,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
                 setMessage(null);
               }}
             >
-              Wrong email? Go back
+              {t('authWrongEmail')}
             </button>
           </p>
         </motion.div>
@@ -151,27 +159,32 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
   return (
     <div className="auth-screen">
       <motion.div className="auth-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        {onNavigate && (
-          <a
-            href="/"
-            className="auth-forgot"
-            style={{ display: 'inline-block', marginBottom: '0.75rem', marginTop: 0 }}
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate('/');
-            }}
-          >
-            ← Back to {BRAND_NAME}
-          </a>
-        )}
+        <div className="auth-card__top-row">
+          {onNavigate ? (
+            <a
+              href="/"
+              className="auth-forgot"
+              style={{ display: 'inline-block', margin: 0 }}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('/');
+              }}
+            >
+              {t('authBackTo', { brand: BRAND_NAME })}
+            </a>
+          ) : (
+            <span />
+          )}
+          <LanguageSwitch />
+        </div>
         <h1 className="auth-card__title">{BRAND_NAME}</h1>
         <p className="auth-card__subtitle">
-          {BRAND_BY} · Understand Burmese meetings in real time, reply in natural Burmese, and save AI meeting minutes.
+          {t('authSubtitle', { by: BRAND_BY })}
         </p>
         <ul className="auth-card__highlights">
-          <li><strong>Live meetings:</strong> Teams, Zoom, or face-to-face via mic</li>
-          <li><strong>Two-way reply:</strong> Speak English → plays/shows Burmese</li>
-          <li><strong>Saved records:</strong> Full transcripts &amp; structured minutes</li>
+          <li><strong>{t('authHighlight1Strong')}</strong> {t('authHighlight1Text')}</li>
+          <li><strong>{t('authHighlight2Strong')}</strong> {t('authHighlight2Text')}</li>
+          <li><strong>{t('authHighlight3Strong')}</strong> {t('authHighlight3Text')}</li>
         </ul>
 
         <form
@@ -183,7 +196,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
           }}
         >
           <label className="auth-field">
-            <span>Email</span>
+            <span>{t('authEmail')}</span>
             <input
               type="email"
               autoComplete="email"
@@ -194,7 +207,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
 
           {mode !== 'forgot' && (
             <label className="auth-field">
-              <span>Password</span>
+              <span>{t('authPassword')}</span>
               <input
                 type="password"
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
@@ -207,7 +220,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
           {mode === 'signup' && (
             <>
               <fieldset className="auth-region">
-                <legend>Where you pay from</legend>
+                <legend>{t('authRegionLabel')}</legend>
                 <label>
                   <input
                     type="radio"
@@ -215,7 +228,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
                     checked={region === 'myanmar'}
                     onChange={() => setRegion('myanmar')}
                   />
-                  Myanmar (KBZPay / WavePay)
+                  {t('authRegionMyanmar')}
                 </label>
                 <label>
                   <input
@@ -224,7 +237,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
                     checked={region === 'international'}
                     onChange={() => setRegion('international')}
                   />
-                  Outside Myanmar (Card / PayPal)
+                  {t('authRegionIntl')}
                 </label>
               </fieldset>
               <label className="auth-agreement">
@@ -247,12 +260,12 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
             whileTap={{ scale: 0.98 }}
           >
             {busy
-              ? 'Please wait…'
+              ? t('loading')
               : mode === 'login'
-                ? 'Sign in'
+                ? t('authSignIn')
                 : mode === 'signup'
-                  ? 'Create account'
-                  : 'Send reset link'}
+                  ? t('authCreateAccount')
+                  : t('authSendReset')}
           </motion.button>
         </form>
 
@@ -265,36 +278,30 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
             setMessage(null);
           }}
         >
-          {mode === 'forgot' ? 'Back to sign in' : 'Forgot password?'}
+          {mode === 'forgot' ? t('back') : t('authForgotPassword')}
         </a>
 
         <p className="auth-switch">
           {mode === 'signup' ? (
-            <>
-              Already have an account?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  onNavigate?.('/login');
-                }}
-              >
-                Sign in
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                onNavigate?.('/login');
+              }}
+            >
+              {t('authHaveAccount')}
+            </button>
           ) : mode === 'login' ? (
-            <>
-              New here?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signup');
-                  onNavigate?.('/signup');
-                }}
-              >
-                Create account
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signup');
+                onNavigate?.('/signup');
+              }}
+            >
+              {t('authNeedAccount')}
+            </button>
           ) : null}
         </p>
         {onNavigate && (
@@ -306,7 +313,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
                 onNavigate('/terms');
               }}
             >
-              Terms
+              {t('footerTerms')}
             </a>
             {' · '}
             <a
@@ -316,7 +323,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
                 onNavigate('/privacy');
               }}
             >
-              Privacy
+              {t('footerPrivacy')}
             </a>
             {' · '}
             <a
@@ -326,7 +333,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
                 onNavigate('/refund');
               }}
             >
-              Refunds
+              {t('footerRefunds')}
             </a>
           </p>
         )}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useI18n } from '../i18n';
+import { formatUserError } from '../lib/errorMessages';
 import { calcDiscountPercent } from '../lib/pricing';
 import {
   fetchPurchasesAndUsage,
@@ -26,6 +28,7 @@ function methodLabel(method: string, source: string | null): string {
 }
 
 export function PurchasesPanel({ onClose }: { onClose: () => void }) {
+  const { lang, t } = useI18n();
   const [grants, setGrants] = useState<PurchaseGrantRecord[]>([]);
   const [charges, setCharges] = useState<UsageChargeRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,9 +40,9 @@ export function PurchasesPanel({ onClose }: { onClose: () => void }) {
         setGrants(g);
         setCharges(c);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e) => setError(formatUserError(e, 'general', lang)))
       .finally(() => setLoading(false));
-  }, []);
+  }, [lang]);
 
   const dailyUsage = charges.reduce<Record<string, number>>((acc, c) => {
     const day = c.created_at.slice(0, 10);
@@ -51,20 +54,20 @@ export function PurchasesPanel({ onClose }: { onClose: () => void }) {
   return (
     <motion.div className="booking-panel purchases-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="booking-panel__header">
-        <h2>Purchases &amp; usage</h2>
-        <button type="button" className="booking-panel__close" onClick={onClose} aria-label="Close">
+        <h2>{t('purchasesTitle')}</h2>
+        <button type="button" className="booking-panel__close" onClick={onClose} aria-label={t('close')}>
           ×
         </button>
       </div>
 
-      {loading && <p className="booking-panel__hint">Loading…</p>}
+      {loading && <p className="booking-panel__hint">{t('loading')}</p>}
       {error && <p className="auth-message">{error}</p>}
 
       {!loading && !error && (
         <>
           <h3 className="purchases-panel__subtitle">Hour packs &amp; grants</h3>
           {grants.length === 0 ? (
-            <p className="booking-panel__hint">No purchases yet.</p>
+            <p className="booking-panel__hint">{t('purchasesEmpty')}</p>
           ) : (
             <ul className="purchases-list">
               {grants.map((g) => {

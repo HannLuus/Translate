@@ -61,7 +61,7 @@ Until Lucas has one, build it so the money check is (almost) automatic WITHOUT a
    both languages, Burmese digits ၀-၉ too). Exactly one open order with that unique amount in the last 48 h →
    activate automatically + Telegram "✅ Auto-confirmed 50,037 Ks → user@x.com 5 h". No match / 2 matches →
    Telegram asks Lucas with the buttons. Never activate on a fuzzy match.
-4. **Later (no code now, keep it pluggable)** — Lucas 15 Dec: the small-merchant QR (street-stall level) is easy to get, but bank staff will not offer an API, so steps 1–3 ARE the real system, not a stopgap. Only if one appears: a gateway (official KBZPay /
+4. **The TARGET (Lucas 15 Dec: we expect to get the KBZPay + WavePay merchant API through Thuzar's merchant account)** — steps 1–3 are the bridge until the keys arrive and stay as the fallback. Build the activation code as one shared function so the official API plugs in as another `source` without touching the rest. Background: a gateway (official KBZPay /
    WavePay API, or an MMQR aggregator that gives one QR for all wallets + a webhook) plugs in as another
    `source` that calls the same activation code.
 Tests: unique-amount collisions, parser on 6+ sample notification texts, double notification → hours once.

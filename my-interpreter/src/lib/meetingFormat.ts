@@ -1,4 +1,4 @@
-import type { MeetingMinutesResult, TranslationSegment } from '../types';
+import type { MeetingMinutesResult, SpeakerRole, TranslationSegment } from '../types';
 
 /** Spoken-order version of the minutes: headline items first, full record last. */
 export function buildMinutesSpeechText(result: MeetingMinutesResult): string {
@@ -61,8 +61,9 @@ export function formatConversationDownload(segments: TranslationSegment[]): stri
     const eng = s.text?.trim();
     const bur = s.burmeseText?.trim();
     if (!eng && !bur) continue;
-    lines.push(`--- Segment ${s.segmentIndex ?? s.id} ---`);
-    if (eng) lines.push(eng);
+    const speakerPrefix = s.speaker === 'you' ? 'You: ' : '';
+    lines.push(`--- Segment ${s.segmentIndex ?? s.id}${s.speaker === 'you' ? ' (You)' : ''} ---`);
+    if (eng) lines.push(`${speakerPrefix}${eng}`);
     if (bur) lines.push(`[Burmese] ${bur}`);
     lines.push('');
   }
@@ -79,4 +80,5 @@ export type SavedSegmentRow = {
   segmentIndex: number;
   english: string;
   burmese?: string;
+  speaker?: SpeakerRole;
 };

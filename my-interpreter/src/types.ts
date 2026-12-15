@@ -85,6 +85,10 @@ export interface ScenarioProfile {
   createdAt: number;
 }
 
+export type SpeakerRole = 'them' | 'you';
+
+export type SelfMuteMode = 'teams_only' | 'app_button';
+
 /** One translation segment shown in the conversation view. */
 export interface TranslationSegment {
   id: number;
@@ -94,6 +98,8 @@ export interface TranslationSegment {
   burmeseText?: string;
   /** Rolling segment index from capture (1-based), when applicable. */
   segmentIndex?: number;
+  /** Which side spoke ('them' = meeting/Burmese, 'you' = user's English mic). */
+  speaker?: SpeakerRole;
 }
 
 export type SegmentJobStatus = 'queued' | 'processing' | 'done' | 'failed' | 'empty';

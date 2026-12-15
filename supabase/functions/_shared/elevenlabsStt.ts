@@ -1,4 +1,5 @@
 import { parseGlossaryHints } from './terminology.ts';
+import { transcribeEnglishGroq } from './groqStt.ts';
 import type { SttResult } from './sttTypes.ts';
 
 const ELEVENLABS_STT_URL = 'https://api.elevenlabs.io/v1/speech-to-text';
@@ -10,6 +11,26 @@ export function isMyanmarUnicode(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
   return MYANMAR_UNICODE_RE.test(trimmed);
+}
+
+export function isMostlyLatinScript(text: string): boolean {
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+  const nonAscii = (text.match(/[^\x00-\x7F]/g) ?? []).length;
+  const total = latin + nonAscii;
+  return latin >= 4 && total > 0 && latin / total >= 0.7;
+}
+
+export function shouldFallbackToEnglishFromElevenLabs(
+  transcript: string,
+  languageProbability?: number,
+): boolean {
+  const trimmed = transcript.trim();
+  if (!trimmed) return false;
+  if (!isMyanmarUnicode(trimmed) && isMostlyLatinScript(trimmed)) return true;
+  if (typeof languageProbability === 'number' && languageProbability < 0.45 && isMostlyLatinScript(trimmed)) {
+    return true;
+  }
+  return false;
 }
 
 function pcmToWav(pcm16: Uint8Array, sampleRate = 16000): Uint8Array {
@@ -72,7 +93,7 @@ export async function transcribeBurmeseElevenLabs(
   form.append('model_id', model);
   form.append('language_code', 'my');
   form.append('tag_audio_events', 'false');
-  form.append('file', new Blob([wav], { type: 'audio/wav' }), 'audio.wav');
+  form.append('file', new Blob([wav.buffer as ArrayBuffer], { type: 'audio/wav' }), 'audio.wav');
 
   for (const term of buildKeyterms(meetingContext)) {
     form.append('keyterms', term);
@@ -97,6 +118,25 @@ export async function transcribeBurmeseElevenLabs(
   const transcript = (data.text ?? '').trim();
   if (!transcript) {
     return { transcript: '', confidence: 0, alternatives: [], model: 'elevenlabs_scribe' };
+  }
+
+  if (
+    shouldFallbackToEnglishFromElevenLabs(transcript, data.language_probability) &&
+    Deno.env.get('GROQ_API_KEY')?.trim()
+  ) {
+    try {
+      const groq = await transcribeEnglishGroq(audioBytes);
+      if (groq.transcript.trim()) {
+        return {
+          transcript: groq.transcript.trim(),
+          confidence: groq.confidence,
+          alternatives: groq.alternatives,
+          model: 'groq_whisper',
+        };
+      }
+    } catch (err) {
+      console.warn('[ElevenLabs] English fallback via Groq failed:', err);
+    }
   }
 
   if (!isMyanmarUnicode(transcript)) {

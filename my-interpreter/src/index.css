@@ -49,3 +49,134 @@ h1 {
     overflow: auto;
   }
 }
+
+/* Why Prepare Card (shared across modal, first-run guide, and landing page) */
+.why-prep {
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 1rem 1.1rem;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.why-prep--modal {
+  background: #f8fafc;
+}
+
+.why-prep--guide {
+  margin-top: 0.5rem;
+}
+
+.why-prep__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.why-prep__lead {
+  margin: 0.25rem 0 0;
+  font-size: 0.92rem;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.why-prep__audio-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.why-prep__play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #4f46e5;
+  background: #eef2ff;
+  color: #312e81;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.why-prep__play-btn:hover {
+  background: #e0e7ff;
+}
+
+.why-prep__audio-icon {
+  color: #4f46e5;
+  display: inline-flex;
+  align-items: center;
+}
+
+.why-prep__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 680px) {
+  .why-prep__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.why-prep__col {
+  border-radius: 10px;
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.why-prep__col--without {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.why-prep__col--with {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+
+.why-prep__badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+}
+
+.why-prep__badge--without {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.why-prep__badge--with {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.why-prep__quote {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #0f172a;
+}
+
+.why-prep__honest {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #475569;
+  line-height: 1.4;
+}

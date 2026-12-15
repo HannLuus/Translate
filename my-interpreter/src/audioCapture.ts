@@ -69,6 +69,35 @@ function concatenateInt16(arrays: Int16Array[]): Int16Array {
   return out;
 }
 
+export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.008;
+
+/** Compute normalized RMS (0..1) of 16-bit signed PCM audio. */
+export function computePcm16Rms(pcm16: ArrayBuffer | Int16Array): number {
+  const samples = pcm16 instanceof Int16Array ? pcm16 : new Int16Array(pcm16);
+  if (samples.length === 0) return 0;
+  let sumSq = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i] / 32768;
+    sumSq += v * v;
+  }
+  return Math.sqrt(sumSq / samples.length);
+}
+
+/** True when a 16-bit PCM segment is below the silence RMS gate. */
+export function isSilentPcm16(
+  pcm16: ArrayBuffer | Int16Array,
+  threshold = DEFAULT_SILENCE_RMS_THRESHOLD,
+): boolean {
+  return computePcm16Rms(pcm16) < threshold;
+}
+
+/** Open the user's microphone with echo cancellation / noise suppression / AGC for the "You" channel. */
+export async function getSelfMicStream(): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+}
+
 function tailFrames(frames: Int16Array[], count: number): Int16Array[] {
   if (count <= 0 || frames.length === 0) return [];
   return frames.slice(Math.max(0, frames.length - count));
@@ -176,6 +205,9 @@ export interface CaptureSegmentOptions {
   segmentMs?: number;
   overlapMs?: number;
   onStall?: (reason: CaptureStallReason) => void;
+  /** Skip emitting segments whose RMS is below silenceRmsThreshold (used for "You" mic channel). */
+  skipSilent?: boolean;
+  silenceRmsThreshold?: number;
 }
 
 const WORKLET_URL = new URL(
@@ -221,12 +253,15 @@ export async function captureAudioSegments(
     if (closingFrames.length === 0) return;
     const pcm = concatenateInt16(closingFrames);
     const durationMs = Math.round((pcm.length / SAMPLE_RATE_TARGET) * 1000);
-    const index = ++segmentIndex;
     if (keepOverlap) {
       frames = tailFrames(closingFrames, overlapFrames);
     } else {
       frames = [];
     }
+    if (options.skipSilent && isSilentPcm16(pcm, options.silenceRmsThreshold)) {
+      return;
+    }
+    const index = ++segmentIndex;
     onSegment(pcm.buffer.slice(0) as ArrayBuffer, { segmentIndex: index, durationMs });
   }
 

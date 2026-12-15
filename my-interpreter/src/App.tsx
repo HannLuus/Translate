@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { Mic, MicOff } from 'lucide-react';
 import { PlatformSelector } from './components/PlatformSelector';
 import { DocumentTranslator } from './components/DocumentTranslator';
 import { PermissionChecker, checkPermissions } from './components/PermissionChecker';
@@ -7,11 +8,12 @@ import { ConversationView } from './components/ConversationView';
 import { WavizVisualizer } from './components/WavizVisualizer';
 import { ResponseButton } from './components/ResponseButton';
 import { ScenarioProfilePanel } from './components/ScenarioProfilePanel';
-import { getCaptureStream, getRecordMeetingCapture, captureAudioSegments, SEGMENT_MS } from './audioCapture';
+import { getCaptureStream, getRecordMeetingCapture, getSelfMicStream, captureAudioSegments, SEGMENT_MS } from './audioCapture';
 import { startMeetingRecording } from './meetingRecorder';
 import { decodeAudioFileToSegments, LONG_UPLOAD_WARN_MS } from './audioFileSegments';
 import {
   interpretSegment,
+  interpretSelfSegment,
   healthCheck,
   getApiBase,
   generateMeetingMinutes,
@@ -35,6 +37,8 @@ import { LanguageSwitch, useI18n } from './i18n';
 import { formatUserError } from './lib/errorMessages';
 import { detectDevice, isTabAudioMode } from './lib/deviceDetect';
 import { FirstRunGuide } from './components/FirstRunGuide';
+import { PrepCoach, PrepStatusLine } from './components/PrepCoach';
+import { shouldShowPrepCoach } from './lib/exampleProfile';
 import { DeviceCheckModal } from './components/DeviceCheckModal';
 import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
@@ -64,6 +68,7 @@ import type {
   CaptureMode,
   PermissionState,
   RecentContextPair,
+  SelfMuteMode,
   TermLockMap,
   TranslationSegment,
   MeetingMinutesResult,
@@ -155,6 +160,21 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [showDeviceCheck, setShowDeviceCheck] = useState(false);
+  const [prepModalOpen, setPrepModalOpen] = useState(false);
+  const [prepTutorialSeq, setPrepTutorialSeq] = useState(0);
+  const [showPrepCoach, setShowPrepCoach] = useState(false);
+  const [prepCoachDismissedIds, setPrepCoachDismissedIds] = useState<string[]>([]);
+  const bypassPrepCoachRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const raw = readUserPref(user?.id, 'mma-prep-coach-dismissed');
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      setPrepCoachDismissedIds(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []);
+    } catch {
+      setPrepCoachDismissedIds([]);
+    }
+  }, [user?.id]);
   const [outOfMinutes, setOutOfMinutes] = useState(false);
   const [isTrialActive, setIsTrialActive] = useState(false);
   const [trialWelcomeDismissed, setTrialWelcomeDismissed] = useState(true);
@@ -363,7 +383,29 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [isPlayingTts, setIsPlayingTts] = useState(false);
   const [playTtsEnabled, setPlayTtsEnabled] = useState(false);
   const [playResponseTtsEnabled, setPlayResponseTtsEnabled] = useState(false);
+  const [includeMyVoice, setIncludeMyVoice] = useState(true);
+  const [alsoShowMyWordsInBurmese, setAlsoShowMyWordsInBurmese] = useState(false);
+  const [selfMuteMode, setSelfMuteMode] = useState<SelfMuteMode>('teams_only');
+  const [myVoiceOn, setMyVoiceOn] = useState(true);
+  const myVoiceOnRef = useRef(myVoiceOn);
+  myVoiceOnRef.current = myVoiceOn;
+  const [selfMicActive, setSelfMicActive] = useState(false);
+  const [selfMicNotice, setSelfMicNotice] = useState<string | null>(null);
+  const [selfVoiceHint, setSelfVoiceHint] = useState(false);
+  const selfMicStreamRef = useRef<MediaStream | null>(null);
+  const selfMonitorCleanupRef = useRef<(() => void) | null>(null);
+  const selfQueueBusyRef = useRef(false);
+  const selfPendingQueueRef = useRef<Array<{ pcm: ArrayBuffer; capturedAt: number; owningGen: number; context: string; translateToBurmese: boolean }>>([]);
   const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    const inc = readUserPref(user?.id, 'mma-include-my-voice');
+    setIncludeMyVoice(inc !== '0');
+    const bur = readUserPref(user?.id, 'mma-my-voice-burmese');
+    setAlsoShowMyWordsInBurmese(bur === '1');
+    const mm = readUserPref(user?.id, 'mma-self-mute-mode');
+    setSelfMuteMode(mm === 'app_button' ? 'app_button' : 'teams_only');
+  }, [user?.id]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -578,6 +620,97 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     };
   }, []);
 
+  const appendSelfSegment = useCallback((english: string, burmese: string, capturedAt: number) => {
+    const eng = english.trim();
+    const my = burmese.trim();
+    if (!eng) return;
+
+    setTranslationSegments((prev) => {
+      const next: TranslationSegment[] = [
+        ...prev,
+        {
+          id: ++segmentIdRef.current,
+          text: eng,
+          shownAt: capturedAt,
+          burmeseText: my || undefined,
+          speaker: 'you',
+        },
+      ];
+      next.sort((a, b) => a.shownAt - b.shownAt || a.id - b.id);
+      return next;
+    });
+  }, []);
+
+  const drainSelfQueue = useCallback(async () => {
+    if (selfQueueBusyRef.current) return;
+    selfQueueBusyRef.current = true;
+    try {
+      while (selfPendingQueueRef.current.length > 0) {
+        const item = selfPendingQueueRef.current.shift()!;
+        if (sessionGenRef.current !== item.owningGen) continue;
+        try {
+          const res = await interpretSelfSegment(
+            item.pcm,
+            item.context || undefined,
+            item.translateToBurmese,
+          );
+          if (sessionGenRef.current !== item.owningGen) continue;
+          const eng = res.englishText?.trim() ?? '';
+          const bur = res.burmeseText?.trim() ?? '';
+          if (eng) {
+            appendSelfSegment(eng, bur, item.capturedAt);
+          }
+        } catch (err) {
+          if (sessionGenRef.current !== item.owningGen) continue;
+          if (isAuthError(err)) {
+            saveTranscriptAndSignOut();
+            return;
+          }
+          pushErrorLog('warn', `Self channel: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    } finally {
+      selfQueueBusyRef.current = false;
+    }
+  }, [appendSelfSegment, pushErrorLog, saveTranscriptAndSignOut]);
+
+  const removeSegment = useCallback((segmentId: number) => {
+    setTranslationSegments((prev) => {
+      const next = prev.filter((s) => s.id !== segmentId);
+      if (sessionStartedAtRef.current) {
+        void persistSavedMeeting({ segments: next });
+      }
+      return next;
+    });
+  }, [persistSavedMeeting]);
+
+  const toggleMyVoice = useCallback(() => {
+    setMyVoiceOn((prev) => {
+      const next = !prev;
+      myVoiceOnRef.current = next;
+      const micStream = selfMicStreamRef.current;
+      if (micStream) {
+        micStream.getAudioTracks().forEach((tr) => {
+          tr.enabled = next;
+        });
+      }
+      if (next) setSelfVoiceHint(false);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!active || !selfMicActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        toggleMyVoice();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [active, selfMicActive, toggleMyVoice]);
+
   const appendTranslation = useCallback((english: string, burmese: string, segmentIndex: number) => {
     const eng = english.trim();
     const my = burmese.trim();
@@ -598,7 +731,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         ].slice(-4);
       }
 
-      return [
+      const next: TranslationSegment[] = [
         ...prev,
         {
           id: ++segmentIdRef.current,
@@ -606,8 +739,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           shownAt: Date.now(),
           burmeseText: my || undefined,
           segmentIndex,
+          speaker: 'them',
         },
       ];
+      next.sort((a, b) => a.shownAt - b.shownAt || a.id - b.id);
+      return next;
     });
   }, []);
 
@@ -1119,6 +1255,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   }, [failedSegmentLocalId, bumpQueueUi, drainSegmentQueue, persistJob]);
 
   const startInterpretation = useCallback(async () => {
+    const bypassCoach = bypassPrepCoachRef.current;
+    bypassPrepCoachRef.current = false;
     setError(null);
     setMinutesResult(null);
     setMinutesStatus('idle');
@@ -1134,6 +1272,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setError('Still finishing the previous session’s translations. Wait a moment, then Start again.');
       return;
     }
+    if (
+      !bypassCoach &&
+      !(mode === 'upload_recording' && uploadMinutesOnly) &&
+      shouldShowPrepCoach(activeProfile, meetingTitle, prepCoachDismissedIds)
+    ) {
+      setShowPrepCoach(true);
+      return;
+    }
+    setShowPrepCoach(false);
     if (mode !== 'upload_recording' && mode !== 'translate_document') {
       const dev = detectDevice();
       const tabBlocked = isTabAudioMode(mode) && !dev.supportsTabAudio;
@@ -1369,6 +1516,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       const stream = await getCaptureStream(mode);
       setCaptureStream(stream);
       isUploadSessionRef.current = false;
+      setSelfMicNotice(null);
+      setSelfMicActive(false);
+      setSelfVoiceHint(false);
+      selfPendingQueueRef.current = [];
       setActive(true);
       sessionActiveRef.current = true;
       setInterpretStatus('listening');
@@ -1401,9 +1552,124 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         },
       );
 
+      let stopSelf: (() => void) | null = null;
+      if (mode === 'desktop' && includeMyVoice) {
+        try {
+          const micStream = await getSelfMicStream();
+          selfMicStreamRef.current = micStream;
+          setSelfMicActive(true);
+          const initialOn = selfMuteMode === 'teams_only';
+          setMyVoiceOn(initialOn);
+          myVoiceOnRef.current = initialOn;
+          micStream.getAudioTracks().forEach((tr) => {
+            tr.enabled = initialOn;
+          });
+
+          if (selfMuteMode === 'app_button') {
+            const rawTrack = micStream.getAudioTracks()[0];
+            const monitorTrack = rawTrack?.clone();
+            if (monitorTrack) {
+              monitorTrack.enabled = true;
+              const monCtx = new AudioContext();
+              const monStream = new MediaStream([monitorTrack]);
+              const monSrc = monCtx.createMediaStreamSource(monStream);
+              const analyser = monCtx.createAnalyser();
+              analyser.fftSize = 1024;
+              monSrc.connect(analyser);
+              const buf = new Uint8Array(analyser.fftSize);
+              let speechMs = 0;
+              let lastHintAt = 0;
+              let hintHideTimer: number | null = null;
+
+              const poll = window.setInterval(() => {
+                if (!sessionActiveRef.current || myVoiceOnRef.current) {
+                  speechMs = 0;
+                  return;
+                }
+                analyser.getByteTimeDomainData(buf);
+                let sumSq = 0;
+                for (let i = 0; i < buf.length; i++) {
+                  const v = (buf[i] - 128) / 128;
+                  sumSq += v * v;
+                }
+                const rms = Math.sqrt(sumSq / buf.length);
+                if (rms > 0.025) {
+                  speechMs += 200;
+                } else {
+                  speechMs = Math.max(0, speechMs - 100);
+                }
+                const now = Date.now();
+                if (speechMs > 5000 && now - lastHintAt > 30_000) {
+                  lastHintAt = now;
+                  speechMs = 0;
+                  setSelfVoiceHint(true);
+                  if (hintHideTimer) window.clearTimeout(hintHideTimer);
+                  hintHideTimer = window.setTimeout(() => setSelfVoiceHint(false), 5000);
+                }
+              }, 200);
+
+              selfMonitorCleanupRef.current = () => {
+                window.clearInterval(poll);
+                if (hintHideTimer) window.clearTimeout(hintHideTimer);
+                monitorTrack.stop();
+                try {
+                  monSrc.disconnect();
+                  void monCtx.close();
+                } catch {
+                  /* ignore */
+                }
+              };
+            }
+          }
+
+          const selfContext = useGlossaryAndBriefing
+            ? [
+                glossaryEntriesToText(activeProfile.glossary),
+                directoryEntriesToText(activeProfile.directory),
+                activeProfile.briefing.trim(),
+              ]
+                .filter(Boolean)
+                .join('\n\n')
+            : '';
+          const owningGen = sessionGenRef.current;
+
+          stopSelf = await captureAudioSegments(
+            micStream,
+            (pcm) => {
+              if (!sessionActiveRef.current || !myVoiceOnRef.current) return;
+              selfPendingQueueRef.current.push({
+                pcm,
+                capturedAt: Date.now(),
+                owningGen,
+                context: selfContext,
+                translateToBurmese: alsoShowMyWordsInBurmese,
+              });
+              void drainSelfQueue();
+            },
+            {
+              skipSilent: true,
+              onStall: () => {
+                pushErrorLog('warn', 'Microphone capture for your voice stopped.');
+              },
+            },
+          );
+        } catch {
+          setSelfMicNotice("Your own voice won't be in the transcript — allow the microphone to include it.");
+        }
+      }
+
       stopCaptureRef.current = () => {
         // Flush final partial segment while session is still marked active
         stop();
+        stopSelf?.();
+        selfMonitorCleanupRef.current?.();
+        selfMonitorCleanupRef.current = null;
+        if (selfMicStreamRef.current) {
+          selfMicStreamRef.current.getTracks().forEach((tr) => tr.stop());
+          selfMicStreamRef.current = null;
+        }
+        setSelfMicActive(false);
+        setSelfVoiceHint(false);
         sessionActiveRef.current = false;
         void drainSegmentQueue();
         if (currentTtsRef.current) {
@@ -1427,7 +1693,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setError(formatUserError(e, 'general', lang));
       pushErrorLog('error', `Start capture: ${rawMsg}`);
     }
-  }, [mode, uploadFile, uploadMinutesOnly, pushErrorLog, enqueueSegment, drainSegmentQueue, finishUploadSession, stopSpeech]);
+  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, prepCoachDismissedIds, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, selfMuteMode, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang]);
 
   const stopInterpretation = useCallback(() => {
     stopCaptureRef.current?.();
@@ -1684,6 +1950,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
             {!active && mode !== 'translate_document' && (
               <ScenarioProfilePanel
+                userId={user?.id}
                 profiles={profiles}
                 activeProfileId={activeProfileId}
                 disabled={active}
@@ -1698,14 +1965,78 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     void persistSavedMeeting({ title: meetingTitle.trim() });
                   }
                 }}
+                modalOpen={prepModalOpen}
+                onModalOpenChange={setPrepModalOpen}
+                tutorialRequestSeq={prepTutorialSeq}
               />
             )}
 
             {mode === 'desktop' && !active && (
-              <p className="app__desktop-hint" role="status">
-                When you click Start, choose the Teams tab (or window) and check <strong>Share tab audio</strong> so the app can hear the meeting.
-                Translation arrives in ~{Math.round(SEGMENT_MS / 60000)}-minute segments (not live).
-              </p>
+              <>
+                <p className="app__desktop-hint" role="status">
+                  When you click Start, choose the Teams tab (or window) and check <strong>Share tab audio</strong> so the app can hear the meeting.
+                  Translation arrives in ~{Math.round(SEGMENT_MS / 60000)}-minute segments (not live).
+                </p>
+                <div className="app__self-voice-box">
+                  <label className="app__tts-toggle app__tts-toggle--interpret">
+                    <input
+                      type="checkbox"
+                      checked={includeMyVoice}
+                      onChange={(e) => {
+                        const v = e.target.checked;
+                        setIncludeMyVoice(v);
+                        writeUserPref(user?.id, 'mma-include-my-voice', v ? '1' : '0');
+                      }}
+                    />
+                    <span>Include my voice (English)</span>
+                  </label>
+                  {includeMyVoice && (
+                    <div className="app__self-voice-opts">
+                      <label className="app__tts-toggle app__self-voice-sub">
+                        <input
+                          type="checkbox"
+                          checked={alsoShowMyWordsInBurmese}
+                          onChange={(e) => {
+                            const v = e.target.checked;
+                            setAlsoShowMyWordsInBurmese(v);
+                            writeUserPref(user?.id, 'mma-my-voice-burmese', v ? '1' : '0');
+                          }}
+                        />
+                        <span>Also show my words in Burmese</span>
+                      </label>
+                      <fieldset className="app__mute-mode">
+                        <legend className="app__mute-mode-legend">How do you want to mute?</legend>
+                        <label className="app__mute-mode-opt">
+                          <input
+                            type="radio"
+                            name="self-mute-mode"
+                            value="teams_only"
+                            checked={selfMuteMode === 'teams_only'}
+                            onChange={() => {
+                              setSelfMuteMode('teams_only');
+                              writeUserPref(user?.id, 'mma-self-mute-mode', 'teams_only');
+                            }}
+                          />
+                          <span>I only use the Teams/Zoom mute button</span>
+                        </label>
+                        <label className="app__mute-mode-opt">
+                          <input
+                            type="radio"
+                            name="self-mute-mode"
+                            value="app_button"
+                            checked={selfMuteMode === 'app_button'}
+                            onChange={() => {
+                              setSelfMuteMode('app_button');
+                              writeUserPref(user?.id, 'mma-self-mute-mode', 'app_button');
+                            }}
+                          />
+                          <span>I use this app's 🎤 button</span>
+                        </label>
+                      </fieldset>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
 
             {mode === 'upload_recording' && !active && uploadMinutesOnly && (
@@ -1736,37 +2067,85 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             {mode !== 'translate_document' && (
             <div className="app__controls">
               {!active ? (
-                <motion.button
-                  type="button"
-                  className="app__btn app__btn--start"
-                  onClick={startInterpretation}
-                  disabled={mode === 'upload_recording' && !uploadFile}
-                  whileTap={{ scale: 0.98 }}
-                  title={
-                    mode === 'upload_recording' && !uploadFile
-                      ? 'Choose a recording file first'
-                      : undefined
-                  }
-                >
-                  {mode === 'upload_recording'
-                    ? uploadMinutesOnly
-                      ? 'Generate minutes'
-                      : 'Start processing'
-                    : mode === 'record_meeting'
-                      ? 'Start recording'
-                      : 'Start interpretation'}
-                </motion.button>
+                <>
+                  <motion.button
+                    type="button"
+                    className="app__btn app__btn--start"
+                    data-prep-target="start-button"
+                    onClick={startInterpretation}
+                    disabled={mode === 'upload_recording' && !uploadFile}
+                    whileTap={{ scale: 0.98 }}
+                    title={
+                      mode === 'upload_recording' && !uploadFile
+                        ? 'Choose a recording file first'
+                        : undefined
+                    }
+                  >
+                    {mode === 'upload_recording'
+                      ? uploadMinutesOnly
+                        ? 'Generate minutes'
+                        : 'Start processing'
+                      : mode === 'record_meeting'
+                        ? 'Start recording'
+                        : 'Start interpretation'}
+                  </motion.button>
+                  <PrepStatusLine profile={activeProfile} meetingTitle={meetingTitle} />
+                  {showPrepCoach && (
+                    <PrepCoach
+                      onPrepareNow={() => {
+                        setShowPrepCoach(false);
+                        setPrepModalOpen(true);
+                      }}
+                      onStartAnyway={() => {
+                        const next = prepCoachDismissedIds.includes(activeProfile.id)
+                          ? prepCoachDismissedIds
+                          : [...prepCoachDismissedIds, activeProfile.id];
+                        setPrepCoachDismissedIds(next);
+                        writeUserPref(user?.id, 'mma-prep-coach-dismissed', JSON.stringify(next));
+                        setShowPrepCoach(false);
+                        bypassPrepCoachRef.current = true;
+                        void startInterpretation();
+                      }}
+                    />
+                  )}
+                </>
               ) : (
-                <motion.button
-                  type="button"
-                  className="app__btn app__btn--stop"
-                  onClick={stopInterpretation}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  Stop
-                </motion.button>
+                <>
+                  <motion.button
+                    type="button"
+                    className="app__btn app__btn--stop"
+                    onClick={stopInterpretation}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Stop
+                  </motion.button>
+                  {selfMicActive && (
+                    <button
+                      type="button"
+                      className={`app__btn app__btn--my-voice ${myVoiceOn ? 'app__btn--my-voice-on' : 'app__btn--my-voice-off'}`}
+                      onClick={toggleMyVoice}
+                      aria-pressed={myVoiceOn}
+                      title="Toggle your voice (Alt+M)"
+                    >
+                      {myVoiceOn ? <Mic size={18} aria-hidden /> : <MicOff size={18} aria-hidden />}
+                      <span>{myVoiceOn ? 'My voice: ON' : 'My voice: OFF'}</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
+            )}
+
+            {active && selfVoiceHint && selfMuteMode === 'app_button' && !myVoiceOn && (
+              <div className="app__self-voice-hint" role="status">
+                Talking? Tap 🎤 to include your words
+              </div>
+            )}
+
+            {selfMicNotice && (
+              <p className="app__self-mic-notice" role="status">
+                {selfMicNotice}
+              </p>
             )}
 
             {mode !== 'upload_recording' && mode !== 'record_meeting' && mode !== 'translate_document' && (
@@ -1988,6 +2367,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             isPlayingTts={isPlayingTts}
             testingMode={testingMode || mode === 'upload_recording'}
             segments={visibleSegments}
+            onRemoveSegment={removeSegment}
           />
           )}
 
@@ -1997,7 +2377,33 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </div>
           )}
 
-          {translationSegments.length > 0 && !active && !minutesOnlySession && (
+          {translationSegments.length > 0 && !active && !minutesOnlySession && (() => {
+            const youLines = translationSegments.filter((s) => s.speaker === 'you' && s.text.trim());
+            return (
+            <div className="app__minutes-precheck-wrap">
+              {youLines.length > 0 && (
+                <div className="app__you-check">
+                  <p className="app__you-check-title">
+                    Check your own lines ({youLines.length}) before making minutes
+                  </p>
+                  <ul className="app__you-check-list">
+                    {youLines.map((s) => (
+                      <li key={s.id} className="app__you-check-item">
+                        <span className="app__you-check-text">{s.text}</span>
+                        <button
+                          type="button"
+                          className="app__you-check-remove"
+                          onClick={() => removeSegment(s.id)}
+                          aria-label="Remove this line"
+                          title="Remove this line"
+                        >
+                          ✕
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             <div className="app__testing-actions">
               <motion.button
                 type="button"
@@ -2009,13 +2415,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 onClick={async () => {
                   setMinutesError(null);
                   setMinutesStatus('loading');
-                  const fullScript = translationSegments.map((s) => s.text).join('\n').trim();
+                  const fullScript = translationSegments
+                    .map((s) => (s.speaker === 'you' ? `You (English): ${s.text}` : s.text))
+                    .join('\n')
+                    .trim();
                   const segmentPayload = translationSegments
                     .filter((s) => s.text.trim())
                     .map((s) => ({
-                      english: s.text,
+                      english: s.speaker === 'you' ? `You (English): ${s.text}` : s.text,
                       burmese: s.burmeseText,
                       segmentIndex: s.segmentIndex,
+                      speaker: s.speaker,
                     }));
                   const combinedContext = useGlossaryAndBriefing
                     ? [
@@ -2097,7 +2507,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 Clear script (new run)
               </motion.button>
             </div>
-          )}
+            </div>
+            );
+          })()}
 
           {minutesStatus === 'error' && minutesError && (
             <div className="app__clean-error">
@@ -2267,6 +2679,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       {showFirstRunGuide && (
         <FirstRunGuide
           onSelectMode={(nextMode) => setMode(nextMode)}
+          onStartPrepTutorial={() => {
+            if (mode === 'translate_document') setMode('desktop');
+            setPrepModalOpen(true);
+            setPrepTutorialSeq((n) => n + 1);
+          }}
           onClose={closeFirstRunGuide}
         />
       )}

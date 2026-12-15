@@ -1,5 +1,6 @@
 import { useI18n, type TranslationKey } from '../i18n';
 import { TRIAL_MINUTES } from '../lib/pricing';
+import { WhyPrepareCard } from '../components/PrepTutorial';
 import { PricingSection } from './PricingSection';
 import { PublicLayout } from './PublicLayout';
 
@@ -117,8 +118,17 @@ export function LandingPage({ onNavigate, isSignedIn }: LandingPageProps) {
         </div>
       </section>
 
+      {/* Prepare in 2 minutes — real before/after proof */}
+      <section id="prepare-proof" className="pub-section pub-section--alt">
+        <div className="pub-container">
+          <h2 className="pub-section__title">{t('whyPrepLandingTitle')}</h2>
+          <p className="pub-section__lead">{t('whyPrepLandingLead')}</p>
+          <WhyPrepareCard variant="landing" showHeader={false} />
+        </div>
+      </section>
+
       {/* What makes it different */}
-      <section className="pub-section pub-section--alt">
+      <section className="pub-section">
         <div className="pub-container">
           <h2 className="pub-section__title">{t('diffTitle')}</h2>
           <p className="pub-section__lead">{t('diffLead')}</p>

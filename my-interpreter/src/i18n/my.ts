@@ -301,4 +301,79 @@ export const my: TranslationDict = {
   errDocNoText: 'စာမျက်နှာများကို ဖတ်၍မရပါ။ ပုံကြည်လင်မှုကို စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။',
   errDocFailed: 'ဒီစာရွက်စာတမ်းကို ဘာသာမပြန်နိုင်သေးပါ။ ထပ်စမ်းကြည့်ပါ။',
   errGeneric: 'အဆင်မပြေမှုတစ်ခု ဖြစ်သွားပါတယ်။ ထပ်စမ်းကြည့်ပါ။',
+
+  // REVIEW: Thuzar (task 08)
+  whyPrepTitle: '၂ မိနစ် ကြိုတင်ပြင်ဆင်ရုံနဲ့ ဘာကြောင့် အများကြီး ကွာခြားသွားသလဲ',
+  whyPrepLead:
+    'AI က အသံကိုပဲ ကြားရတာပါ — သင့်ကုမ္ပဏီ၊ လူနာမည်၊ နေရာနဲ့ အတိုကောက်စကားလုံးတွေကို မသိပါဘူး။ မြန်မာနာမည်နဲ့ အတိုကောက်တွေဟာ ဘာသာပြန်မှားရတဲ့ အဓိကအကြောင်းရင်းပါ။',
+  whyPrepLandingTitle: '၂ မိနစ် ကြိုတင်ပြင်ဆင်ပါ — နာမည်တွေ မှန်ကန်စွာရရှိပါစေ',
+  whyPrepLandingLead:
+    'AI က အသံကိုပဲ ကြားရတာပါ။ သင့်ကုမ္ပဏီ၊ ဝန်ထမ်းနာမည်၊ နေရာနဲ့ အတိုကောက်စကားလုံးတွေကို မသိပါဘူး။ မစတင်ခင် တစ်ခါထည့်ပေးထားရုံနဲ့ မှန်မှန်ကန်ကန် ဘာသာပြန်ပေးပါလိမ့်မယ်။',
+  whyPrepWithoutLabel: 'ကြိုတင်မပြင်ဆင်ဘဲ',
+  whyPrepWithLabel: 'ကြိုတင်ပြင်ဆင်ပြီး',
+  whyPrepPlayBtn: '▶ မြန်မာအသံဖိုင် နားထောင်ရန်',
+  whyPrepPauseBtn: '❚❚ အသံရပ်ရန်',
+  whyPrepHonestNote:
+    'ကွန်ပျူတာအသံဖြင့် တကယ်စမ်းသပ်ထားခြင်းဖြစ်သည် (လူအသံထက် နားလည်ရန် ပိုခက်ပါသည်)။ တူညီသောအသံဖိုင်ကို နှစ်ကြိမ်စမ်းထားပါသည်။',
+
+  prepTutBadge: 'အဆင့် {step} / {total}',
+  prepTutNext: 'ရှေ့ဆက်ရန် →',
+  prepTutBack: '← နောက်သို့',
+  prepTutSkip: 'လမ်းညွှန်ပိတ်ရန်',
+  prepTutNowDoYourOwn: 'ကိုယ်တိုင်ထည့်ကြည့်မည်',
+  prepTutKeepExample: 'နမူနာကို သိမ်းထားမည်',
+  prepTutClearExample: 'နမူနာကို ဖျက်မည်',
+  prepTutReopenBtn: 'အစည်းအဝေးအတွက် ကြိုတင်ပြင်ဆင်နည်း',
+  prepOwnModeBanner: 'အခု သင့်အစည်းအဝေးအတွက် ကိုယ်တိုင်ဖြည့်ပါ — နံပါတ် (၁–၅) လမ်းညွှန်လေးတွေအတိုင်း ထည့်နိုင်ပါတယ်။',
+  prepExampleBanner: 'နမူနာပရိုဖိုင် ("Pathein branch – weekly") ထည့်ထားပါသည်။',
+
+  prepStep1What: '၁။ ဒီအစည်းအဝေး ပရိုဖိုင်ကို နာမည်ပေးပါ (ဥပမာ "Pathein branch – weekly")။',
+  prepStep1Why: 'ပရိုဖိုင်တွေကို သင့်အကောင့်မှာ သိမ်းထားပေးတာကြောင့် နောက်အကြိမ်တွေမှာ ပြန်သုံးနိုင်ပါတယ်။',
+  prepStep2What: '၂။ စကားပြောမည့်သူများကို ထည့်ပါ (ဥပမာ U Kyaw Zin Tun – Operations Manager, Daw Khin Thida – Branch manager)။',
+  prepStep2Why: 'မြန်မာနာမည်တွေကို AI က ကြားမှားတတ်တာကြောင့် အင်္ဂလိပ်စာလုံးပေါင်း အတိအကျ ထည့်ပေးထားဖို့ လိုပါတယ်။',
+  prepStep3What: '၃။ နေရာနှင့် ရုံးခွဲများကို ထည့်ပါ (ဥပမာ Pathein branch)။',
+  prepStep3Why: 'မြို့နာမည်နဲ့ ရုံးခွဲနာမည်တွေဟာ အချက်အလက်မရှိရင် တခြားစကားလုံးတွေနဲ့ မှားတတ်ပါတယ်။',
+  prepStep4What: '၄။ ကုမ္ပဏီသုံး စကားလုံးနှင့် အတိုကောက်များ ထည့်ပါ (ဥပမာ AMC = Annual Maintenance Contract)။',
+  prepStep4Why: 'အတိုကောက်စကားလုံးတွေဟာ အသံတူတတ်တာကြောင့် Glossary ထဲမှာ အဓိပ္ပာယ်ကို အသေသတ်မှတ်ပေးထားပါတယ်။',
+  prepStep5What: '၅။ အစည်းအဝေး ခေါင်းစဉ်နှင့် အကျဉ်းချုပ်တစ်ကြောင်း ထည့်ပါ။',
+  prepStep5Why: 'အကြောင်းအရာကို သိထားရင် AI က ဝါကျတိုင်းကို လုပ်ငန်းသုံးအဓိပ္ပာယ် မှန်အောင် ရွေးချယ်ပေးနိုင်ပါတယ်။',
+  prepStep6What: '၆။ "Use meeting & glossary context" အမှန်ခြစ်ကို ဖွင့်ထားပါ။',
+  prepStep6Why: 'ဒီအကွက်ကို အမှန်ခြစ်ထားမှ သင်ထည့်ထားတဲ့ နာမည်၊ နေရာနဲ့ စကားလုံးတွေကို ဘာသာပြန်တိုင်း ပို့ပေးမှာပါ။',
+  prepStep7What: '၇။ အစည်းအဝေးစတာနဲ့ Start ကို နှိပ်လိုက်ပါ။',
+  prepStep7Why: 'အသင့်ဖြစ်ပါပြီ — AI က သင့်အဖွဲ့၊ နေရာနဲ့ ကုမ္ပဏီသုံးစကားလုံးတွေကို သိရှိသွားပါပြီ။',
+
+  prepOwnHint1: 'ပရိုဖိုင်နာမည် ပေးပါ',
+  prepOwnHint2: 'တက်ရောက်မည့်သူများ ထည့်ပါ',
+  prepOwnHint3: 'နေရာ / ရုံးခွဲများ ထည့်ပါ',
+  prepOwnHint4: 'ကုမ္ပဏီသုံး စကားလုံးများ ထည့်ပါ',
+  prepOwnHint5: 'ခေါင်းစဉ်နှင့် အကျဉ်းချုပ် ထည့်ပါ',
+
+  prepCoachTitle: 'မစခင် နာမည် ၃ ခုလောက် ထည့်ပေးပါ — ၁ မိနစ်ပဲ ကြာပြီး အမှားအများစုကို ကာကွယ်ပေးပါတယ်',
+  prepCoachBody:
+    'AI က အသံကိုပဲ ကြားရတာပါ။ သင့်လုပ်ဖော်ကိုင်ဖက်နာမည်၊ နေရာနဲ့ ကုမ္ပဏီအတိုကောက်တွေကို မသိသေးပါဘူး။',
+  prepCoachPrepareBtn: 'အခုပြင်ဆင်မည် (၁ မိနစ်)',
+  prepCoachStartAnywayBtn: 'ဒီအတိုင်း စတင်မည်',
+  prepStatusLine: 'ကြိုတင်ပြင်ဆင်မှု: {people} · {words} · {subject}',
+  prepStatusPersonOne: 'လူ ၁ ဦး',
+  prepStatusPeopleMany: 'လူ {count} ဦး',
+  prepStatusWordOne: 'စကားလုံး ၁ ခု',
+  prepStatusWordsMany: 'စကားလုံး {count} ခု',
+  prepStatusSubjectOk: 'ခေါင်းစဉ် ✓',
+  prepStatusNoSubject: 'ခေါင်းစဉ်မရှိသေး',
+
+  prepHelpPeopleExample: 'ဥပမာ: Ko Aung Min – Finance, Daw Su Su – HR, Mandalay warehouse (Branch)',
+  prepHelpPeopleNameTip: 'အကြံပြုချက်: အင်္ဂလိပ်လို ပေါ်စေချင်တဲ့အတိုင်း နာမည်ရေးပါ (U, Daw, Ko, Ma)။',
+  prepHelpGlossaryExample: 'ဥပမာ: PO = purchase order, KPI = target, AMC = Annual Maintenance Contract',
+  prepHelpSubjectExample: 'ဥပမာ: Pathein branch weekly ops သို့မဟုတ် Q4 budget review',
+  prepHelpBriefingExample: 'ဥပမာ: ပုသိမ်ရုံးခွဲအဖွဲ့နှင့် အပတ်စဉ် မီးစက်ပြုပြင်ထိန်းသိမ်းမှု ဆွေးနွေးပွဲ။',
+  prepHelpReuseTip:
+    'အကြံပြုချက်: ပုံမှန်အစည်းအဝေးတစ်ခုစီအတွက် ပရိုဖိုင်တစ်ခုစီ လုပ်ထားပါ — သိမ်းထားပေးတာကြောင့် နောက်တစ်ခါ အသင့်သုံးနိုင်ပါတယ်။',
+
+  guidePrepBannerTitle: 'မစတင်ခင် ၂ မိနစ် ကြိုတင်ပြင်ဆင်ပါ',
+  guidePrepBannerDesc: 'နာမည် ၃ ခုနဲ့ စကားလုံး ၁ ခု ထည့်ရုံနဲ့ AI ဘာသာပြန် ဘယ်လောက်မှန်သွားလဲ ကြည့်ပါ။',
+  guidePrepOpenTutBtn: 'ကြိုတင်ပြင်ဆင်နည်း လမ်းညွှန် (၂ မိနစ်)',
+  guidePrepShowProofBtn: 'အစမ်းရလဒ် နှိုင်းယှဉ်ချက်ကြည့်ရန်',
+  guidePrepHideProofBtn: 'နှိုင်းယှဉ်ချက်ပိတ်ရန်',
+  // REVIEW: Thuzar (task 13)
+  headphoneRecommendation: 'နားကြပ်တပ်ထားရင် သင့်အသံနဲ့ တစ်ဖက်လူအသံကို သီးခြားစီ ရှင်းရှင်းလင်းလင်း ဖမ်းယူနိုင်လို့ အကောင်းဆုံးရလဒ် ရပါမယ်။',
 };

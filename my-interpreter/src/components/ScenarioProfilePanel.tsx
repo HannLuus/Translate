@@ -1,7 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
+import { readUserPref, writeUserPref } from '../lib/userLocalPrefs';
+import {
+  buildEmptyProfile,
+  buildExampleProfile,
+  EXAMPLE_BRIEFING,
+  EXAMPLE_MEETING_SUBJECT,
+  EXAMPLE_PROFILE_ID,
+  EXAMPLE_PROFILE_NAME,
+  PREP_TUTORIAL_STEPS,
+} from '../lib/exampleProfile';
+import { PrepTutorial, WhyPrepareCard } from './PrepTutorial';
 import type { ScenarioProfile, GlossaryEntry, DirectoryCategory, DirectoryEntry } from '../types';
 
+export const PREP_TUTORIAL_SEEN_PREF = 'mma-prep-tutorial-seen';
+
 interface Props {
+  userId?: string;
   profiles: ScenarioProfile[];
   activeProfileId: string;
   disabled: boolean;
@@ -12,9 +27,13 @@ interface Props {
   meetingTitle: string;
   onMeetingTitleChange: (title: string) => void;
   onMeetingTitleBlur?: () => void;
+  modalOpen?: boolean;
+  onModalOpenChange?: (open: boolean) => void;
+  tutorialRequestSeq?: number;
 }
 
 export function ScenarioProfilePanel({
+  userId,
   profiles,
   activeProfileId,
   disabled,
@@ -25,16 +44,149 @@ export function ScenarioProfilePanel({
   meetingTitle,
   onMeetingTitleChange,
   onMeetingTitleBlur,
+  modalOpen: controlledModalOpen,
+  onModalOpenChange,
+  tutorialRequestSeq = 0,
 }: Props) {
+  const { t } = useI18n();
   const [editingGlossaryId, setEditingGlossaryId] = useState<number | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [internalModalOpen, setInternalModalOpen] = useState(false);
   const [newDirName, setNewDirName] = useState('');
   const [newDirCat, setNewDirCat] = useState<DirectoryCategory>('person');
   const [newDirNotes, setNewDirNotes] = useState('');
 
+  const [tutorialActive, setTutorialActive] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const [showFieldHints, setShowFieldHints] = useState(false);
+
+  const modalOpen = controlledModalOpen !== undefined ? controlledModalOpen : internalModalOpen;
+  const setModalOpen = (next: boolean) => {
+    if (controlledModalOpen === undefined) setInternalModalOpen(next);
+    onModalOpenChange?.(next);
+  };
+
+  const preTutorialRef = useRef<{
+    activeProfileId: string;
+    meetingTitle: string;
+  } | null>(null);
+  const lastTutSeqRef = useRef(0);
+  const profilesRef = useRef(profiles);
+  profilesRef.current = profiles;
+
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
   const directory = activeProfile.directory ?? [];
   const activeDirCount = directory.filter((d) => d.active).length;
+
+  function applyExampleUpToStep(stepIdx: number) {
+    const full = buildExampleProfile();
+    const existing = profilesRef.current;
+    const baseProfile: ScenarioProfile = {
+      id: EXAMPLE_PROFILE_ID,
+      name: stepIdx >= 0 ? EXAMPLE_PROFILE_NAME : 'New profile',
+      directory: [
+        ...(stepIdx >= 1 ? (full.directory ?? []).filter((d) => d.category === 'person') : []),
+        ...(stepIdx >= 2 ? (full.directory ?? []).filter((d) => d.category !== 'person') : []),
+      ],
+      glossary: stepIdx >= 3 ? full.glossary : [],
+      briefing: stepIdx >= 4 ? EXAMPLE_BRIEFING : '',
+      createdAt: existing.find((p) => p.id === EXAMPLE_PROFILE_ID)?.createdAt ?? Date.now(),
+    };
+
+    const hasExample = existing.some((p) => p.id === EXAMPLE_PROFILE_ID);
+    const nextProfiles = hasExample
+      ? existing.map((p) => (p.id === EXAMPLE_PROFILE_ID ? baseProfile : p))
+      : [...existing, baseProfile];
+
+    onProfilesChange(nextProfiles);
+    onActiveProfileIdChange(EXAMPLE_PROFILE_ID);
+    if (stepIdx >= 4) {
+      onMeetingTitleChange(EXAMPLE_MEETING_SUBJECT);
+    }
+    if (stepIdx >= 5) {
+      onUseGlossaryAndBriefingChange(true);
+    }
+  }
+
+  function startTutorial() {
+    preTutorialRef.current = {
+      activeProfileId,
+      meetingTitle,
+    };
+    setShowFieldHints(false);
+    writeUserPref(userId, PREP_TUTORIAL_SEEN_PREF, '1');
+    setTutorialStep(0);
+    setTutorialActive(true);
+    setModalOpen(true);
+    applyExampleUpToStep(0);
+  }
+
+  function handleTutorialStepChange(nextIdx: number) {
+    const clamped = Math.max(0, Math.min(nextIdx, PREP_TUTORIAL_STEPS.length - 1));
+    const stepCfg = PREP_TUTORIAL_STEPS[clamped];
+    setTutorialStep(clamped);
+    applyExampleUpToStep(clamped);
+    setModalOpen(stepCfg.requiresModalOpen);
+  }
+
+  function handleNowDoYourOwn() {
+    const cleaned = profilesRef.current.filter((p) => p.id !== EXAMPLE_PROFILE_ID);
+    const empty = buildEmptyProfile('My meeting');
+    onProfilesChange([...cleaned, empty]);
+    onActiveProfileIdChange(empty.id);
+    if (meetingTitle === EXAMPLE_MEETING_SUBJECT) {
+      onMeetingTitleChange('');
+    }
+    setTutorialActive(false);
+    setShowFieldHints(true);
+    setModalOpen(true);
+  }
+
+  function handleKeepExample() {
+    applyExampleUpToStep(PREP_TUTORIAL_STEPS.length - 1);
+    setTutorialActive(false);
+    setModalOpen(false);
+  }
+
+  function handleClearExample() {
+    const remaining = profilesRef.current.filter((p) => p.id !== EXAMPLE_PROFILE_ID);
+    if (remaining.length === 0) {
+      const fallback = buildEmptyProfile('Default');
+      onProfilesChange([fallback]);
+      onActiveProfileIdChange(fallback.id);
+    } else {
+      onProfilesChange(remaining);
+      const prevId = preTutorialRef.current?.activeProfileId;
+      const restoreId =
+        prevId && remaining.some((p) => p.id === prevId) ? prevId : remaining[0].id;
+      onActiveProfileIdChange(restoreId);
+    }
+    if (meetingTitle === EXAMPLE_MEETING_SUBJECT) {
+      onMeetingTitleChange(preTutorialRef.current?.meetingTitle ?? '');
+    }
+    setTutorialActive(false);
+    setModalOpen(false);
+  }
+
+  // Trigger tutorial when requested externally (e.g. from FirstRunGuide / Help)
+  useEffect(() => {
+    if (tutorialRequestSeq > 0 && tutorialRequestSeq !== lastTutSeqRef.current) {
+      lastTutSeqRef.current = tutorialRequestSeq;
+      startTutorial();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tutorialRequestSeq]);
+
+  // Auto-open tutorial the first time the user opens the prep modal
+  useEffect(() => {
+    if (modalOpen && !tutorialActive && readUserPref(userId, PREP_TUTORIAL_SEEN_PREF) !== '1') {
+      startTutorial();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalOpen]);
+
+  function openModal() {
+    setModalOpen(true);
+  }
 
   function updateActiveProfile(patch: Partial<ScenarioProfile>) {
     onProfilesChange(profiles.map((p) => (p.id === activeProfile.id ? { ...p, ...patch } : p)));
@@ -136,6 +288,7 @@ export function ScenarioProfilePanel({
         </div>
         <label
           className="app__glossary-use-toggle"
+          data-prep-target="context-toggle"
           title="Turn off for casual conversations so the interpreter does not use profile context."
         >
           <input
@@ -148,7 +301,7 @@ export function ScenarioProfilePanel({
         <button
           type="button"
           className="app__btn app__btn--secondary app__context-open-btn"
-          onClick={() => setModalOpen(true)}
+          onClick={openModal}
           disabled={disabled}
         >
           Prepare meeting (subject, attendees &amp; glossary)
@@ -159,7 +312,7 @@ export function ScenarioProfilePanel({
         <div
           className="app__modal-backdrop"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setModalOpen(false);
+            if (e.target === e.currentTarget && !tutorialActive) setModalOpen(false);
           }}
         >
           <div className="scenario-modal" role="dialog" aria-modal="true" aria-label="Meeting profile editor">
@@ -170,15 +323,55 @@ export function ScenarioProfilePanel({
                   Saved to your account only. Changes save automatically.
                 </p>
               </div>
-              <button
-                type="button"
-                className="booking-panel__close"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close"
-              >
-                ×
-              </button>
+              <div className="scenario-modal__header-actions">
+                <button
+                  type="button"
+                  className="app__btn app__btn--secondary app__account-btn"
+                  onClick={startTutorial}
+                  disabled={disabled}
+                >
+                  {t('prepTutReopenBtn')}
+                </button>
+                <button
+                  type="button"
+                  className="booking-panel__close"
+                  onClick={() => setModalOpen(false)}
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
             </div>
+
+            <WhyPrepareCard variant="modal" />
+
+            {showFieldHints && (
+              <div className="scenario-modal__banner scenario-modal__banner--own" role="status">
+                <span>{t('prepOwnModeBanner')}</span>
+              </div>
+            )}
+
+            {activeProfile.id === EXAMPLE_PROFILE_ID && !tutorialActive && (
+              <div className="scenario-modal__banner scenario-modal__banner--example" role="status">
+                <span>{t('prepExampleBanner')}</span>
+                <div className="scenario-modal__banner-actions">
+                  <button
+                    type="button"
+                    className="app__glossary-btn app__glossary-btn--save"
+                    onClick={handleKeepExample}
+                  >
+                    {t('prepTutKeepExample')}
+                  </button>
+                  <button
+                    type="button"
+                    className="app__glossary-btn app__glossary-btn--delete"
+                    onClick={handleClearExample}
+                  >
+                    {t('prepTutClearExample')}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="scenario-modal__top-bar">
               <div className="app__profile-selector">
@@ -207,7 +400,12 @@ export function ScenarioProfilePanel({
                 </button>
               </div>
 
-              <div className="app__profile-name-row">
+              <div className="app__profile-name-row" data-prep-target="profile-name">
+                {showFieldHints && (
+                  <span className="prep-field-hint-badge" title={t('prepOwnHint1')}>
+                    1
+                  </span>
+                )}
                 <input
                   className="app__glossary-input app__profile-name-input"
                   value={activeProfile.name}
@@ -235,13 +433,26 @@ export function ScenarioProfilePanel({
                   </button>
                 )}
               </div>
+              <p className="prep-help-line">{t('prepHelpReuseTip')}</p>
             </div>
 
             <div className="scenario-modal__grid">
               <div className="scenario-modal__col">
-                <div className="scenario-modal__section">
+                <div className="scenario-modal__section" data-prep-target="people">
                   <div className="scenario-modal__section-head">
-                    <h3>People, places &amp; branches ({activeDirCount}/{directory.length} active)</h3>
+                    <h3>
+                      {showFieldHints && (
+                        <span className="prep-field-hint-badge" title={t('prepOwnHint2')}>
+                          2
+                        </span>
+                      )}
+                      {showFieldHints && (
+                        <span className="prep-field-hint-badge" title={t('prepOwnHint3')}>
+                          3
+                        </span>
+                      )}
+                      People, places &amp; branches ({activeDirCount}/{directory.length} active)
+                    </h3>
                     {directory.length > 0 && (
                       <div className="app__directory-bulk">
                         <button
@@ -266,7 +477,7 @@ export function ScenarioProfilePanel({
                   <p className="app__context-hint">
                     Tick who is attending today (plus places &amp; branches) so names are spelled right.
                   </p>
-                  <div className="app__directory-box">
+                  <div className="app__directory-box" data-prep-target="places">
                     <div className="app__directory-add">
                       <input
                         className="app__glossary-input"
@@ -345,11 +556,20 @@ export function ScenarioProfilePanel({
                       </ul>
                     )}
                   </div>
+                  <p className="prep-help-line">{t('prepHelpPeopleExample')}</p>
+                  <p className="prep-help-line">{t('prepHelpPeopleNameTip')}</p>
                 </div>
 
-                <div className="scenario-modal__section">
+                <div className="scenario-modal__section" data-prep-target="glossary">
                   <div className="scenario-modal__section-head">
-                    <h3>Glossary ({activeProfile.glossary.length})</h3>
+                    <h3>
+                      {showFieldHints && (
+                        <span className="prep-field-hint-badge" title={t('prepOwnHint4')}>
+                          4
+                        </span>
+                      )}
+                      Glossary ({activeProfile.glossary.length})
+                    </h3>
                     <button
                       type="button"
                       className="app__glossary-btn app__glossary-btn--add"
@@ -428,12 +648,20 @@ export function ScenarioProfilePanel({
                       </div>
                     ))}
                   </div>
+                  <p className="prep-help-line">{t('prepHelpGlossaryExample')}</p>
                 </div>
               </div>
 
-              <div className="scenario-modal__col">
+              <div className="scenario-modal__col" data-prep-target="subject-briefing">
                 <div className="scenario-modal__section">
-                  <h3>This meeting — subject</h3>
+                  <h3>
+                    {showFieldHints && (
+                      <span className="prep-field-hint-badge" title={t('prepOwnHint5')}>
+                        5
+                      </span>
+                    )}
+                    This meeting — subject
+                  </h3>
                   <input
                     type="text"
                     className="scenario-modal__subject-input"
@@ -443,6 +671,7 @@ export function ScenarioProfilePanel({
                     placeholder="e.g. Weekly ops sync (optional)"
                     disabled={disabled}
                   />
+                  <p className="prep-help-line">{t('prepHelpSubjectExample')}</p>
                 </div>
                 <div className="scenario-modal__section scenario-modal__section--grow">
                   <h3>Meeting briefing</h3>
@@ -456,6 +685,7 @@ export function ScenarioProfilePanel({
                     placeholder="Add meeting context, agenda, key topics..."
                     disabled={disabled}
                   />
+                  <p className="prep-help-line">{t('prepHelpBriefingExample')}</p>
                 </div>
               </div>
             </div>
@@ -472,6 +702,16 @@ export function ScenarioProfilePanel({
           </div>
         </div>
       )}
+
+      <PrepTutorial
+        active={tutorialActive}
+        stepIndex={tutorialStep}
+        onStepChange={handleTutorialStepChange}
+        onNowDoYourOwn={handleNowDoYourOwn}
+        onKeepExample={handleKeepExample}
+        onClearExample={handleClearExample}
+        onClose={() => setTutorialActive(false)}
+      />
     </>
   );
 }

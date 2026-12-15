@@ -20,6 +20,7 @@ function segmentsToRows(segments: TranslationSegment[]): SavedSegmentRow[] {
       segmentIndex: s.segmentIndex ?? s.id,
       english: s.text?.trim() ?? '',
       burmese: s.burmeseText?.trim() || undefined,
+      ...(s.speaker ? { speaker: s.speaker } : {}),
     }));
 }
 

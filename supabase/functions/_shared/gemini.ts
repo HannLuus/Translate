@@ -475,6 +475,20 @@ export async function transcribeAndTranslateAudio(
       meetingSegment,
     );
 
+    if (stt.model === 'groq_whisper' && stt.transcript) {
+      return {
+        burmeseText: '',
+        englishText: `[English] ${stt.transcript.trim()}`,
+        termLock,
+        diagnostics: {
+          sttConfidence: stt.confidence,
+          sttPath: 'speech_api',
+          fallbackReason: 'english_detected',
+          secondPassUsed,
+        },
+      };
+    }
+
     if (stt.transcript) {
       let burmeseText = stt.transcript.trim();
       if (!meetingSegment) {
@@ -565,6 +579,7 @@ export type MeetingSegmentInput = {
   burmese?: string;
   english: string;
   segmentIndex?: number;
+  speaker?: 'them' | 'you';
 };
 
 export type MeetingMinutesResult = {
@@ -593,8 +608,15 @@ export async function generateMeetingMinutes(
     .filter((s) => s?.english?.trim())
     .map((s, i) => {
       const idx = s.segmentIndex ?? i + 1;
+      const eng = s.english.trim();
+      const label =
+        s.speaker === 'you' && !eng.startsWith('You (English):')
+          ? `You (English): ${eng}`
+          : eng.startsWith('You (English):')
+            ? eng
+            : `[English]: ${eng}`;
       const my = s.burmese?.trim() ? `\n[Burmese]: ${s.burmese.trim()}` : '';
-      return `--- Segment ${idx} ---\n[English]: ${s.english.trim()}${my}`;
+      return `--- Segment ${idx} ---\n${label}${my}`;
     })
     .join('\n\n');
 

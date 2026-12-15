@@ -301,6 +301,62 @@ export async function interpretSegment(
   throw lastError;
 }
 
+export async function interpretSelfSegment(
+  audioPcm16khz: ArrayBuffer,
+  meetingContext?: string | null,
+  translateToBurmese = false,
+): Promise<InterpretResult> {
+  const packed = encodePcm16ToImaAdpcm(audioPcm16khz);
+  const packedBuffer = packed.bytes.buffer.slice(
+    packed.bytes.byteOffset,
+    packed.bytes.byteOffset + packed.bytes.byteLength,
+  ) as ArrayBuffer;
+  const body = JSON.stringify({
+    audioBase64: arrayBufferToBase64(packedBuffer),
+    audioCodec: IMA_ADPCM_CODEC,
+    sampleCount: packed.sampleCount,
+    sampleRate: 16000,
+    meetingContext: capMeetingContext(meetingContext),
+    mode: 'english_transcribe',
+    channel: 'self',
+    translateToBurmese,
+    wantTts: false,
+  });
+
+  const headers = await authHeaders({ 'Content-Type': 'application/json' });
+  const maxAttempts = 1 + INTERPRET_RETRY_DELAYS_MS.length;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      if (attempt > 0) {
+        await delay(INTERPRET_RETRY_DELAYS_MS[attempt - 1]);
+      }
+      const res = await fetchWithTimeout(
+        `${API_BASE}/interpret`,
+        { method: 'POST', headers, body },
+        FETCH_TIMEOUT_MS.interpretSegment,
+      );
+      if (!res.ok) {
+        await throwApiError(res, `Self-channel interpret failed (${res.status})`);
+      }
+      const data = (await res.json()) as InterpretResult & { seconds_remaining?: number | null };
+      notifyBalance(data);
+      return data;
+    } catch (e) {
+      lastError = e;
+      if (isNetworkError(e) && attempt < maxAttempts - 1) {
+        continue;
+      }
+      if (attempt === maxAttempts - 1 || !isRetryableInterpretError(e)) {
+        throw e;
+      }
+    }
+  }
+
+  throw lastError;
+}
+
 /** @deprecated Prefer interpretSegment for meetings. */
 export async function interpretAudio(
   audioPcm16khz: ArrayBuffer,
@@ -334,6 +390,7 @@ export interface TranscriptSegmentInput {
   burmese?: string;
   english: string;
   segmentIndex?: number;
+  speaker?: 'them' | 'you';
 }
 
 /** POST /functions/v1/clean-and-summarize – structured meeting minutes from bilingual transcript. */

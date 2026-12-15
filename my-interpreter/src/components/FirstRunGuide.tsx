@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { FileAudio, Monitor, Phone, Users, X } from 'lucide-react';
+import { FileAudio, Monitor, Phone, Sparkles, Users, X } from 'lucide-react';
 import { useI18n, type TranslationKey } from '../i18n';
 import type { CaptureMode } from '../types';
+import { WhyPrepareCard } from './PrepTutorial';
 
 export type GuideChoiceId = 'zoom' | 'phone' | 'room' | 'file';
 
@@ -61,12 +62,14 @@ const GUIDE_CHOICES: GuideChoiceConfig[] = [
 
 export interface FirstRunGuideProps {
   onSelectMode: (mode: CaptureMode) => void;
+  onStartPrepTutorial?: () => void;
   onClose: () => void;
 }
 
-export function FirstRunGuide({ onSelectMode, onClose }: FirstRunGuideProps) {
+export function FirstRunGuide({ onSelectMode, onStartPrepTutorial, onClose }: FirstRunGuideProps) {
   const { t } = useI18n();
   const [selectedId, setSelectedId] = useState<GuideChoiceId | null>(null);
+  const [showProof, setShowProof] = useState(false);
 
   const selected = GUIDE_CHOICES.find((c) => c.id === selectedId) ?? null;
 
@@ -97,6 +100,38 @@ export function FirstRunGuide({ onSelectMode, onClose }: FirstRunGuideProps) {
 
         {!selected ? (
           <>
+            <div className="guide-prep-step" data-testid="guide-prep-step">
+              <div className="guide-prep-step__head">
+                <span className="guide-prep-step__badge">
+                  <Sparkles size={14} aria-hidden />
+                  {t('guidePrepBannerTitle')}
+                </span>
+                <p className="guide-prep-step__desc">{t('guidePrepBannerDesc')}</p>
+              </div>
+              <div className="guide-prep-step__actions">
+                {onStartPrepTutorial && (
+                  <button
+                    type="button"
+                    className="app__btn app__btn--start app__account-btn"
+                    onClick={() => {
+                      onClose();
+                      onStartPrepTutorial();
+                    }}
+                  >
+                    {t('guidePrepOpenTutBtn')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="app__btn app__btn--secondary app__account-btn"
+                  onClick={() => setShowProof((v) => !v)}
+                >
+                  {showProof ? t('guidePrepHideProofBtn') : t('guidePrepShowProofBtn')}
+                </button>
+              </div>
+              {showProof && <WhyPrepareCard variant="guide" showHeader={false} />}
+            </div>
+
             <div className="guide-choices">
               {GUIDE_CHOICES.map((choice) => {
                 const Icon = choice.icon;
@@ -149,6 +184,12 @@ export function FirstRunGuide({ onSelectMode, onClose }: FirstRunGuideProps) {
                 <span>{t(selected.steps[2])}</span>
               </li>
             </ol>
+
+            {selected.id === 'zoom' && (
+              <p className="guide-headphone-tip" role="note">
+                🎧 {t('headphoneRecommendation')}
+              </p>
+            )}
 
             <div className="guide-modal__footer">
               <button

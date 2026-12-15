@@ -1,6 +1,7 @@
 import { chargeSecondsSafe, requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
-import { transcribeAndTranslateAudio } from '../_shared/gemini.ts';
+import { transcribeAndTranslateAudio, translateWithGemini } from '../_shared/gemini.ts';
+import { transcribeEnglishGroqSelf } from '../_shared/groqStt.ts';
 import { decodeImaAdpcmToPcm, IMA_ADPCM_CODEC } from '../_shared/imaAdpcm.ts';
 import { createDiagnostics, logInterpretMetrics } from '../_shared/metrics.ts';
 import { transcribeEnglish } from '../_shared/speech.ts';
@@ -100,6 +101,8 @@ Deno.serve(async (req) => {
     let wantTts = false;
     let meetingSegment = false;
     let englishTranscribe = false;
+    let channel: 'them' | 'self' = 'them';
+    let translateToBurmese = false;
 
     if (contentType.includes('application/json')) {
       const body = await req.json() as {
@@ -111,6 +114,8 @@ Deno.serve(async (req) => {
         recentContext?: unknown;
         mode?: string;
         wantTts?: boolean;
+        channel?: string;
+        translateToBurmese?: boolean;
       };
       if (!body?.audioBase64 || typeof body.audioBase64 !== 'string') {
         return new Response(
@@ -130,6 +135,8 @@ Deno.serve(async (req) => {
       wantTts = body.wantTts === true;
       meetingSegment = body.mode === 'segment';
       englishTranscribe = body.mode === 'english_transcribe';
+      channel = body.channel === 'self' ? 'self' : 'them';
+      translateToBurmese = body.translateToBurmese === true;
     } else {
       const arrayBuffer = await req.arrayBuffer();
       audioBytes = new Uint8Array(arrayBuffer);
@@ -160,7 +167,23 @@ Deno.serve(async (req) => {
     let partialDiagnostics;
     let updatedLock: TermLockMap = termLock;
 
-    if (englishTranscribe) {
+    if (channel === 'self') {
+      const selfRes = await transcribeEnglishGroqSelf(audioBytes, meetingContext);
+      englishText = selfRes.dropped ? '' : selfRes.transcript;
+      if (englishText && translateToBurmese) {
+        try {
+          burmeseText = (await translateWithGemini(englishText, false, meetingContext)).trim();
+        } catch (err) {
+          console.warn('[interpret:self] Optional English->Burmese translation failed:', err);
+        }
+      }
+      partialDiagnostics = {
+        sttPath: 'speech_api' as const,
+        sttConfidence: selfRes.dropped ? 0 : 0.9,
+        fallbackReason: selfRes.dropReason,
+        secondPassUsed: false,
+      };
+    } else if (englishTranscribe) {
       englishText = await transcribeEnglish(audioBytes);
       partialDiagnostics = {
         sttPath: 'speech_api' as const,
@@ -203,7 +226,7 @@ Deno.serve(async (req) => {
       : 'live';
 
     let secondsRemaining = billing.secondsRemaining;
-    if (!billing.owner && roundedSeconds > 0) {
+    if (channel !== 'self' && !billing.owner && roundedSeconds > 0) {
       secondsRemaining = await chargeSecondsSafe(
         billing.user.id,
         roundedSeconds,
@@ -217,6 +240,7 @@ Deno.serve(async (req) => {
         JSON.stringify({
           burmeseText: '',
           englishText: '',
+          english: '',
           audioBase64: null,
           diagnostics,
           termLock: updatedLock,
@@ -227,7 +251,7 @@ Deno.serve(async (req) => {
     }
 
     let audioBase64: string | null = null;
-    if (wantTts && englishText) {
+    if (wantTts && englishText && channel !== 'self') {
       try {
         audioBase64 = await synthesizeSpeech(englishText, 'en-US');
       } catch (ttsErr) {
@@ -239,6 +263,7 @@ Deno.serve(async (req) => {
       JSON.stringify({
         burmeseText,
         englishText,
+        english: englishText,
         audioBase64,
         diagnostics,
         termLock: updatedLock,

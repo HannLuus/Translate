@@ -304,6 +304,81 @@ export const en = {
   errDocNoText: 'None of the pages could be read. Please check image quality and try again.',
   errDocFailed: 'Could not translate this document right now. Please try again.',
   errGeneric: 'Something went wrong. Please try again.',
+
+  // Meeting Preparation — Why Prepare, Tutorial, Coach, Field Help (task 08)
+  whyPrepTitle: 'Why 2 minutes of preparation changes everything',
+  whyPrepLead:
+    'The AI only hears sound — it does not know your company, people, places, or abbreviations. Burmese names and short words are the #1 cause of wrong translations.',
+  whyPrepLandingTitle: 'Prepare in 2 minutes — get the names right',
+  whyPrepLandingLead:
+    'The AI only hears sound. It does not know your company, your people, your places, or your abbreviations. Tell it once before you start, and it gets them right.',
+  whyPrepWithoutLabel: 'Without preparation',
+  whyPrepWithLabel: 'With preparation',
+  whyPrepPlayBtn: '▶ Play Burmese audio',
+  whyPrepPauseBtn: '❚❚ Pause audio',
+  whyPrepHonestNote:
+    'Real test with a computer voice, which is harder to understand than a person. Same recording, run twice.',
+
+  prepTutBadge: 'Step {step} of {total}',
+  prepTutNext: 'Next →',
+  prepTutBack: '← Back',
+  prepTutSkip: 'Close tour',
+  prepTutNowDoYourOwn: 'Now do your own',
+  prepTutKeepExample: 'Keep the example',
+  prepTutClearExample: 'Clear the example',
+  prepTutReopenBtn: 'How to prepare a meeting',
+  prepOwnModeBanner: 'Now fill in your own meeting — follow the numbered hints (1–5) below.',
+  prepExampleBanner: 'Example profile loaded ("Pathein branch – weekly").',
+
+  prepStep1What: '1. Name this meeting profile (e.g. "Pathein branch – weekly").',
+  prepStep1Why: 'Profiles are saved to your account so you can reuse them every time this meeting happens.',
+  prepStep2What: '2. Add the people speaking (e.g. U Kyaw Zin Tun – Operations Manager, Daw Khin Thida – Branch manager).',
+  prepStep2Why: 'Burmese names are easy to mishear; listing them gives the AI the exact English spelling.',
+  prepStep3What: '3. Add places and branches (e.g. Pathein branch).',
+  prepStep3Why: 'Branch and town names often sound like unrelated words without context.',
+  prepStep4What: '4. Add your company’s words and abbreviations (e.g. AMC = Annual Maintenance Contract).',
+  prepStep4Why: 'Short acronyms sound alike in audio — your glossary locks in the exact meaning.',
+  prepStep5What: '5. Add what this meeting is about: a short subject and one-line briefing.',
+  prepStep5Why: 'Knowing the topic helps the AI choose the right business meaning for every sentence.',
+  prepStep6What: '6. Keep "Use meeting & glossary context" switched ON.',
+  prepStep6Why: 'When this box is ticked, your names, places, and glossary are sent with every audio segment.',
+  prepStep7What: '7. Now press Start when your meeting begins.',
+  prepStep7Why: 'You are ready — the AI now knows your team, places, and company words.',
+
+  prepOwnHint1: 'Name this meeting profile',
+  prepOwnHint2: 'Add the people attending',
+  prepOwnHint3: 'Add places / branches',
+  prepOwnHint4: 'Add company words (glossary)',
+  prepOwnHint5: 'Add subject & 1-line briefing',
+
+  prepCoachTitle: 'Add 3 names before you start — it takes 1 minute and fixes most mistakes',
+  prepCoachBody:
+    'The AI only hears sound. It does not know your people, places, or company abbreviations yet.',
+  prepCoachPrepareBtn: 'Prepare now (1 min)',
+  prepCoachStartAnywayBtn: 'Start anyway',
+  prepStatusLine: 'Preparation: {people} · {words} · {subject}',
+  prepStatusPersonOne: '1 person',
+  prepStatusPeopleMany: '{count} people',
+  prepStatusWordOne: '1 word',
+  prepStatusWordsMany: '{count} words',
+  prepStatusSubjectOk: 'subject ✓',
+  prepStatusNoSubject: 'no subject',
+
+  prepHelpPeopleExample: 'Example: Ko Aung Min – Finance, Daw Su Su – HR, Mandalay warehouse (Branch)',
+  prepHelpPeopleNameTip: 'Tip: Write names the way you want them in English (U, Daw, Ko, Ma).',
+  prepHelpGlossaryExample: 'Example: PO = purchase order, KPI = target, AMC = Annual Maintenance Contract',
+  prepHelpSubjectExample: 'Example: Pathein branch weekly ops or Q4 budget review',
+  prepHelpBriefingExample: 'Example: Weekly generator service review with Pathein branch team.',
+  prepHelpReuseTip:
+    'Tip: Make one profile per regular meeting (weekly ops, board, client X) — it is saved and ready next time.',
+
+  guidePrepBannerTitle: 'Before you start: prepare in 2 minutes',
+  guidePrepBannerDesc: 'See how adding 3 names and 1 term stops the AI from guessing wrong.',
+  guidePrepOpenTutBtn: 'How to prepare a meeting (2-min tour)',
+  guidePrepShowProofBtn: 'See real before/after proof',
+  guidePrepHideProofBtn: 'Hide proof',
+  // REVIEW: Thuzar (task 13)
+  headphoneRecommendation: 'With headphones the app hears you and them separately — best results.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

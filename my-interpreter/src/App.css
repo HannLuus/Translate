@@ -3036,3 +3036,486 @@
 .app__balance-strip-buy { background: #fff; color: #4f46e5; border: 0; border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 700; cursor: pointer; min-height: 36px; }
 
 .app__balance-strip-spacer { height: 48px; }
+
+/* Task 08: Meeting Preparation Tutorial, Coach, Hints & Field Help */
+.scenario-modal__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.scenario-modal__banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.scenario-modal__banner--own {
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #312e81;
+}
+
+.scenario-modal__banner--example {
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+}
+
+.scenario-modal__banner-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.prep-help-line {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.prep-field-hint-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 0.35rem;
+  border-radius: 999px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.guide-prep-step {
+  margin-bottom: 0.85rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.guide-prep-step__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.guide-prep-step__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #312e81;
+}
+
+.guide-prep-step__desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #334155;
+}
+
+.guide-prep-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.prep-status-line {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+  color: #475569;
+  text-align: center;
+}
+
+.prep-coach {
+  margin-top: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.prep-coach__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.prep-coach__icon {
+  color: #b45309;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.prep-coach__title {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.prep-coach__body {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.prep-coach__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.prep-coach__btn {
+  flex: 1 1 auto;
+  font-size: 0.86rem;
+  padding: 0.5rem 0.75rem;
+}
+
+/* Spotlight Tutorial Overlay */
+.prep-tut-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.prep-tut-dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.35);
+  pointer-events: none;
+}
+
+.prep-tut-spotlight {
+  position: fixed;
+  border-radius: 10px;
+  border: 3px solid #4f46e5;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45), 0 0 0 4px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.prep-tut-card {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px));
+  background: #ffffff;
+  color: #0f172a;
+  border: 2px solid #4f46e5;
+  border-radius: 12px;
+  padding: 0.95rem 1.05rem;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.35);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.prep-tut-card--bottom {
+  bottom: 14px;
+}
+
+.prep-tut-card--top {
+  top: 14px;
+}
+
+.prep-tut-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.prep-tut-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #4f46e5;
+  background: #eef2ff;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+
+.prep-tut-card__close {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  padding: 0.25rem;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.prep-tut-card__what {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.4;
+}
+
+.prep-tut-card__why {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.prep-tut-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.prep-tut-card__finish-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.prep-tut-card__btn {
+  padding: 0.48rem 0.85rem;
+  font-size: 0.86rem;
+  min-height: 40px;
+}
+
+/* Task 13: "You" self-voice channel, mute controls, and transcript bubbles */
+.app__self-voice-box {
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.app__self-voice-opts {
+  margin-top: 0.45rem;
+  padding-left: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.app__self-voice-sub {
+  font-size: 0.84rem;
+}
+
+.app__mute-mode {
+  margin: 0.15rem 0 0;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.app__mute-mode-legend {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  padding: 0 0.25rem;
+}
+
+.app__mute-mode-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.app__btn--my-voice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  min-height: 44px;
+}
+
+.app__btn--my-voice-on {
+  background: #0f766e;
+  color: #ffffff;
+  border: 1px solid #0d9488;
+}
+
+.app__btn--my-voice-off {
+  background: #dc2626;
+  color: #ffffff;
+  border: 1px solid #b91c1c;
+}
+
+.app__self-voice-hint {
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 8px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.app__self-mic-notice {
+  margin: 0.45rem 0 0;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.82rem;
+}
+
+.conversation-view__segment--you {
+  margin-left: auto;
+  max-width: 85%;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  color: #1e3a8a;
+}
+
+.conversation-view__segment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.2rem;
+}
+
+.conversation-view__speaker-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #1d4ed8;
+}
+
+.conversation-view__remove-btn {
+  background: transparent;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  font-size: 0.75rem;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.conversation-view__remove-btn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.conversation-view__burmese--sub {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.app__minutes-precheck-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.app__you-check {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background: #f8fafc;
+}
+
+.app__you-check-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+.app__you-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.app__you-check-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 0.86rem;
+}
+
+.app__you-check-text {
+  color: #1e293b;
+  flex: 1;
+}
+
+.app__you-check-remove {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guide-headphone-tip,
+.device-check__headphone-tip {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 0.86rem;
+}

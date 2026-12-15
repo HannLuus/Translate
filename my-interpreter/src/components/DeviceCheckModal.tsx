@@ -133,6 +133,9 @@ export function DeviceCheckModal({
         <p className="device-check__meta">
           {t('deviceCheckBrowserLabel')} <strong>{device.label}</strong>
         </p>
+        <p className="device-check__headphone-tip" role="note">
+          🎧 {t('headphoneRecommendation')}
+        </p>
 
         {tabUnsupported && (
           <div className="device-check__alert" role="alert">

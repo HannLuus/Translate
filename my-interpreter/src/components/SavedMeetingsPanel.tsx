@@ -69,6 +69,7 @@ function rowsToSegments(rows: SavedSegmentRow[]): TranslationSegment[] {
     text: r.english,
     burmeseText: r.burmese,
     shownAt: 0,
+    speaker: r.speaker,
   }));
 }
 

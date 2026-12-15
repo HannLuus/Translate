@@ -34,15 +34,25 @@ What blocks a public launch (in order of danger):
 - ElevenLabs Scribe: ≈ 3,900 credits/h → ≈ US$0.65/h (Starter). Google Chirp fallback ≈ US$0.96/h when used.
 - **Real cost today ≈ US$1.50 per meeting hour.** Capping Gemini thinking (or Flash for translation) can bring it to
   ≈ US$0.90/h — must be quality-tested on a real Burmese meeting first.
-- Lucas 15 Dec: the old prices (US$7.20/h) are too high for the market. New price ladder: see Defaults (pending his OK).
+- Lucas 15 Dec: the old prices (US$7.20/h) are too high for the market. New price ladder below — APPROVED by Lucas 15 Dec.
 
 ## Defaults Claude chose (Lucas can change any of these; AGY builds them as settings, not hard-coded)
 - **Name on the page:** "Myanmar Meeting Assistant — by Vetro Junction" (Lucas 15 Dec). Kept in one constant (`BRAND_NAME`).
 - **Address:** keep `app.translate.lucas-dev-server.tech` working, add `meetings.vetrojunction.com`
   (like limits.vetrojunction.com). Claude does DNS + Caddy.
 - **Free trial:** 30 free minutes once per confirmed email (setting `TRIAL_SECONDS`).
-- **Hour packs:** 1 h US$7.20 / 36,000 MMK · 5 h US$32 / 160,000 MMK · 10 h US$58 / 290,000 MMK ·
-  25 h US$135 / 675,000 MMK. Hours valid 12 months. Prices live in ONE file (`_shared/bookingPricing.ts`).
+- **Hour packs (Lucas 15 Dec, APPROVED):** list price = real price + 30 %, shown crossed out with a
+  **Launch offer −23 %** that brings it to the real price. Reason (Lucas): raising a low price later looks greedy;
+  a discount off a higher price looks generous, and lets us end or shrink the offer without a price "increase".
+  | Pack | List (crossed out) | Launch price (what they pay) |
+  |------|-------------------|------------------------------|
+  | 1 h  | US$3.90 / 16,000 Ks | **US$3 / 12,000 Ks** |
+  | 5 h  | US$16.90 / 65,000 Ks | **US$13 / 50,000 Ks** |
+  | 10 h | US$31 / 117,000 Ks | **US$24 / 90,000 Ks** |
+  | 25 h | US$71.50 / 260,000 Ks | **US$55 / 200,000 Ks** |
+  Hours valid 12 months. 30 free minutes once per confirmed email. Prices + the offer switch live in ONE file
+  (`_shared/bookingPricing.ts`, `LAUNCH_OFFER_ACTIVE = true`); turning the offer off charges the list price.
+  Honest: a real launch offer — no fake countdown timers, no "only 3 left".
 - **Documents:** 1 page = 2 minutes off the balance (setting `DOC_SECONDS_PER_PAGE`).
 - **Payments:** PayPal (international, live), PayFast (South Africa, keys exist), Myanmar KBZPay/WavePay QR with
   Lucas confirming in the owner panel + a Telegram ping to Lucas.

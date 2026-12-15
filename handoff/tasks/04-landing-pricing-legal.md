@@ -27,8 +27,11 @@ groups. PayPal and PayFast also require public Terms, Privacy and Refund pages b
    scanned documents → English Word doc; audio is not stored.
 4. Who it is for: foreign managers and investors in Myanmar, NGOs, HR interviews, site visits, families.
 5. Pricing section (same numbers as `_shared/bookingPricing.ts` — import a shared copy in `src/lib/pricing.ts`):
-   30 free minutes · 1 h US$7.20 / 36,000 Ks · 5 h US$32 / 160,000 Ks · 10 h US$58 / 290,000 Ks ·
-   25 h US$135 / 675,000 Ks · hours valid 12 months · pay by PayPal/card, PayFast (South Africa), KBZPay/WavePay.
+   30 free minutes · then hour packs shown as LIST price crossed out + "Launch offer −23 %" price in bold
+   (table in `handoff/LAUNCH-PLAN.md` → Defaults: 1 h ~~US$3.90~~ US$3 · 5 h ~~US$16.90~~ US$13 · 10 h ~~US$31~~ US$24 ·
+   25 h ~~US$71.50~~ US$55; Kyat the same way) · show "US$2.20/hour" on the 25 h pack · hours valid 12 months ·
+   pay by PayPal/card, PayFast (South Africa), KBZPay/WavePay. When `LAUNCH_OFFER_ACTIVE` is false show only the
+   list price (no crossed-out line). No countdown timers or fake scarcity.
 6. Honest limits box: "AI interpretation — very good but not perfect. For legal or medical decisions, confirm with
    a certified interpreter." "iPhone: works with the microphone; capturing a meeting tab's audio needs Chrome or
    Edge on a computer."

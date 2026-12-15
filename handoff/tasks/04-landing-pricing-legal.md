@@ -51,6 +51,13 @@ groups. PayPal and PayFast also require public Terms, Privacy and Refund pages b
 - Use Vetro Junction as the business name. Do NOT invent a company registration number or address — leave a
   `TODO(Lucas)` placeholder visible only in the source, not on the page.
 
+## Branded auth emails (added 15 Dec)
+Today the sign-up / reset emails are GoTrue's plain default ("Confirm your email address"). Make 3 HTML templates
+in `my-interpreter/public/email-templates/` (`confirmation.html`, `recovery.html`, `email_change.html`): brand
+name + "by Vetro Junction", one big button using `{{ .ConfirmationURL }}`, one line in Burmese under the
+English, no images that need loading, works in Gmail mobile. Claude points GoTrue at them
+(`GOTRUE_MAILER_TEMPLATES_CONFIRMATION` etc.) and sets the subjects.
+
 ## Quality bar
 - Mobile first (most Myanmar visitors are on phones), Lighthouse ≥ 90 performance + accessibility on the landing.
 - Burmese font: Noto Sans Myanmar (already used in documents). Page text in English for now; task 06 adds Burmese.

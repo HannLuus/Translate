@@ -45,6 +45,27 @@ read them via `Deno.env.get(...)` only. Build and test against **sandbox** (`PAY
    expiry) and their usage (`usage_charges` from task 02, last 30 days, minutes per day).
 7. Money is never logged in plain text with card data (we never see card data anyway); log ids only.
 
+## Myanmar payments — automatic checking (added 15 Dec, Lucas: "very few things are automated here")
+KBZPay and WavePay have real merchant APIs, but they need a registered merchant account (bank onboarding).
+Until Lucas has one, build it so the money check is (almost) automatic WITHOUT a merchant API:
+1. **Unique amount per order**: the server adds a small random tail to the Kyat price (e.g. 50,000 → 50,037 Ks,
+   tail 1–99 Ks, never reused among open orders in 48 h). Show it big: "Send exactly 50,037 Ks". This lets us
+   match a payment to an order by amount alone (people often forget the reference).
+2. **One-tap confirm in Telegram**: the "💰 … paid" message to Lucas has inline buttons ✅ Confirm / ❌ Reject
+   (Telegram bot webhook → new function `telegram-payment-callback`, checks the chat id = `OWNER_TELEGRAM_CHAT_ID`
+   and a signed callback token). Confirm = hours added + receipt email. Lucas never has to open the app.
+3. **Auto-match endpoint** `mm-payment-notify` (POST, secret header `MM_NOTIFY_SECRET`): accepts
+   `{source:'kbzpay'|'wavepay', amount, sender_name?, text, received_at}`. It will be fed by an Android phone
+   that receives the KBZPay/WavePay "money received" notifications/SMS (a forwarder app posts them; Claude sets
+   that up). Parse the amount from the Burmese/English notification text (write tests with sample texts —
+   both languages, Burmese digits ၀-၉ too). Exactly one open order with that unique amount in the last 48 h →
+   activate automatically + Telegram "✅ Auto-confirmed 50,037 Ks → user@x.com 5 h". No match / 2 matches →
+   Telegram asks Lucas with the buttons. Never activate on a fuzzy match.
+4. **Later (no code now, keep it pluggable)**: when Lucas has a merchant account, a gateway (official KBZPay /
+   WavePay API, or an MMQR aggregator that gives one QR for all wallets + a webhook) plugs in as another
+   `source` that calls the same activation code.
+Tests: unique-amount collisions, parser on 6+ sample notification texts, double notification → hours once.
+
 ## Test (sandbox, real numbers in the report)
 - PayPal sandbox buyer: buy h5 → balance +5 h exactly once (capture twice + webhook → still +5 h).
 - PayFast sandbox: buy h1 → ITN arrives → +1 h. Tampered amount ITN → rejected.

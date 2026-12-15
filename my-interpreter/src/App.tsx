@@ -8,6 +8,7 @@ import { ConversationView } from './components/ConversationView';
 import { WavizVisualizer } from './components/WavizVisualizer';
 import { ResponseButton } from './components/ResponseButton';
 import { ScenarioProfilePanel } from './components/ScenarioProfilePanel';
+import { directoryEntriesToText } from './lib/directoryFormat';
 import { getCaptureStream, getRecordMeetingCapture, getSelfMicStream, captureAudioSegments, SEGMENT_MS } from './audioCapture';
 import { startMeetingRecording } from './meetingRecorder';
 import { decodeAudioFileToSegments, LONG_UPLOAD_WARN_MS } from './audioFileSegments';
@@ -74,7 +75,6 @@ import type {
   TermLockMap,
   TranslationSegment,
   MeetingMinutesResult,
-  DirectoryEntry,
   GlossaryEntry,
   ScenarioProfile,
   SegmentJob,
@@ -125,20 +125,6 @@ function glossaryEntriesToText(entries: GlossaryEntry[]): string {
     .join('\n');
 }
 
-function directoryEntriesToText(entries: DirectoryEntry[] | undefined): string {
-  const active = (entries ?? []).filter((e) => e.active && e.name.trim());
-  if (active.length === 0) return '';
-  const fmt = (e: DirectoryEntry) => (e.notes?.trim() ? `${e.name.trim()} (${e.notes.trim()})` : e.name.trim());
-  const people = active.filter((e) => e.category === 'person').map(fmt);
-  const places = active.filter((e) => e.category === 'place').map(fmt);
-  const branches = active.filter((e) => e.category === 'branch').map(fmt);
-  const lines: string[] = ['Confirmed attendees, people, places & branches (use exact spellings):'];
-  if (people.length) lines.push(`- People: ${people.join(', ')}`);
-  if (places.length) lines.push(`- Places: ${places.join(', ')}`);
-  if (branches.length) lines.push(`- Branches: ${branches.join(', ')}`);
-  return lines.join('\n');
-}
-
 function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { lang, t } = useI18n();
   useEffect(() => {
@@ -163,6 +149,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [showDeviceCheck, setShowDeviceCheck] = useState(false);
   const [prepModalOpen, setPrepModalOpen] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('cal')) {
+      setPrepModalOpen(true);
+      params.delete('cal');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+  }, []);
   const [prepTutorialSeq, setPrepTutorialSeq] = useState(0);
   const [showPrepCoach, setShowPrepCoach] = useState(false);
   const [prepCoachDismissedIds, setPrepCoachDismissedIds] = useState<string[]>([]);
@@ -1919,6 +1916,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             {!active && mode !== 'translate_document' && (
               <ScenarioProfilePanel
                 userId={user?.id}
+                userEmail={user?.email}
                 profiles={profiles}
                 activeProfileId={activeProfileId}
                 disabled={active}

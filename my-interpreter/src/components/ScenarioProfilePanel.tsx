@@ -11,12 +11,16 @@ import {
   PREP_TUTORIAL_STEPS,
 } from '../lib/exampleProfile';
 import { PrepTutorial, WhyPrepareCard } from './PrepTutorial';
+import { CalendarImport, type CalendarImportResult } from './CalendarImport';
+import { dedupeAndMergeDirectory } from '../lib/burmeseNames';
+import { fetchBurmeseNames } from '../services/calendarApi';
 import type { ScenarioProfile, GlossaryEntry, DirectoryCategory, DirectoryEntry } from '../types';
 
 export const PREP_TUTORIAL_SEEN_PREF = 'mma-prep-tutorial-seen';
 
 interface Props {
   userId?: string;
+  userEmail?: string;
   profiles: ScenarioProfile[];
   activeProfileId: string;
   disabled: boolean;
@@ -34,6 +38,7 @@ interface Props {
 
 export function ScenarioProfilePanel({
   userId,
+  userEmail,
   profiles,
   activeProfileId,
   disabled,
@@ -59,6 +64,7 @@ export function ScenarioProfilePanel({
   const [tutorialActive, setTutorialActive] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(0);
   const [showFieldHints, setShowFieldHints] = useState(false);
+  const [addingBurmese, setAddingBurmese] = useState(false);
 
   const modalOpen = controlledModalOpen !== undefined ? controlledModalOpen : internalModalOpen;
   const setModalOpen = (next: boolean) => {
@@ -279,6 +285,61 @@ export function ScenarioProfilePanel({
     updateActiveProfile({ directory: directory.filter((d) => d.id !== id) });
   }
 
+  async function handleAddBurmeseSpellings() {
+    const people = directory.filter((d) => d.category === 'person' && d.name.trim() && !d.burmeseName?.trim());
+    if (!people.length || !userId) return;
+    setAddingBurmese(true);
+    try {
+      const res = await fetchBurmeseNames(people.slice(0, 60).map((p) => p.name));
+      const map = new Map<number, string>();
+      people.slice(0, 60).forEach((p, idx) => {
+        const my = res.items[idx]?.burmese?.trim();
+        if (my) map.set(p.id, my);
+      });
+      if (map.size > 0) {
+        updateActiveProfile({
+          directory: directory.map((d) => (map.has(d.id) ? { ...d, burmeseName: map.get(d.id) } : d)),
+        });
+      }
+    } catch {
+      /* ignore if offline or unconfigured */
+    } finally {
+      setAddingBurmese(false);
+    }
+  }
+
+  function handleCalendarApply(res: CalendarImportResult) {
+    const incoming: DirectoryEntry[] = [
+      ...res.people,
+      ...(res.companiesLine
+        ? [{ id: 0, name: res.companiesLine, category: 'place' as const, active: true }]
+        : []),
+    ];
+
+    if (res.targetMode === 'new') {
+      const newProfile: ScenarioProfile = {
+        id: `cal-${Date.now()}`,
+        name: res.title.slice(0, 60) || 'Calendar meeting',
+        briefing: res.agenda,
+        glossary: [],
+        directory: dedupeAndMergeDirectory([], incoming),
+        ...(res.joinUrl ? { joinUrl: res.joinUrl } : {}),
+        createdAt: Date.now(),
+      };
+      onProfilesChange([...profiles, newProfile]);
+      onActiveProfileIdChange(newProfile.id);
+    } else {
+      const mergedDir = dedupeAndMergeDirectory(directory, incoming);
+      updateActiveProfile({
+        directory: mergedDir,
+        briefing: res.agenda || activeProfile.briefing,
+        ...(res.joinUrl ? { joinUrl: res.joinUrl } : {}),
+      });
+    }
+    if (res.title) onMeetingTitleChange(res.title);
+    onUseGlossaryAndBriefingChange(true);
+  }
+
   return (
     <>
       <div className="app__context-card">
@@ -348,6 +409,14 @@ export function ScenarioProfilePanel({
             </div>
 
             <WhyPrepareCard variant="modal" />
+
+            <CalendarImport
+              disabled={disabled}
+              isSignedIn={Boolean(userId)}
+              userEmail={userEmail}
+              activeProfileName={activeProfile.name}
+              onApply={handleCalendarApply}
+            />
 
             {showFieldHints && (
               <div className="scenario-modal__banner scenario-modal__banner--own" role="status">
@@ -459,6 +528,16 @@ export function ScenarioProfilePanel({
                     </h3>
                     {directory.length > 0 && (
                       <div className="app__directory-bulk">
+                        {userId && directory.some((d) => d.category === 'person' && !d.burmeseName?.trim()) && (
+                          <button
+                            type="button"
+                            className="app__glossary-btn app__glossary-btn--add"
+                            onClick={() => void handleAddBurmeseSpellings()}
+                            disabled={disabled || addingBurmese}
+                          >
+                            {addingBurmese ? t('calAddingBurmese') : t('calAddBurmeseBtn')}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="app__glossary-btn app__glossary-btn--edit"
@@ -558,6 +637,9 @@ export function ScenarioProfilePanel({
                                 disabled={disabled}
                               />
                               <span className="app__directory-name">{entry.name}</span>
+                              {entry.burmeseName && (
+                                <span className="app__directory-notes">({entry.burmeseName})</span>
+                              )}
                               <span className="app__directory-cat">{entry.category}</span>
                               {entry.notes && (
                                 <span className="app__directory-notes">· {entry.notes}</span>
@@ -696,6 +778,14 @@ export function ScenarioProfilePanel({
                     disabled={disabled}
                   />
                   <p className="prep-help-line">{t('prepHelpSubjectExample')}</p>
+                  {activeProfile.joinUrl && (
+                    <div className="cal-import__join-link">
+                      <span>{t('calJoinLink')}: </span>
+                      <a href={activeProfile.joinUrl} target="_blank" rel="noopener noreferrer">
+                        {activeProfile.joinUrl}
+                      </a>
+                    </div>
+                  )}
                 </div>
                 <div className="scenario-modal__section scenario-modal__section--grow">
                   <h3>Meeting briefing</h3>

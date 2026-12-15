@@ -81,6 +81,7 @@ export type DirectoryEntry = {
   category: DirectoryCategory;
   notes?: string;
   email?: string;
+  burmeseName?: string;
   active: boolean;
 };
 
@@ -90,6 +91,7 @@ export interface ScenarioProfile {
   briefing: string;
   glossary: GlossaryEntry[];
   directory?: DirectoryEntry[];
+  joinUrl?: string;
   createdAt: number;
 }
 

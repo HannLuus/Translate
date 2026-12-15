@@ -45,6 +45,11 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
             add to improve your translations.
           </li>
           <li>
+            <strong>Calendar connections (optional):</strong> if you connect Outlook or Google
+            Calendar, we only READ your meetings to fill in names, emails and the agenda for the
+            meeting you pick. We never change your calendar and you can disconnect at any time.
+          </li>
+          <li>
             <strong>Payment &amp; balance records:</strong> hour packs purchased, trial status, and
             remaining minutes.
           </li>
@@ -77,6 +82,14 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
           </li>
           <li>
             <strong>PayPal &amp; PayFast:</strong> payment processing when you purchase hour packs.
+          </li>
+          <li>
+            <strong>Microsoft (Outlook / Microsoft 365 Calendar):</strong> read-only calendar access
+            when you choose to import meeting attendees and agendas.
+          </li>
+          <li>
+            <strong>Google Calendar:</strong> read-only calendar access when you choose to import
+            meeting attendees and agendas.
           </li>
         </ul>
 

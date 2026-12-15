@@ -35,7 +35,7 @@ export type BurmeseNameItem = {
 };
 
 export type CalendarDeps = {
-  requireUser: (req: Request) => Promise<{ user: AuthUser } | Response>;
+  requireUser: (req: Request) => Promise<{ user: AuthUser } | { response: Response }>;
   providers?: Partial<Record<CalendarProviderName, Provider>>;
   appPublicUrl?: string;
   supabasePublicUrl?: string;
@@ -205,7 +205,7 @@ export async function handleCalendar(req: Request, deps: CalendarDeps): Promise<
   }
 
   const auth = await deps.requireUser(req);
-  if (auth instanceof Response) return auth;
+  if ('response' in auth) return auth.response;
   const { user } = auth;
 
   let body: { op?: string; provider?: string; names?: unknown };

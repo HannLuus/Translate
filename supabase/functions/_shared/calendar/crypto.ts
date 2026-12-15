@@ -9,7 +9,7 @@ function b64u(u: Uint8Array): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function unb64u(s: string): Uint8Array {
+function unb64u(s: string): Uint8Array<ArrayBuffer> {
   const raw = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);

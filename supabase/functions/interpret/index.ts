@@ -1,4 +1,5 @@
 import { chargeSecondsSafe, requireUserWithBalance } from '../_shared/billing.ts';
+import { rest } from '../_shared/supabaseAuth.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { transcribeAndTranslateAudio, translateWithGemini } from '../_shared/gemini.ts';
 import { transcribeEnglishGroqSelf } from '../_shared/groqStt.ts';
@@ -226,6 +227,23 @@ Deno.serve(async (req) => {
       : 'live';
 
     let secondsRemaining = billing.secondsRemaining;
+    // "You" channel is free ONLY while the meeting (them) channel is being charged — otherwise it would be
+    // unlimited free English transcription. No meeting charge in the last 3 minutes → charge it like any audio.
+    let selfIsFree = false;
+    if (channel === 'self' && !billing.owner) {
+      try {
+        const since = new Date(Date.now() - 3 * 60_000).toISOString();
+        const r = await rest(
+          `usage_charges?user_id=eq.${encodeURIComponent(billing.user.id)}&reason=in.(interpret:segment,interpret:live)&created_at=gte.${encodeURIComponent(since)}&select=id&limit=1`,
+        );
+        selfIsFree = r.ok && ((await r.json()) as unknown[]).length > 0;
+      } catch {
+        selfIsFree = false;
+      }
+    }
+    if (channel === 'self' && !billing.owner && !selfIsFree && roundedSeconds > 0) {
+      secondsRemaining = await chargeSecondsSafe(billing.user.id, roundedSeconds, 'interpret:self', secondsRemaining);
+    }
     if (channel !== 'self' && !billing.owner && roundedSeconds > 0) {
       secondsRemaining = await chargeSecondsSafe(
         billing.user.id,

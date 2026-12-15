@@ -152,6 +152,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [showPurchases, setShowPurchases] = useState(false);
   const [showOwnerDashboard, setShowOwnerDashboard] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [showDeviceCheck, setShowDeviceCheck] = useState(false);
   const [outOfMinutes, setOutOfMinutes] = useState(false);
@@ -1498,6 +1499,32 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   return (
     <div className={`app${active ? ' app--session' : ''}`}>
+      {profile && (
+        <div className="app__balance-strip" role="status">
+          {profile.is_owner ? (
+            <span className="app__balance-strip-text">{t('ownerBadge')}</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="app__balance-strip-text app__balance-strip-btn"
+                onClick={() => setShowPurchases(true)}
+                title={t('balanceChipTitle')}
+              >
+                {effectiveBalanceSeconds == null
+                  ? t('timeLoading')
+                  : isTrialActive && effectiveBalanceSeconds > 0
+                    ? t('trialLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })
+                    : t('timeLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })}
+              </button>
+              <button type="button" className="app__balance-strip-buy" onClick={() => setShowBooking(true)}>
+                {t('bookTime')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {profile && <div className="app__balance-strip-spacer" aria-hidden="true" />}
       {updateAvailable ? (
         <div className="app__update-banner" role="status">
           <span>New app version ready.</span>
@@ -1586,6 +1613,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               >
                 {t('sendFeedback')}
               </a>
+              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowChangePassword(true)}>
+                Change password
+              </button>
               <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => void signOut()}>
                 {t('signOut')}
               </button>
@@ -2205,6 +2235,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         </div>
       )}
 
+      {showChangePassword && (
+        <div className="change-password-overlay">
+          <SetNewPasswordScreen mode="change" onDone={() => setShowChangePassword(false)} />
+        </div>
+      )}
       {showSavedMeetings && (
         <div className="app__modal-backdrop">
           <SavedMeetingsPanel onClose={() => setShowSavedMeetings(false)} />

@@ -44,7 +44,10 @@ export function RootRouter() {
   useEffect(() => {
     const onPopState = () => {
       setPathname(normalizePath(window.location.pathname));
-      setHasSessionHint(hasAuthParamsOrSession());
+      // Never downgrade: supabase-js clears the #access_token hash (firing popstate) a moment
+      // BEFORE it stores the session, which used to bounce reset/confirm links to the landing page.
+      // Signed-out users are handled inside the app (AppGate shows the landing page).
+      setHasSessionHint((prev) => prev || hasAuthParamsOrSession());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -56,7 +59,7 @@ export function RootRouter() {
       window.history.pushState({}, '', next);
     }
     setPathname(next);
-    setHasSessionHint(hasAuthParamsOrSession());
+    setHasSessionHint((prev) => prev || hasAuthParamsOrSession());
     window.scrollTo(0, 0);
   }, []);
 

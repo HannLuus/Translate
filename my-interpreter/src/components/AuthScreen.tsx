@@ -1,3 +1,4 @@
+import { PasswordInput } from './PasswordInput';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BRAND_BY, BRAND_NAME } from '../brand';
@@ -208,8 +209,7 @@ export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProp
           {mode !== 'forgot' && (
             <label className="auth-field">
               <span>{t('authPassword')}</span>
-              <input
-                type="password"
+              <PasswordInput
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

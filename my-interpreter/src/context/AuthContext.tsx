@@ -82,6 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRecoveryPending(false);
       }
       setSession(next);
+      // The auth event can arrive before (or instead of) getSession() resolving — e.g. when a
+      // reset/confirm link is processed from the URL. Never leave the app stuck on "loading".
+      setLoading(false);
     });
     return () => {
       cancelled = true;

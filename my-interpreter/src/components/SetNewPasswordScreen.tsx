@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
+import { PasswordInput } from './PasswordInput';
 
-/** Shown after a password-reset link. The app stays locked until a new password is saved. */
-export function SetNewPasswordScreen() {
+/**
+ * mode 'reset': shown after a password-reset link — the app stays locked until a new password is saved.
+ * mode 'change': opened from the account bar by a signed-in user; can be cancelled.
+ */
+export function SetNewPasswordScreen({ mode = 'reset', onDone }: { mode?: 'reset' | 'change'; onDone?: () => void }) {
   const { completeRecovery, signOut, user } = useAuth();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -19,6 +23,7 @@ export function SetNewPasswordScreen() {
     setBusy(true);
     try {
       await completeRecovery(password);
+      onDone?.();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
     } finally {
@@ -29,9 +34,11 @@ export function SetNewPasswordScreen() {
   return (
     <div className="auth-screen">
       <motion.div className="auth-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="auth-card__title">Set a new password</h1>
+        <h1 className="auth-card__title">{mode === 'change' ? 'Change password' : 'Set a new password'}</h1>
         <p className="auth-card__subtitle">
-          You opened a password reset link{user?.email ? ` for ${user.email}` : ''}. Choose a new password to continue.
+          {mode === 'change'
+            ? `Choose a new password${user?.email ? ` for ${user.email}` : ''}. Use the eye to check what you typed.`
+            : `You opened a password reset link${user?.email ? ` for ${user.email}` : ''}. Choose a new password to continue. Use the eye to check what you typed.`}
         </p>
         <form
           onSubmit={(e) => {
@@ -41,11 +48,11 @@ export function SetNewPasswordScreen() {
         >
           <label className="auth-field">
             <span>New password</span>
-            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
           <label className="auth-field">
             <span>Confirm new password</span>
-            <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            <PasswordInput autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </label>
           {(tooShort || mismatch || message) && (
             <p className="auth-message" role="status">
@@ -66,10 +73,11 @@ export function SetNewPasswordScreen() {
           className="auth-forgot"
           onClick={(e) => {
             e.preventDefault();
-            void signOut();
+            if (mode === 'change') onDone?.();
+            else void signOut();
           }}
         >
-          Cancel and sign out
+          {mode === 'change' ? 'Cancel' : 'Cancel and sign out'}
         </a>
       </motion.div>
     </div>

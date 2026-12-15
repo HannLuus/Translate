@@ -40,6 +40,23 @@ talking in the meeting, it's as if it does not recognise me or does not hear me.
    (Burmese TTS from the `speak` function; English TTS; a mixed clip) and write the numbers in the report.
    Never change Burmese accuracy for the worse — the Burmese path is the product.
 
+## ★ Muting (Lucas, 15 Dec): "I keep my mic muted in Teams/Zoom until it is my turn to speak"
+Teams/Zoom mute does NOT mute the computer's microphone — the browser still hears the user. So without care, things the
+user says while muted (side remarks to someone in the room, a phone call) would land in the transcript and the minutes.
+We cannot read Teams/Zoom's mute state from the browser. So:
+1. **Own mute button in the session bar**: big, always visible "🎤 My voice: ON / OFF" (OFF = red, struck-out mic).
+   While OFF the self channel records nothing at all (track.enabled = false — not just "not sent").
+   Keyboard shortcut **Ctrl+Shift+M** (doesn't clash with Teams Ctrl+Shift+M? → CHECK: Teams uses Ctrl+Shift+M for mute.
+   Use **Alt+M** instead, or whatever does not clash with Teams/Zoom/Meet defaults — list the checked shortcuts in the report).
+2. **Start state**: setting "When a meeting starts, my voice is: ON / OFF" — default **OFF** (matches how people use
+   Teams: muted until it's their turn). First-run guide line: "Muting Teams doesn't mute this app — use the 🎤 button here
+   (or Alt+M) when it's your turn to speak."
+3. **Gentle reminder**: if "My voice" is OFF and the mic hears clear English speech close to the mic for >5 s
+   (local level + voice detection only, nothing sent), show a small non-blocking hint "Talking? Tap 🎤 to include your words"
+   for 5 s. Never auto-switch it on.
+4. The silent-segment gate stays, so ON-but-quiet costs nothing.
+Tests: OFF → no self segments created and track disabled; shortcut toggles; default OFF respected; hint logic.
+
 ## Files you MAY change
 `audioCapture.ts`, `App.tsx` (session start/segments/transcript UI), `types.ts`, `lib/meetingFormat.ts`, `api.ts`
 (new call), `services/meetingsDb.ts` (speaker field), `supabase/functions/interpret/` (self channel op),

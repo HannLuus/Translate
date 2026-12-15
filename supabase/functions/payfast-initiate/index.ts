@@ -1,16 +1,17 @@
+import {
+  LAUNCH_OFFER_ACTIVE,
+  getPackById,
+  getPackPriceZar,
+  hoursToSeconds,
+} from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
-import { USD_PER_HOUR, hoursToSeconds } from '../_shared/bookingPricing.ts';
+import { buildPayfastSignature } from '../_shared/payfast.ts';
 import { getUserFromRequest, rest, unauthorized } from '../_shared/supabaseAuth.ts';
 
-const PAYFAST_HOST = Deno.env.get('PAYFAST_SANDBOX') === 'true'
-  ? 'https://sandbox.payfast.co.za/eng/process'
-  : 'https://www.payfast.co.za/eng/process';
-
-function md5(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  return crypto.subtle.digest('MD5', data).then((buf) =>
-    Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('')
-  );
+function payfastProcessUrl(): string {
+  return Deno.env.get('PAYFAST_SANDBOX') === 'true'
+    ? 'https://sandbox.payfast.co.za/eng/process'
+    : 'https://www.payfast.co.za/eng/process';
 }
 
 Deno.serve(async (req) => {
@@ -26,8 +27,9 @@ Deno.serve(async (req) => {
   const merchantId = Deno.env.get('PAYFAST_MERCHANT_ID');
   const merchantKey = Deno.env.get('PAYFAST_MERCHANT_KEY');
   const returnUrl = Deno.env.get('PAYFAST_RETURN_URL');
+  const cancelUrl = Deno.env.get('PAYFAST_CANCEL_URL') ?? returnUrl;
   const notifyUrl = Deno.env.get('PAYFAST_NOTIFY_URL');
-  if (!merchantId || !merchantKey || !returnUrl || !notifyUrl) {
+  if (!merchantId || !merchantKey || !returnUrl || !cancelUrl || !notifyUrl) {
     return new Response(JSON.stringify({ error: 'PayFast is not configured on the server' }), {
       status: 503,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -37,7 +39,7 @@ Deno.serve(async (req) => {
   const user = await getUserFromRequest(req);
   if (!user) return unauthorized();
 
-  const body = await req.json() as { hours?: number; gateway?: string };
+  const body = (await req.json()) as { pack_id?: string; gateway?: string };
   if (body.gateway && body.gateway !== 'payfast') {
     return new Response(JSON.stringify({ error: 'Use gateway payfast' }), {
       status: 400,
@@ -45,9 +47,9 @@ Deno.serve(async (req) => {
     });
   }
 
-  const hours = Number(body?.hours);
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 48) {
-    return new Response(JSON.stringify({ error: 'Invalid hours' }), {
+  const pack = getPackById(body.pack_id);
+  if (!pack) {
+    return new Response(JSON.stringify({ error: 'Invalid pack_id' }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
@@ -62,17 +64,25 @@ Deno.serve(async (req) => {
     });
   }
 
-  const amount = Math.round(hours * USD_PER_HOUR * 100) / 100;
+  const zarPerUsd = Number(Deno.env.get('ZAR_PER_USD') || '18.5');
+  const amountZar = getPackPriceZar(pack, zarPerUsd);
+  const listAmountZar = Math.round(pack.listUsd * (Number.isFinite(zarPerUsd) && zarPerUsd > 0 ? zarPerUsd : 18.5));
+
   const insert = await rest('hour_grants', {
     method: 'POST',
     body: JSON.stringify({
       user_id: user.id,
-      hours_purchased: hours,
-      seconds_remaining: hoursToSeconds(hours),
+      user_email: user.email ?? null,
+      pack_id: pack.id,
+      hours_purchased: pack.hours,
+      seconds_remaining: hoursToSeconds(pack.hours),
       status: 'pending',
       payment_method: 'payfast',
-      amount_currency: 'USD',
-      amount_value: amount,
+      payment_source: 'payfast',
+      amount_currency: 'ZAR',
+      amount_value: amountZar,
+      list_amount_value: listAmountZar,
+      launch_offer_applied: LAUNCH_OFFER_ACTIVE,
     }),
     prefer: 'return=representation',
   });
@@ -86,26 +96,44 @@ Deno.serve(async (req) => {
   const grantRow = (Array.isArray(inserted) ? inserted[0] : inserted) as { id: string };
   const grantId = grantRow.id;
 
-  const params = new URLSearchParams({
-    merchant_id: merchantId,
-    merchant_key: merchantKey,
-    return_url: returnUrl,
-    cancel_url: returnUrl,
-    notify_url: notifyUrl,
-    email_address: user.email ?? '',
-    m_payment_id: grantId,
-    amount: amount.toFixed(2),
-    item_name: `Interpreter ${hours}h`,
-  });
+  const returnSep = returnUrl.includes('?') ? '&' : '?';
+  const cancelSep = cancelUrl.includes('?') ? '&' : '?';
+
+  const entries: [string, string][] = [
+    ['merchant_id', merchantId],
+    ['merchant_key', merchantKey],
+    ['return_url', `${returnUrl}${returnSep}payfast_return=1&grant_id=${grantId}`],
+    ['cancel_url', `${cancelUrl}${cancelSep}payfast_cancel=1&grant_id=${grantId}`],
+    ['notify_url', notifyUrl],
+    ['email_address', user.email ?? ''],
+    ['m_payment_id', grantId],
+    ['amount', amountZar.toFixed(2)],
+    ['item_name', `Myanmar Meeting Assistant — ${pack.label}`],
+  ];
 
   const passphrase = Deno.env.get('PAYFAST_PASSPHRASE');
-  let signString = params.toString().replace(/%20/g, '+');
-  if (passphrase) signString += `&passphrase=${encodeURIComponent(passphrase).replace(/%20/g, '+')}`;
-  const signature = await md5(signString);
-  params.set('signature', signature);
+  const signature = buildPayfastSignature(entries, passphrase);
+  const params = new URLSearchParams([...entries, ['signature', signature]]);
+  const redirectUrl = `${payfastProcessUrl()}?${params.toString()}`;
 
-  const redirectUrl = `${PAYFAST_HOST}?${params.toString()}`;
-  return new Response(JSON.stringify({ redirect_url: redirectUrl, grant_id: grantId, amount_usd: amount }), {
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
+  console.log(
+    JSON.stringify({
+      event: 'payfast_initiated',
+      grant_id: grantId,
+      pack_id: pack.id,
+      amount_zar: amountZar,
+    }),
+  );
+
+  return new Response(
+    JSON.stringify({
+      redirect_url: redirectUrl,
+      grant_id: grantId,
+      pack_id: pack.id,
+      amount_zar: amountZar,
+    }),
+    {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    },
+  );
 });

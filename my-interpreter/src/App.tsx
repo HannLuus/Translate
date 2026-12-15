@@ -35,6 +35,7 @@ import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
 import { CompleteProfile } from './components/CompleteProfile';
 import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
+import { PurchasesPanel } from './components/PurchasesPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { buildMinutesSpeechText, formatMinutesDownload } from './lib/meetingFormat';
@@ -141,6 +142,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     signOut,
   } = useAuth();
   const [showBooking, setShowBooking] = useState(false);
+  const [showPurchases, setShowPurchases] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
   const [outOfMinutes, setOutOfMinutes] = useState(false);
   const [isTrialActive, setIsTrialActive] = useState(false);
@@ -1524,6 +1526,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   Book time
                 </button>
               )}
+              {!profile.is_owner && (
+                <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowPurchases(true)}>
+                  Purchases
+                </button>
+              )}
               <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowSavedMeetings(true)}>
                 Saved meetings
               </button>
@@ -2147,6 +2154,12 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       {showSavedMeetings && (
         <div className="app__modal-backdrop">
           <SavedMeetingsPanel onClose={() => setShowSavedMeetings(false)} />
+        </div>
+      )}
+
+      {showPurchases && (
+        <div className="app__modal-backdrop">
+          <PurchasesPanel onClose={() => setShowPurchases(false)} />
         </div>
       )}
 

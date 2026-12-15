@@ -1,4 +1,5 @@
 import { getApiBase } from '../api';
+import type { HourPack } from '../lib/pricing';
 import { getAccessToken, supabase } from '../lib/supabase';
 
 async function authHeaders(): Promise<Record<string, string>> {
@@ -28,56 +29,117 @@ export async function setupProfile(payerRegion: 'myanmar' | 'international'): Pr
   }
 }
 
-export async function createMyanmarBooking(hours: number) {
+export type MyanmarBookingCreated = {
+  grant: { id: string };
+  pack_id: string;
+  amount_kyat: number;
+  base_kyat: number;
+  reference_code: string;
+};
+
+export async function createMyanmarBooking(packId: HourPack['id']): Promise<MyanmarBookingCreated> {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/booking-myanmar`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ hours }),
+    body: JSON.stringify({ action: 'create', pack_id: packId }),
   });
   if (!res.ok) throw new Error(await res.text());
-  return res.json() as Promise<{ grant: { id: string }; amount_kyat: number }>;
+  return res.json() as Promise<MyanmarBookingCreated>;
 }
 
-export async function confirmMyanmarBooking(grantId: string) {
+export async function uploadPaymentProof(
+  userId: string,
+  grantId: string,
+  file: File,
+): Promise<string> {
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+  const safeExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext) ? ext : 'jpg';
+  const path = `${userId}/${grantId}-${Date.now()}.${safeExt}`;
+  const { error } = await supabase.storage.from('payment-proofs').upload(path, file, {
+    upsert: false,
+    contentType: file.type || 'image/jpeg',
+  });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export async function submitMyanmarPaymentProof(grantId: string, proofPath?: string): Promise<void> {
+  const headers = await authHeaders();
+  const res = await fetch(`${getApiBase()}/booking-myanmar`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'notify_paid', grant_id: grantId, proof_path: proofPath }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+export async function confirmMyanmarBooking(grantId: string): Promise<void> {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/booking-confirm`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ grant_id: grantId }),
+    body: JSON.stringify({ grant_id: grantId, action: 'confirm' }),
   });
   if (!res.ok) throw new Error(await res.text());
 }
 
-export async function listPendingMyanmarBookings() {
+export async function rejectMyanmarBooking(grantId: string, reason: string): Promise<void> {
+  const headers = await authHeaders();
+  const res = await fetch(`${getApiBase()}/booking-confirm`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ grant_id: grantId, action: 'reject', reason }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+export type PendingMyanmarBooking = {
+  id: string;
+  user_id: string;
+  user_email?: string | null;
+  pack_id?: string | null;
+  hours_purchased: number;
+  amount_value: number;
+  list_amount_value?: number | null;
+  reference_code?: string | null;
+  proof_path?: string | null;
+  proof_url?: string | null;
+  created_at: string;
+};
+
+export async function listPendingMyanmarBookings(): Promise<PendingMyanmarBooking[]> {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/booking-pending`, { headers });
   if (!res.ok) throw new Error(await res.text());
-  return res.json() as Promise<
-    { id: string; user_id: string; hours_purchased: number; amount_value: number; created_at: string }[]
-  >;
+  return res.json() as Promise<PendingMyanmarBooking[]>;
 }
 
-export async function startPayfastCheckout(hours: number) {
+export async function startPayfastCheckout(packId: HourPack['id']) {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/payfast-initiate`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ hours, gateway: 'payfast' }),
+    body: JSON.stringify({ pack_id: packId, gateway: 'payfast' }),
   });
   if (!res.ok) throw new Error(await res.text());
-  return res.json() as Promise<{ redirect_url: string; grant_id: string }>;
+  return res.json() as Promise<{ redirect_url: string; grant_id: string; amount_zar: number }>;
 }
 
-export async function startPaypalCheckout(hours: number) {
+export async function startPaypalCheckout(packId: HourPack['id']) {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/paypal-create`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ hours, gateway: 'paypal' }),
+    body: JSON.stringify({ pack_id: packId, gateway: 'paypal' }),
   });
   if (!res.ok) throw new Error(await res.text());
-  return res.json() as Promise<{ approval_url: string; order_id: string; grant_id: string }>;
+  return res.json() as Promise<{
+    approval_url: string;
+    order_id: string;
+    grant_id: string;
+    amount_usd: number;
+  }>;
 }
 
 export async function capturePaypalOrder(orderId: string, grantId: string) {
@@ -88,4 +150,58 @@ export async function capturePaypalOrder(orderId: string, grantId: string) {
     body: JSON.stringify({ order_id: orderId, grant_id: grantId }),
   });
   if (!res.ok) throw new Error(await res.text());
+}
+
+export type PurchaseGrantRecord = {
+  id: string;
+  pack_id: string | null;
+  hours_purchased: number;
+  seconds_remaining: number;
+  status: string;
+  payment_method: string;
+  payment_source: string | null;
+  amount_currency: string;
+  amount_value: number;
+  list_amount_value: number | null;
+  launch_offer_applied: boolean;
+  reference_code: string | null;
+  rejected_reason: string | null;
+  expires_at: string | null;
+  activated_at: string | null;
+  created_at: string;
+};
+
+export type UsageChargeRecord = {
+  id: string;
+  seconds: number;
+  reason: string;
+  created_at: string;
+};
+
+export async function fetchPurchasesAndUsage(): Promise<{
+  grants: PurchaseGrantRecord[];
+  charges: UsageChargeRecord[];
+}> {
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const [grantsRes, chargesRes] = await Promise.all([
+    supabase
+      .from('hour_grants')
+      .select(
+        'id,pack_id,hours_purchased,seconds_remaining,status,payment_method,payment_source,amount_currency,amount_value,list_amount_value,launch_offer_applied,reference_code,rejected_reason,expires_at,activated_at,created_at',
+      )
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('usage_charges')
+      .select('id,seconds,reason,created_at')
+      .gte('created_at', since)
+      .order('created_at', { ascending: false }),
+  ]);
+
+  if (grantsRes.error) throw grantsRes.error;
+  if (chargesRes.error) throw chargesRes.error;
+
+  return {
+    grants: (grantsRes.data ?? []) as PurchaseGrantRecord[],
+    charges: (chargesRes.data ?? []) as UsageChargeRecord[],
+  };
 }

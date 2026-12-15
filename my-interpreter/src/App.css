@@ -2477,3 +2477,244 @@
     font-size: 0.8rem;
   }
 }
+
+/* Task 05: Hour packs, Myanmar unique amount, owner proof/reject, and purchases view */
+.booking-packs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.booking-pack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.55);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.booking-pack--selected {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.booking-pack__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.4rem;
+}
+
+.booking-pack__badge {
+  font-size: 0.7rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.booking-pack__offer {
+  font-size: 0.72rem;
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.booking-pack__price {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 1rem;
+}
+
+.booking-pack__list {
+  font-size: 0.8rem;
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.booking-mm-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.booking-mm-amount-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.booking-mm-amount-label {
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+
+.booking-mm-amount-value {
+  font-size: 1.7rem;
+  line-height: 1.15;
+  color: #6ee7b7;
+}
+
+.booking-mm-ref {
+  font-size: 0.88rem;
+}
+
+.booking-proof-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.owner-confirm__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.owner-confirm__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.86rem;
+}
+
+.owner-confirm__proof-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #93c5fd;
+  text-decoration: underline;
+  margin-top: 0.25rem;
+}
+
+.owner-confirm__proof-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.owner-confirm__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.owner-confirm__reject-box {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.owner-confirm__reject-box input {
+  flex: 1;
+  min-width: 180px;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.7);
+  color: inherit;
+}
+
+.purchases-panel {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.purchases-panel__subtitle {
+  margin: 0.9rem 0 0.45rem;
+  font-size: 0.95rem;
+}
+
+.purchases-list,
+.usage-daily-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.purchases-list__item,
+.usage-daily-list__item {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.45);
+  font-size: 0.85rem;
+}
+
+.purchases-list__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.purchases-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.25rem;
+  opacity: 0.85;
+}
+
+.purchases-list__ref {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+.purchases-status {
+  font-size: 0.72rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.purchases-status--active {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.purchases-status--pending {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+}
+
+.purchases-status--rejected,
+.purchases-status--cancelled,
+.purchases-status--expired {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+.usage-daily-list__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

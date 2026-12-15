@@ -1,7 +1,13 @@
+import {
+  LAUNCH_OFFER_ACTIVE,
+  getPackById,
+  getPackPriceKyat,
+  hoursToSeconds,
+} from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
+import { generateMyanmarRefCode, pickUniqueKyatAmount } from '../_shared/mmPaymentParser.ts';
+import { sendPendingMyanmarTelegram } from '../_shared/notify.ts';
 import { getUserFromRequest, rest, unauthorized } from '../_shared/supabaseAuth.ts';
-
-const KYAT_PER_HOUR = 36_000;
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -16,10 +22,67 @@ Deno.serve(async (req) => {
   const user = await getUserFromRequest(req);
   if (!user) return unauthorized();
 
-  const body = await req.json() as { hours?: number };
-  const hours = Number(body?.hours);
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 48) {
-    return new Response(JSON.stringify({ error: 'hours must be between 0 and 48' }), {
+  const body = (await req.json()) as {
+    action?: 'create' | 'notify_paid';
+    pack_id?: string;
+    grant_id?: string;
+    proof_path?: string;
+  };
+
+  if (body.action === 'notify_paid') {
+    if (!body.grant_id) {
+      return new Response(JSON.stringify({ error: 'grant_id required' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const grantRes = await rest(
+      `hour_grants?id=eq.${body.grant_id}&user_id=eq.${user.id}&payment_method=eq.myanmar_qr&select=*`,
+    );
+    const grants = (await grantRes.json()) as {
+      id: string;
+      status: string;
+      hours_purchased: number;
+      amount_value: number;
+      reference_code?: string | null;
+      user_email?: string | null;
+    }[];
+    const grant = grants[0];
+    if (!grant) {
+      return new Response(JSON.stringify({ error: 'Booking not found' }), {
+        status: 404,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (grant.status !== 'pending') {
+      return new Response(JSON.stringify({ ok: true, already_processed: true, grant }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (body.proof_path && body.proof_path.startsWith(`${user.id}/`)) {
+      await rest(`hour_grants?id=eq.${grant.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ proof_path: body.proof_path }),
+      });
+    }
+
+    await sendPendingMyanmarTelegram({
+      grantId: grant.id,
+      email: grant.user_email ?? user.email ?? user.id,
+      amountKyat: Number(grant.amount_value),
+      hours: Number(grant.hours_purchased),
+      referenceCode: grant.reference_code ?? grant.id.slice(0, 8).toUpperCase(),
+    });
+
+    return new Response(JSON.stringify({ ok: true, grant }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
+  const pack = getPackById(body.pack_id);
+  if (!pack) {
+    return new Response(JSON.stringify({ error: 'Invalid pack_id' }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
@@ -32,7 +95,7 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
-  const profiles = await profRes.json() as { payer_region?: string; is_owner?: boolean }[];
+  const profiles = (await profRes.json()) as { payer_region?: string; is_owner?: boolean }[];
   const profile = profiles[0];
   if (!profile) {
     return new Response(JSON.stringify({ error: 'Complete signup first' }), {
@@ -53,15 +116,33 @@ Deno.serve(async (req) => {
     });
   }
 
-  const amount = Math.round(hours * KYAT_PER_HOUR);
+  const cutoff48h = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+  const openRes = await rest(
+    `hour_grants?payment_method=eq.myanmar_qr&status=eq.pending&created_at=gte.${encodeURIComponent(cutoff48h)}&select=amount_value`,
+  );
+  const openRows = openRes.ok
+    ? ((await openRes.json()) as { amount_value: number }[])
+    : [];
+  const usedAmounts = openRows.map((r) => Number(r.amount_value));
+
+  const baseKyat = getPackPriceKyat(pack);
+  const uniqueKyat = pickUniqueKyatAmount(baseKyat, usedAmounts);
+  const referenceCode = generateMyanmarRefCode();
+
   const row = {
     user_id: user.id,
-    hours_purchased: hours,
-    seconds_remaining: hours * 3600,
+    user_email: user.email ?? null,
+    pack_id: pack.id,
+    hours_purchased: pack.hours,
+    seconds_remaining: hoursToSeconds(pack.hours),
     status: 'pending',
     payment_method: 'myanmar_qr',
     amount_currency: 'MMK',
-    amount_value: amount,
+    amount_value: uniqueKyat,
+    list_amount_value: pack.listKyat,
+    launch_offer_applied: LAUNCH_OFFER_ACTIVE,
+    reference_code: referenceCode,
+    proof_path: body.proof_path && body.proof_path.startsWith(`${user.id}/`) ? body.proof_path : null,
   };
 
   const insert = await rest('hour_grants', {
@@ -78,7 +159,27 @@ Deno.serve(async (req) => {
   }
   const grant = await insert.json();
   const g = Array.isArray(grant) ? grant[0] : grant;
-  return new Response(JSON.stringify({ grant: g, amount_kyat: amount }), {
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
+
+  console.log(
+    JSON.stringify({
+      event: 'myanmar_booking_created',
+      grant_id: g.id,
+      pack_id: pack.id,
+      amount_kyat: uniqueKyat,
+      reference_code: referenceCode,
+    }),
+  );
+
+  return new Response(
+    JSON.stringify({
+      grant: g,
+      pack_id: pack.id,
+      amount_kyat: uniqueKyat,
+      base_kyat: baseKyat,
+      reference_code: referenceCode,
+    }),
+    {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    },
+  );
 });

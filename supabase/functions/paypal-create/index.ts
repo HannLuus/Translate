@@ -1,16 +1,24 @@
+import {
+  LAUNCH_OFFER_ACTIVE,
+  getPackById,
+  getPackPriceUsd,
+  hoursToSeconds,
+} from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
-import { USD_PER_HOUR, hoursToSeconds } from '../_shared/bookingPricing.ts';
 import { getUserFromRequest, rest, unauthorized } from '../_shared/supabaseAuth.ts';
+
+function paypalBaseUrl(): string {
+  const isSandbox =
+    Deno.env.get('PAYPAL_ENV') === 'sandbox' || Deno.env.get('PAYPAL_SANDBOX') === 'true';
+  return isSandbox ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
+}
 
 async function paypalAccessToken(): Promise<string> {
   const clientId = Deno.env.get('PAYPAL_CLIENT_ID');
   const secret = Deno.env.get('PAYPAL_CLIENT_SECRET');
-  const base = Deno.env.get('PAYPAL_SANDBOX') === 'true'
-    ? 'https://api-m.sandbox.paypal.com'
-    : 'https://api-m.paypal.com';
   if (!clientId || !secret) throw new Error('PayPal not configured');
   const auth = btoa(`${clientId}:${secret}`);
-  const res = await fetch(`${base}/v1/oauth2/token`, {
+  const res = await fetch(`${paypalBaseUrl()}/v1/oauth2/token`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${auth}`,
@@ -19,7 +27,7 @@ async function paypalAccessToken(): Promise<string> {
     body: 'grant_type=client_credentials',
   });
   if (!res.ok) throw new Error(`PayPal auth failed: ${await res.text()}`);
-  const data = await res.json() as { access_token?: string };
+  const data = (await res.json()) as { access_token?: string };
   if (!data.access_token) throw new Error('PayPal token missing');
   return data.access_token;
 }
@@ -37,7 +45,7 @@ Deno.serve(async (req) => {
   const user = await getUserFromRequest(req);
   if (!user) return unauthorized();
 
-  const body = await req.json() as { hours?: number; gateway?: string };
+  const body = (await req.json()) as { pack_id?: string; gateway?: string };
   if (body.gateway && body.gateway !== 'paypal') {
     return new Response(JSON.stringify({ error: 'Use gateway paypal' }), {
       status: 400,
@@ -45,9 +53,9 @@ Deno.serve(async (req) => {
     });
   }
 
-  const hours = Number(body?.hours);
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 48) {
-    return new Response(JSON.stringify({ error: 'Invalid hours' }), {
+  const pack = getPackById(body.pack_id);
+  if (!pack) {
+    return new Response(JSON.stringify({ error: 'Invalid pack_id' }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
@@ -55,7 +63,7 @@ Deno.serve(async (req) => {
 
   const returnUrl = Deno.env.get('PAYPAL_RETURN_URL');
   const cancelUrl = Deno.env.get('PAYPAL_CANCEL_URL') ?? returnUrl;
-  if (!returnUrl) {
+  if (!returnUrl || !cancelUrl) {
     return new Response(JSON.stringify({ error: 'PayPal return URL not configured' }), {
       status: 503,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -71,17 +79,23 @@ Deno.serve(async (req) => {
     });
   }
 
-  const amount = (Math.round(hours * USD_PER_HOUR * 100) / 100).toFixed(2);
+  const amountNum = getPackPriceUsd(pack);
+  const amount = amountNum.toFixed(2);
   const insert = await rest('hour_grants', {
     method: 'POST',
     body: JSON.stringify({
       user_id: user.id,
-      hours_purchased: hours,
-      seconds_remaining: hoursToSeconds(hours),
+      user_email: user.email ?? null,
+      pack_id: pack.id,
+      hours_purchased: pack.hours,
+      seconds_remaining: hoursToSeconds(pack.hours),
       status: 'pending',
       payment_method: 'paypal',
+      payment_source: 'paypal',
       amount_currency: 'USD',
-      amount_value: Number(amount),
+      amount_value: amountNum,
+      list_amount_value: pack.listUsd,
+      launch_offer_applied: LAUNCH_OFFER_ACTIVE,
     }),
     prefer: 'return=representation',
   });
@@ -95,12 +109,12 @@ Deno.serve(async (req) => {
   const grantRow = (Array.isArray(inserted) ? inserted[0] : inserted) as { id: string };
   const grantId = grantRow.id;
 
+  const returnSep = returnUrl.includes('?') ? '&' : '?';
+  const cancelSep = cancelUrl.includes('?') ? '&' : '?';
+
   try {
     const token = await paypalAccessToken();
-    const base = Deno.env.get('PAYPAL_SANDBOX') === 'true'
-      ? 'https://api-m.sandbox.paypal.com'
-      : 'https://api-m.paypal.com';
-    const orderRes = await fetch(`${base}/v2/checkout/orders`, {
+    const orderRes = await fetch(`${paypalBaseUrl()}/v2/checkout/orders`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -108,14 +122,17 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         intent: 'CAPTURE',
-        purchase_units: [{
-          reference_id: grantId,
-          amount: { currency_code: 'USD', value: amount },
-          description: `Interpreter ${hours} recorded hour(s)`,
-        }],
+        purchase_units: [
+          {
+            reference_id: grantId,
+            custom_id: grantId,
+            amount: { currency_code: 'USD', value: amount },
+            description: `Myanmar Meeting Assistant — ${pack.label}`,
+          },
+        ],
         application_context: {
-          return_url: `${returnUrl}?grant_id=${grantId}`,
-          cancel_url: cancelUrl,
+          return_url: `${returnUrl}${returnSep}grant_id=${grantId}&gateway=paypal`,
+          cancel_url: `${cancelUrl}${cancelSep}paypal_cancel=1&grant_id=${grantId}`,
           user_action: 'PAY_NOW',
         },
       }),
@@ -126,7 +143,7 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    const order = await orderRes.json() as {
+    const order = (await orderRes.json()) as {
       id?: string;
       links?: { rel: string; href: string }[];
     };
@@ -141,14 +158,19 @@ Deno.serve(async (req) => {
       method: 'PATCH',
       body: JSON.stringify({ external_ref: order.id }),
     });
-    return new Response(JSON.stringify({
-      order_id: order.id,
-      approval_url: approve,
-      grant_id: grantId,
-      amount_usd: Number(amount),
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.log(JSON.stringify({ event: 'paypal_order_created', grant_id: grantId, order_id: order.id, pack_id: pack.id }));
+    return new Response(
+      JSON.stringify({
+        order_id: order.id,
+        approval_url: approve,
+        grant_id: grantId,
+        pack_id: pack.id,
+        amount_usd: amountNum,
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
+    );
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (msg.includes('not configured')) {

@@ -34,7 +34,7 @@ import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { buildMinutesSpeechText, formatMinutesDownload } from './lib/meetingFormat';
-import { getRecordingBalanceSeconds } from './lib/supabase';
+import { getRecordingBalanceSeconds, hasActiveTrialGrant } from './lib/supabase';
 import { createSavedMeeting, updateSavedMeeting } from './services/meetingsDb';
 import { readUserPref, writeUserPref } from './lib/userLocalPrefs';
 import { loadWorkspaceForUser, upsertInterpreterWorkspace } from './services/interpreterWorkspaceDb';
@@ -133,10 +133,48 @@ function InterpreterApp() {
   const [showBooking, setShowBooking] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
   const [outOfMinutes, setOutOfMinutes] = useState(false);
+  const [isTrialActive, setIsTrialActive] = useState(false);
+  const [trialWelcomeDismissed, setTrialWelcomeDismissed] = useState(true);
   const [serverBalanceOverride, setServerBalanceOverride] = useState<number | null | undefined>(undefined);
   const effectiveBalanceSeconds =
     serverBalanceOverride !== undefined ? serverBalanceOverride : balanceSeconds;
   const translationSegmentsRef = useRef<TranslationSegment[]>([]);
+
+  useEffect(() => {
+    if (!user?.id || profile?.is_owner || !effectiveBalanceSeconds || effectiveBalanceSeconds <= 0) {
+      setIsTrialActive(false);
+      return;
+    }
+    let cancelled = false;
+    void hasActiveTrialGrant(user.id).then((active) => {
+      if (!cancelled) setIsTrialActive(active);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, profile?.is_owner, effectiveBalanceSeconds]);
+
+  useEffect(() => {
+    if (!user?.id || !isTrialActive || !effectiveBalanceSeconds || effectiveBalanceSeconds <= 0) {
+      setTrialWelcomeDismissed(true);
+      return;
+    }
+    try {
+      const dismissed = window.localStorage.getItem(`trial-welcome-dismissed:${user.id}`) === '1';
+      setTrialWelcomeDismissed(dismissed);
+    } catch {
+      setTrialWelcomeDismissed(false);
+    }
+  }, [user?.id, isTrialActive, effectiveBalanceSeconds]);
+
+  const dismissTrialWelcome = useCallback(() => {
+    setTrialWelcomeDismissed(true);
+    if (user?.id) {
+      try {
+        window.localStorage.setItem(`trial-welcome-dismissed:${user.id}`, '1');
+      } catch { /* storage blocked */ }
+    }
+  }, [user?.id]);
 
   const saveTranscriptAndSignOut = useCallback(() => {
     try {
@@ -1455,12 +1493,20 @@ function InterpreterApp() {
                 <span className="app__account-badge">Owner — unlimited</span>
               ) : (
                 <span className="app__account-balance">
-                  Time left:{' '}
-                  <strong>
-                    {effectiveBalanceSeconds != null
-                      ? `${Math.max(0, Math.floor(effectiveBalanceSeconds / 60))} min`
-                      : '…'}
-                  </strong>
+                  {isTrialActive && effectiveBalanceSeconds != null && effectiveBalanceSeconds > 0 ? (
+                    <>
+                      Trial · <strong>{Math.max(0, Math.floor(effectiveBalanceSeconds / 60))} min left</strong>
+                    </>
+                  ) : (
+                    <>
+                      Time left:{' '}
+                      <strong>
+                        {effectiveBalanceSeconds != null
+                          ? `${Math.max(0, Math.floor(effectiveBalanceSeconds / 60))} min`
+                          : '…'}
+                      </strong>
+                    </>
+                  )}
                 </span>
               )}
               {!profile.is_owner && (
@@ -1479,6 +1525,35 @@ function InterpreterApp() {
         </div>
         {profile?.is_owner && (
           <OwnerConfirmPanel onConfirmed={() => void refreshBalance()} />
+        )}
+        {isTrialActive && !trialWelcomeDismissed && (
+          <div
+            role="status"
+            style={{
+              marginTop: '0.65rem',
+              padding: '0.75rem 1rem',
+              borderRadius: '10px',
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(52, 211, 153, 0.45)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              fontSize: '0.92rem',
+            }}
+          >
+            <span>
+              <strong>Welcome!</strong> You have 30 free minutes. Try it in your next meeting.
+            </span>
+            <button
+              type="button"
+              className="app__btn app__btn--secondary app__account-btn"
+              onClick={dismissTrialWelcome}
+            >
+              Got it
+            </button>
+          </div>
         )}
         {mode !== 'upload_recording' && mode !== 'translate_document' && (
           <PermissionChecker

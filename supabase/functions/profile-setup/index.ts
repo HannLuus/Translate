@@ -1,5 +1,6 @@
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { getUserFromRequest, isOwnerEmail, rest, unauthorized } from '../_shared/supabaseAuth.ts';
+import { grantTrialIfEligible } from '../_shared/trial.ts';
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -33,6 +34,14 @@ Deno.serve(async (req) => {
   }
 
   const isOwner = isOwnerEmail(user.email);
+  const existingRes = await rest(
+    `profiles?id=eq.${encodeURIComponent(user.id)}&select=id&limit=1`,
+  );
+  const existingRows = existingRes.ok
+    ? ((await existingRes.json()) as Array<{ id?: string }>)
+    : [];
+  const isFirstCreate = existingRes.ok && existingRows.length === 0;
+
   const row = {
     id: user.id,
     payer_region: region,
@@ -46,8 +55,9 @@ Deno.serve(async (req) => {
     prefer: 'resolution=merge-duplicates,return=representation',
   });
 
+  let savedProfile: Record<string, unknown>;
   if (!res.ok) {
-    const patch = await rest(`profiles?id=eq.${user.id}`, {
+    const patch = await rest(`profiles?id=eq.${encodeURIComponent(user.id)}`, {
       method: 'PATCH',
       body: JSON.stringify({
         payer_region: region,
@@ -64,13 +74,19 @@ Deno.serve(async (req) => {
       });
     }
     const profile = await patch.json();
-    return new Response(JSON.stringify(Array.isArray(profile) ? profile[0] : profile), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    savedProfile = (Array.isArray(profile) ? profile[0] : profile) as Record<string, unknown>;
+  } else {
+    const profile = await res.json();
+    savedProfile = (Array.isArray(profile) ? profile[0] : profile) as Record<string, unknown>;
   }
 
-  const profile = await res.json();
-  return new Response(JSON.stringify(Array.isArray(profile) ? profile[0] : profile), {
+  let trialGranted = false;
+  if (isFirstCreate && !isOwner) {
+    const trial = await grantTrialIfEligible(user.id, user.email);
+    trialGranted = trial.granted;
+  }
+
+  return new Response(JSON.stringify({ ...savedProfile, trial_granted: trialGranted }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 });

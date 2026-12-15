@@ -47,6 +47,56 @@ export async function getRecordingBalanceSeconds(): Promise<number> {
   return Number(data ?? 0);
 }
 
+export async function hasActiveTrialGrant(userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('hour_grants')
+    .select('payment_method')
+    .eq('user_id', userId)
+    .eq('status', 'active')
+    .gt('seconds_remaining', 0)
+    .gt('expires_at', new Date().toISOString());
+  if (error || !data || data.length === 0) return false;
+  return data.every((row) => row.payment_method === 'trial');
+}
+
+const PENDING_SIGNUP_PREFS_KEY = 'pending-signup-prefs';
+
+export type PendingSignupPrefs = {
+  email: string;
+  region: 'myanmar' | 'international';
+  agreed: boolean;
+};
+
+export function savePendingSignupPrefs(prefs: PendingSignupPrefs): void {
+  try {
+    window.localStorage.setItem(PENDING_SIGNUP_PREFS_KEY, JSON.stringify(prefs));
+  } catch { /* storage blocked */ }
+}
+
+export function readPendingSignupPrefs(email: string | undefined): PendingSignupPrefs | null {
+  if (!email) return null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_SIGNUP_PREFS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingSignupPrefs>;
+    if (parsed.email?.trim().toLowerCase() !== email.trim().toLowerCase()) return null;
+    if (parsed.region !== 'myanmar' && parsed.region !== 'international') return null;
+    return {
+      email: parsed.email,
+      region: parsed.region,
+      agreed: Boolean(parsed.agreed),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingSignupPrefs(): void {
+  try {
+    window.localStorage.removeItem(PENDING_SIGNUP_PREFS_KEY);
+  } catch { /* storage blocked */ }
+}
+
 export function getAccessToken(session: Session | null): string | null {
   return session?.access_token ?? null;
 }

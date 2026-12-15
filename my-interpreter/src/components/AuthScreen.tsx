@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { DATA_AGREEMENT_TEXT } from '../lib/bookingConstants';
-import { supabase } from '../lib/supabase';
+import { savePendingSignupPrefs, supabase } from '../lib/supabase';
 import { setupProfile } from '../services/productApi';
 
-type Mode = 'login' | 'signup' | 'forgot';
+type Mode = 'login' | 'signup' | 'forgot' | 'confirm_pending';
+const RESEND_COOLDOWN_SECONDS = 60;
 
 export function AuthScreen() {
   const [mode, setMode] = useState<Mode>('login');
@@ -14,6 +15,37 @@ export function AuthScreen() {
   const [agreed, setAgreed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
+
+  const resendConfirmation = async () => {
+    if (busy || cooldownSeconds > 0 || !email.trim()) return;
+    setMessage(null);
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+        },
+      });
+      if (error) throw error;
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+      setMessage('Confirmation email sent again.');
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     setMessage(null);
@@ -32,21 +64,31 @@ export function AuthScreen() {
           email: email.trim(),
           password,
         });
-        if (error) throw error;
+        if (error) {
+          if (error.message.toLowerCase().includes('email not confirmed')) {
+            setMessage('Please confirm your email before signing in.');
+            setMode('confirm_pending');
+            return;
+          }
+          throw error;
+        }
         return;
       }
       if (!agreed) {
         setMessage('Please accept the data agreement to create an account.');
         return;
       }
+      savePendingSignupPrefs({ email: email.trim(), region, agreed });
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+        },
       });
       if (error) throw error;
       if (!data.session) {
-        setMessage('Check your email to confirm your account, then sign in.');
-        setMode('login');
+        setMode('confirm_pending');
         return;
       }
       await setupProfile(region);
@@ -57,6 +99,44 @@ export function AuthScreen() {
       setBusy(false);
     }
   };
+
+  if (mode === 'confirm_pending') {
+    return (
+      <div className="auth-screen">
+        <motion.div className="auth-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+          <h1 className="auth-card__title">Check your email</h1>
+          <p className="auth-card__subtitle">
+            We sent a link to <strong>{email.trim()}</strong>. Open it on this device to finish.
+          </p>
+          {message && (
+            <p className="auth-message" role="status">
+              {message}
+            </p>
+          )}
+          <motion.button
+            type="button"
+            className="app__btn app__btn--start auth-card__submit"
+            disabled={busy || cooldownSeconds > 0}
+            onClick={() => void resendConfirmation()}
+            whileTap={{ scale: 0.98 }}
+          >
+            {cooldownSeconds > 0 ? `Resend email (${cooldownSeconds}s)` : 'Resend email'}
+          </motion.button>
+          <p className="auth-switch">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signup');
+                setMessage(null);
+              }}
+            >
+              Wrong email? Go back
+            </button>
+          </p>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="auth-screen">

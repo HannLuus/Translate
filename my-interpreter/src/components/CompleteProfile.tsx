@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { DATA_AGREEMENT_TEXT } from '../lib/bookingConstants';
+import { clearPendingSignupPrefs, readPendingSignupPrefs } from '../lib/supabase';
 import { setupProfile } from '../services/productApi';
 import { useAuth } from '../context/AuthContext';
 
 export function CompleteProfile() {
-  const { refreshProfile } = useAuth();
-  const [region, setRegion] = useState<'myanmar' | 'international'>('myanmar');
-  const [agreed, setAgreed] = useState(false);
+  const { user, refreshProfile, refreshBalance } = useAuth();
+  const pendingPrefs = readPendingSignupPrefs(user?.email);
+  const [region, setRegion] = useState<'myanmar' | 'international'>(pendingPrefs?.region ?? 'myanmar');
+  const [agreed, setAgreed] = useState(pendingPrefs?.agreed ?? false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -18,7 +20,9 @@ export function CompleteProfile() {
     setBusy(true);
     try {
       await setupProfile(region);
+      clearPendingSignupPrefs();
       await refreshProfile();
+      await refreshBalance();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
     } finally {

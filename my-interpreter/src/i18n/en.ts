@@ -379,6 +379,17 @@ export const en = {
   guidePrepHideProofBtn: 'Hide proof',
   // REVIEW: Thuzar (task 13)
   headphoneRecommendation: 'With headphones the app hears you and them separately — best results.',
+  // REVIEW: Thuzar (task 09)
+  menuLabel: 'Menu',
+  menuMore: 'More',
+  menuClose: 'Close menu',
+  menuGroupAccount: 'Account',
+  menuGroupMeetings: 'Meetings',
+  menuGroupHelp: 'Help',
+  menuGroupLanguage: 'Language',
+  menuGroupOwner: 'Owner',
+  changePassword: 'Change password',
+  ownerDashboard: 'Owner Dashboard',
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -33,7 +33,8 @@ import { LandingPage } from './landing/LandingPage';
 import { PricingPage } from './landing/PricingPage';
 import { PrivacyPage, RefundPage, TermsPage } from './legal/LegalPages';
 import { BRAND_COMPANY, BRAND_NAME, BRAND_URL, SUPPORT_EMAIL } from './brand';
-import { LanguageSwitch, useI18n } from './i18n';
+import { useI18n } from './i18n';
+import { AppMenu } from './components/AppMenu';
 import { formatUserError } from './lib/errorMessages';
 import { detectDevice, isTabAudioMode } from './lib/deviceDetect';
 import { FirstRunGuide } from './components/FirstRunGuide';
@@ -1825,67 +1826,33 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </p>
           </div>
           {profile && (
-            <div className="app__account-bar">
-              <LanguageSwitch />
-              {profile.is_owner ? (
-                <>
-                  <span className="app__account-badge">{t('ownerBadge')}</span>
-                  <button
-                    type="button"
-                    className="app__btn app__btn--secondary app__account-btn"
-                    onClick={() => setShowOwnerDashboard(true)}
-                  >
-                    Owner Dashboard
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="app__account-balance app__account-balance--btn"
-                  onClick={() => setShowPurchases(true)}
-                  title={t('balanceChipTitle')}
-                >
-                  {isTrialActive && effectiveBalanceSeconds != null && effectiveBalanceSeconds > 0 ? (
-                    t('trialLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })
-                  ) : effectiveBalanceSeconds != null ? (
-                    t('timeLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })
-                  ) : (
-                    t('timeLoading')
-                  )}
-                </button>
-              )}
-              {!profile.is_owner && (
-                <button type="button" className="app__btn app__btn--start app__account-btn" onClick={() => setShowBooking(true)}>
-                  {t('bookTime')}
-                </button>
-              )}
-              {!profile.is_owner && (
-                <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowPurchases(true)}>
-                  {t('purchases')}
-                </button>
-              )}
-              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowSavedMeetings(true)}>
-                {t('savedMeetings')}
-              </button>
-              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowFirstRunGuide(true)}>
-                {t('help')}
-              </button>
-              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowDeviceCheck(true)}>
-                {t('deviceCheckOpenBtn')}
-              </button>
-              <a
-                className="app__btn app__btn--secondary app__account-btn"
-                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${BRAND_NAME} feedback`)}&body=${encodeURIComponent(`\n\n---\nApp: ${appVersionLabel}\nBrowser: ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`)}`}
-              >
-                {t('sendFeedback')}
-              </a>
-              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => setShowChangePassword(true)}>
-                Change password
-              </button>
-              <button type="button" className="app__btn app__btn--secondary app__account-btn" onClick={() => void signOut()}>
-                {t('signOut')}
-              </button>
-            </div>
+            <AppMenu
+              userEmail={user?.email}
+              isOwner={Boolean(profile.is_owner)}
+              balanceLabel={
+                isTrialActive && effectiveBalanceSeconds != null && effectiveBalanceSeconds > 0
+                  ? t('trialLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })
+                  : effectiveBalanceSeconds != null
+                    ? t('timeLeft', { min: Math.max(0, Math.floor(effectiveBalanceSeconds / 60)) })
+                    : t('timeLoading')
+              }
+              balanceTitle={t('balanceChipTitle')}
+              feedbackHref={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${BRAND_NAME} feedback`)}&body=${encodeURIComponent(`\n\n---\nApp: ${appVersionLabel}\nBrowser: ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`)}`}
+              sessionActive={active}
+              onBookTime={() => setShowBooking(true)}
+              onPurchases={() => setShowPurchases(true)}
+              onSavedMeetings={() => setShowSavedMeetings(true)}
+              onPrepareMeeting={() => {
+                if (mode === 'translate_document') setMode('desktop');
+                setPrepModalOpen(true);
+                setPrepTutorialSeq((n) => n + 1);
+              }}
+              onHelp={() => setShowFirstRunGuide(true)}
+              onDeviceCheck={() => setShowDeviceCheck(true)}
+              onChangePassword={() => setShowChangePassword(true)}
+              onOwnerDashboard={() => setShowOwnerDashboard(true)}
+              onSignOut={() => void signOut()}
+            />
           )}
         </div>
         {profile?.is_owner && (

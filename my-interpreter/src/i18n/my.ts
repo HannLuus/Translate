@@ -376,4 +376,15 @@ export const my: TranslationDict = {
   guidePrepHideProofBtn: 'နှိုင်းယှဉ်ချက်ပိတ်ရန်',
   // REVIEW: Thuzar (task 13)
   headphoneRecommendation: 'နားကြပ်တပ်ထားရင် သင့်အသံနဲ့ တစ်ဖက်လူအသံကို သီးခြားစီ ရှင်းရှင်းလင်းလင်း ဖမ်းယူနိုင်လို့ အကောင်းဆုံးရလဒ် ရပါမယ်။',
+  // REVIEW: Thuzar (task 09)
+  menuLabel: 'မီနူး',
+  menuMore: 'နောက်ထပ်',
+  menuClose: 'မီနူးပိတ်ရန်',
+  menuGroupAccount: 'အကောင့်',
+  menuGroupMeetings: 'အစည်းအဝေးများ',
+  menuGroupHelp: 'အကူအညီ',
+  menuGroupLanguage: 'ဘာသာစကား',
+  menuGroupOwner: 'ပိုင်ရှင်',
+  changePassword: 'စကားဝှက်ပြောင်းရန်',
+  ownerDashboard: 'ပိုင်ရှင် စီမံခန့်ခွဲမှု',
 };

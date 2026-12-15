@@ -102,6 +102,14 @@ const HALLUCINATION_PHRASES = new Set([
  * Drops empty, non-English, mostly non-Latin script, or low-confidence Whisper output
  * so speaker bleed (Burmese from speakers) or silence hallucinations never appear as "You".
  */
+const SELF_HALLUCINATIONS = [
+  'thank you for watching', 'thanks for watching', 'please subscribe', 'subscribe to my channel',
+  'like and subscribe', 'see you next time', 'see you in the next video', 'thank you so much for watching',
+  'subtitles by', 'transcribed by', 'amara org',
+];
+// Only dropped when the WHOLE line is exactly this (a real "Thank you everyone, I agree" must stay).
+const SELF_HALLUCINATIONS_EXACT = ['you', 'bye', 'thank you', 'thank you very much', 'okay'];
+
 export function filterSelfChannelTranscript(params: {
   text?: string;
   language?: string;
@@ -138,6 +146,12 @@ export function filterSelfChannelTranscript(params: {
   });
 
   if (!transcript) return drop('empty');
+
+  // Well-known Whisper hallucinations on non-speech / foreign audio — never show them as "You".
+  const norm = transcript.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (SELF_HALLUCINATIONS_EXACT.includes(norm) || SELF_HALLUCINATIONS.some((h) => norm === h || (norm.length < 60 && norm.includes(h)))) {
+    return drop('whisper_hallucination');
+  }
 
   if (language && language !== 'en' && language !== 'english') {
     return drop(`non_english_language:${language}`);
@@ -203,7 +217,8 @@ export async function transcribeEnglishGroqSelf(
   const wav = pcmToWav(audioBytes);
   const form = new FormData();
   form.append('model', model);
-  form.append('language', 'en');
+  // No forced language: Whisper must DETECT it, so Burmese leaking into the mic is reported as non-English
+  // and dropped (forcing 'en' made it invent English like "Thank you for watching.").
   form.append('response_format', 'verbose_json');
   form.append('file', new Blob([wav.buffer as ArrayBuffer], { type: 'audio/wav' }), 'audio.wav');
   if (combinedPrompt) form.append('prompt', combinedPrompt);

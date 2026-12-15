@@ -78,7 +78,7 @@ export function formatAutoConfirmedTelegramText(opts: {
   return `✅ Auto-confirmed ${amt} Ks → ${opts.email} ${opts.hours} h`;
 }
 
-export type InlineButton = { text: string; callback_data: string };
+export type InlineButton = { text: string; callback_data?: string; url?: string };
 
 export async function sendTelegramMessage(
   text: string,
@@ -110,6 +110,17 @@ export async function sendTelegramMessage(
   return { ok: true };
 }
 
+/** Confirm/Reject buttons: URL buttons by default (any bot), callback buttons if TELEGRAM_BUTTON_MODE=callback. */
+export async function confirmRejectButtons(grantId: string, confirmLabel = '✅ Confirm'): Promise<InlineButton[][]> {
+  const c = await signTelegramCallback('c', grantId);
+  const r = await signTelegramCallback('r', grantId);
+  if ((getEnv('TELEGRAM_BUTTON_MODE') ?? 'link') === 'callback') {
+    return [[{ text: confirmLabel, callback_data: c }, { text: '❌ Reject', callback_data: r }]];
+  }
+  const base = `${(getEnv('SUPABASE_PUBLIC_URL') ?? 'https://translate.lucas-dev-server.tech').replace(/\/+$/, '')}/functions/v1/telegram-payment-callback`;
+  return [[{ text: confirmLabel, url: `${base}?t=${encodeURIComponent(c)}` }, { text: '❌ Reject', url: `${base}?t=${encodeURIComponent(r)}` }]];
+}
+
 export async function sendPendingMyanmarTelegram(opts: {
   grantId: string;
   email: string;
@@ -120,10 +131,21 @@ export async function sendPendingMyanmarTelegram(opts: {
   const text = formatPendingMyanmarTelegramText(opts);
   const confirmData = await signTelegramCallback('c', opts.grantId);
   const rejectData = await signTelegramCallback('r', opts.grantId);
+  // Default 'link': URL buttons open a confirm page (works with any bot, no webhook).
+  // 'callback': needs a dedicated bot whose webhook points at telegram-payment-callback.
+  if ((getEnv('TELEGRAM_BUTTON_MODE') ?? 'link') === 'callback') {
+    return sendTelegramMessage(text, [
+      [
+        { text: '✅ Confirm', callback_data: confirmData },
+        { text: '❌ Reject', callback_data: rejectData },
+      ],
+    ]);
+  }
+  const base = `${(getEnv('SUPABASE_PUBLIC_URL') ?? 'https://translate.lucas-dev-server.tech').replace(/\/+$/, '')}/functions/v1/telegram-payment-callback`;
   return sendTelegramMessage(text, [
     [
-      { text: '✅ Confirm', callback_data: confirmData },
-      { text: '❌ Reject', callback_data: rejectData },
+      { text: '✅ Confirm', url: `${base}?t=${encodeURIComponent(confirmData)}` },
+      { text: '❌ Reject', url: `${base}?t=${encodeURIComponent(rejectData)}` },
     ],
   ]);
 }

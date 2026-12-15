@@ -32,9 +32,90 @@ async function editMessageAppend(
   });
 }
 
+
+const APP_ORIGIN = Deno.env.get('APP_PUBLIC_URL') ?? 'https://meetings.vetrojunction.com';
+
+function htmlPage(title: string, inner: string, status = 200): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:480px;margin:40px auto;padding:0 20px;color:#1f2937}h1{font-size:22px}button{font-size:18px;padding:14px 22px;border:0;border-radius:10px;color:#fff;cursor:pointer;margin:6px 0;width:100%}.c{background:#16a34a}.r{background:#dc2626}p{line-height:1.5}</style></head><body>${inner}</body></html>`;
+  return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+function esc(v: unknown): string {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+}
+
+/** Link-button mode: works with ANY bot (no webhook needed). GET shows a page, POST does the action. */
+async function handleLinkMode(req: Request): Promise<Response | null> {
+  const url = new URL(req.url);
+  let token = url.searchParams.get('t');
+  const isForm = (req.headers.get('content-type') ?? '').includes('application/x-www-form-urlencoded');
+  if (req.method === 'POST' && isForm) {
+    const form = new URLSearchParams(await req.text());
+    token = form.get('t');
+  } else if (req.method !== 'GET' || !token) {
+    return null;
+  }
+  const verified = await verifyTelegramCallback(token ?? '');
+  if (!verified.valid || !verified.grantId || !verified.action) {
+    return htmlPage('Invalid link', '<h1>This link is not valid.</h1>', 403);
+  }
+  const gRes = await rest(
+    `hour_grants?id=eq.${verified.grantId}&select=id,status,user_email,amount_value,amount_currency,hours_purchased,reference_code`,
+  );
+  const g = gRes.ok ? ((await gRes.json()) as Record<string, unknown>[])[0] : undefined;
+  if (!g) return htmlPage('Not found', '<h1>Booking not found.</h1>', 404);
+  const summary = `<p><b>${esc(g.user_email)}</b><br>${esc(Number(g.amount_value).toLocaleString('en-US'))} ${esc(g.amount_currency)} · ${esc(g.hours_purchased)} h · ref ${esc(g.reference_code)}<br>Status now: <b>${esc(g.status)}</b></p>`;
+  const verb = verified.action === 'c' ? 'Confirm payment' : 'Reject payment';
+  if (req.method === 'GET') {
+    if (g.status !== 'pending') {
+      return htmlPage('Already handled', `<h1>Already handled</h1>${summary}<p><a href="${APP_ORIGIN}">Open the app</a></p>`);
+    }
+    const cls = verified.action === 'c' ? 'c' : 'r';
+    return htmlPage(verb, `<h1>${verb}?</h1>${summary}
+<p>${verified.action === 'c' ? 'Only confirm if the money is really in Thuzar\'s account.' : 'The customer will get an email that the payment could not be verified.'}</p>
+<form method="post"><input type="hidden" name="t" value="${esc(token)}"><button class="${cls}" type="submit">${verified.action === 'c' ? '✅ Yes, money received — add the hours' : '❌ Yes, reject'}</button></form>`);
+  }
+  const result = await performAction(verified.grantId, verified.action as 'c' | 'r');
+  return htmlPage(result.ok ? 'Done' : 'Problem', `<h1>${result.ok ? (verified.action === 'c' ? '✅ Confirmed' : '❌ Rejected') : 'Could not complete'}</h1><p>${esc(result.label)}</p>${summary}`, result.ok ? 200 : 409);
+}
+
+async function performAction(grantId: string, action: 'c' | 'r'): Promise<{ ok: boolean; label: string }> {
+  if (action === 'c') {
+    const res = await activateHourGrant({ grantId, source: 'telegram_link' });
+    if (!res.ok) return { ok: false, label: res.error ?? 'Could not confirm' };
+    return { ok: true, label: res.alreadyActive ? 'Already confirmed.' : 'Hours added and receipt emailed to the customer.' };
+  }
+  const reason = 'Payment not received or could not be verified.';
+  const patch = await rest(
+    `hour_grants?id=eq.${grantId}&status=eq.pending&payment_method=eq.myanmar_qr`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'rejected', rejected_reason: reason, rejected_at: new Date().toISOString() }),
+      prefer: 'return=representation',
+    },
+  );
+  const rows = patch.ok ? ((await patch.json()) as { user_email?: string | null; pack_id?: string | null; hours_purchased: number; amount_value: number; reference_code?: string | null }[]) : [];
+  const grant = rows[0];
+  if (!grant) return { ok: false, label: 'Pending booking not found (maybe already handled).' };
+  if (grant.user_email) {
+    const pack = getPackById(grant.pack_id);
+    await sendRejectionEmail({
+      to: grant.user_email,
+      packLabel: pack ? pack.label : `${Number(grant.hours_purchased)} hour(s)`,
+      amountKyat: Number(grant.amount_value),
+      referenceCode: grant.reference_code,
+      reason,
+    });
+  }
+  return { ok: true, label: 'Rejected and the customer was emailed.' };
+}
+
 Deno.serve(async (req) => {
   const cors = handleCors(req);
   if (cors) return cors;
+  const link = await handleLinkMode(req);
+  if (link) return link;
   if (req.method !== 'POST') {
     return new Response('POST only', { status: 405, headers: corsHeaders });
   }

@@ -4,7 +4,7 @@ import { parseMyanmarPaymentAmount } from '../_shared/mmPaymentParser.ts';
 import {
   formatAutoConfirmedTelegramText,
   sendTelegramMessage,
-  signTelegramCallback,
+  confirmRejectButtons,
 } from '../_shared/notify.ts';
 import { rest } from '../_shared/supabaseAuth.ts';
 
@@ -160,11 +160,9 @@ Deno.serve(async (req) => {
     );
   } else {
     const first = matches[0];
-    const cData = await signTelegramCallback('c', first.id);
-    const rData = await signTelegramCallback('r', first.id);
     await sendTelegramMessage(
       `⚠️ Myanmar payment received (${source}): ${amount.toLocaleString('en-US')} Ks matched ${matches.length} open orders. Please confirm manually in owner panel.`,
-      [[{ text: `✅ Confirm ${first.reference_code ?? first.id.slice(0, 6)}`, callback_data: cData }, { text: '❌ Reject', callback_data: rData }]],
+      await confirmRejectButtons(first.id, `✅ Confirm ${first.reference_code ?? first.id.slice(0, 6)}`),
     );
   }
 

@@ -8,6 +8,7 @@ export type PaymentSource =
   | 'payfast'
   | 'owner_manual'
   | 'telegram_callback'
+  | 'telegram_link'
   | 'kbzpay'
   | 'wavepay'
   | 'kbzpay_api'

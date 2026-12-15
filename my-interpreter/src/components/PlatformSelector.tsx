@@ -6,10 +6,10 @@ import type { CaptureMode } from '../types';
 
 const MODES: { id: CaptureMode; labelKey: TranslationKey; descKey: TranslationKey; icon: typeof Monitor }[] = [
   { id: 'desktop', labelKey: 'modeDesktopTitle', descKey: 'modeDesktopDesc', icon: Monitor },
-  { id: 'face_to_face', labelKey: 'modeMicTitle', descKey: 'modeMicDesc', icon: Mic },
   { id: 'upload_recording', labelKey: 'modeUploadTitle', descKey: 'modeUploadDesc', icon: Upload },
   { id: 'record_meeting', labelKey: 'modeRecordTitle', descKey: 'modeRecordDesc', icon: CircleDot },
   { id: 'translate_document', labelKey: 'modeDocTitle', descKey: 'modeDocDesc', icon: FileText },
+  { id: 'face_to_face', labelKey: 'modeMicTitle', descKey: 'modeMicDesc', icon: Mic },
 ];
 
 interface PlatformSelectorProps {
@@ -52,6 +52,24 @@ export function PlatformSelector({
             <Icon size={18} aria-hidden className="platform-selector__icon" />
             <span className="platform-selector__btn-text">
               <span className="platform-selector__btn-title">{t(labelKey)}</span>
+              {id === 'desktop' && (
+                <span
+                  style={{
+                    display: 'inline-block',
+                    width: 'fit-content',
+                    marginTop: '0.15rem',
+                    marginBottom: '0.1rem',
+                    fontSize: '0.68rem',
+                    padding: '0.08rem 0.4rem',
+                    borderRadius: '999px',
+                    background: 'rgba(16, 185, 129, 0.16)',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    fontWeight: 600,
+                  }}
+                >
+                  {t('modeDesktopRecommended')}
+                </span>
+              )}
               <span className="platform-selector__btn-desc">{t(descKey)}</span>
             </span>
           </motion.button>

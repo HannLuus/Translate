@@ -28,14 +28,14 @@ export const en = {
 
   // Landing Hero
   heroEyebrow: 'Burmese ↔ English',
-  heroTitle: 'Understand Burmese meetings as they happen.',
+  heroTitle: 'Understand Burmese meetings, minute by minute.',
   heroSub:
-    'Live Burmese → English interpretation for Zoom, Teams, Google Meet, phone calls and face-to-face meetings — plus English → Burmese replies spoken aloud.',
+    'Burmese → English translation of your Zoom, Teams and Google Meet calls, minute by minute — plus full meeting minutes and your English replies spoken in Burmese.',
   heroCta: 'Try {minutes} minutes free',
   heroHowItWorks: 'See how it works',
   heroNote: 'No credit card required · {minutes} free minutes on email confirmation',
-  heroPreviewBar: 'Live meeting · Zoom / Teams tab',
-  heroPreviewBadge: 'Interpreting',
+  heroPreviewBar: 'Online meeting · Zoom / Teams tab',
+  heroPreviewBadge: 'Translating',
   heroPreviewReplyLabel: 'Your reply (spoken aloud in Burmese)',
 
   // Landing How it works
@@ -43,10 +43,10 @@ export const en = {
   howLead: 'Three steps from joining a call to leaving with clear English minutes.',
   howStep1Title: 'Pick where the meeting is',
   howStep1Text:
-    'Choose a Zoom, Teams, or Google Meet tab on your computer, a phone call on speaker, an in-person microphone, or upload a recorded file.',
-  howStep2Title: 'Speak & listen live',
+    'Choose a Zoom, Teams, or Google Meet tab on your computer, a phone call on speaker, or upload a recorded file.',
+  howStep2Title: 'Read & reply in the meeting',
   howStep2Text:
-    'Read the English translation as Burmese is spoken. Type or speak your reply in English and play it aloud in Burmese.',
+    'Read the English as the meeting goes (about a minute behind). Type or speak your reply in English and play it aloud in Burmese.',
   howStep3Title: 'Get minutes & a clean transcript',
   howStep3Text:
     'After the meeting, generate structured minutes with key points, decisions, and action items — or download the full record.',
@@ -64,7 +64,7 @@ export const en = {
     'Save company names, people, and project terms in your profile so they are spelled and translated consistently.',
   diff4Title: 'Meeting minutes with decisions & actions',
   diff4Text:
-    'Turn the live transcript into a clean summary, key points, decisions, and action items when the call ends.',
+    'Turn the meeting transcript into a clean summary, key points, decisions, and action items when the call ends.',
   diff5Title: 'Burmese scanned docs → English Word doc',
   diff5Text:
     'Upload a scanned Burmese PDF or phone photo and download a formatted English Word (.docx) document.',
@@ -79,7 +79,7 @@ export const en = {
   audience1: 'Foreign managers & investors in Myanmar',
   audience2: 'NGOs & field teams',
   audience3: 'HR & hiring interviews',
-  audience4: 'Factory & site visits',
+  audience4: 'Recorded meetings (upload a recording, get transcript + minutes)',
   audience5: 'Cross-border families',
 
   // Pricing Section
@@ -118,7 +118,7 @@ export const en = {
     'It is built on leading speech-to-text and Gemini language models tuned for Burmese meetings, including mixed Burmese/English speech. Clear audio gives very strong day-to-day business accuracy, though AI can still mishear names or technical terms — adding a meeting glossary helps.',
   faq2Q: 'Which devices and browsers work?',
   faq2A:
-    'It runs in your browser on Windows, Mac, Android, and iPhone — no app store download required. For capturing audio from a Zoom, Teams, or Google Meet browser tab, use Chrome or Edge on a computer. On iPhone or Android, use the microphone mode for calls on speaker or in-person meetings.',
+    'It runs in your browser on Windows, Mac, Android, and iPhone — no app store download required. For capturing audio from a Zoom, Teams, or Google Meet browser tab, use Chrome or Edge on a computer. On iPhone or Android, use the microphone mode for a phone call on speaker or recording in the room.',
   faq3Q: 'Is my meeting audio or document stored?',
   faq3A:
     'No. We do not store your meeting audio or uploaded document files. We only store your account email, glossary/scenario profiles, payment records, and saved meeting text if you choose to save a meeting.',
@@ -139,6 +139,9 @@ export const en = {
   faq9Q: 'How do I get the 30 free trial minutes?',
   faq9A:
     'Sign up with your email and click the confirmation link we send you. Your 30 free minutes are added automatically once your email is confirmed.',
+  faq10Q: 'How fast is the translation?',
+  faq10A:
+    'About one minute behind the speaker. The app translates in one-minute pieces so nothing is skipped and names come out right. It is made for meetings, not for quick back-and-forth chat.',
 
   // Legal Summaries (shown when Burmese is active; full text stays English)
   legalEnglishNotice: 'Full legal text is in English below. Summary in Burmese:',
@@ -155,9 +158,9 @@ export const en = {
   // Auth Screen
   authBackTo: '← Back to {brand}',
   authSubtitle:
-    '{by} · Understand Burmese meetings in real time, reply in natural Burmese, and save AI meeting minutes.',
-  authHighlight1Strong: 'Live meetings:',
-  authHighlight1Text: 'Teams, Zoom, or face-to-face via mic',
+    '{by} · Follow Burmese meetings minute by minute, reply in natural Burmese, and save AI meeting minutes.',
+  authHighlight1Strong: 'Online meetings:',
+  authHighlight1Text: 'Zoom, Teams, Google Meet — or upload a recording',
   authHighlight2Strong: 'Two-way reply:',
   authHighlight2Text: 'Speak English → plays/shows Burmese',
   authHighlight3Strong: 'Saved records:',
@@ -204,10 +207,11 @@ export const en = {
 
   // Capture Modes
   captureModeLabel: 'Capture mode',
-  modeDesktopTitle: 'Live Meeting (Tab)',
-  modeDesktopDesc: 'Burmese → English from Teams/Zoom',
-  modeMicTitle: 'In-Person / Phone (Mic)',
-  modeMicDesc: 'Two-way Burmese ↔ English',
+  modeDesktopTitle: 'Online Meeting (Tab)',
+  modeDesktopRecommended: 'Recommended',
+  modeDesktopDesc: 'Burmese → English from Teams/Zoom (about 1 min behind)',
+  modeMicTitle: 'Microphone (phone call on speaker or recording in the room)',
+  modeMicDesc: 'About a minute behind — best for listening, not for quick back-and-forth.',
   modeUploadTitle: 'From File',
   modeUploadDesc: 'Upload MP3, M4A, or WAV',
   modeRecordTitle: 'Record for Minutes',
@@ -218,12 +222,12 @@ export const en = {
   // First-Run Guide
   guideTitle: 'Where is your meeting?',
   guideSubtitle: 'Pick one option below and we will set up the right mode for you.',
-  guideChoice1Title: 'Zoom, Teams, or Meet on a computer',
-  guideChoice1Desc: 'Listen to the call in your browser tab and see live English.',
+  guideChoice1Title: 'Zoom, Teams, or Meet on a computer (Recommended)',
+  guideChoice1Desc: 'Listen to the call in your browser tab and see English about a minute behind.',
   guideChoice2Title: 'Phone call',
-  guideChoice2Desc: 'Put the phone on speaker and let your mic hear both sides.',
-  guideChoice3Title: 'People in the same room',
-  guideChoice3Desc: 'In-person meeting or site visit using your microphone.',
+  guideChoice2Desc: 'Put the phone on speaker and let your mic hear both sides (about a minute behind).',
+  guideChoice3Title: 'Microphone (recording in the room)',
+  guideChoice3Desc: 'About a minute behind — best for listening, not for quick back-and-forth.',
   guideChoice4Title: 'A recording file or a document',
   guideChoice4Desc: 'Upload an audio recording or a scanned Burmese PDF/photo.',
   guideStep1Label: 'Step 1',
@@ -238,13 +242,13 @@ export const en = {
   // Guide steps per choice
   guideZoomStep1: 'Open your Zoom, Teams, or Google Meet call in Chrome or Edge on your computer.',
   guideZoomStep2: 'Click Start, choose the meeting tab, and tick "Also share tab audio".',
-  guideZoomStep3: 'Read live English as people speak Burmese, and type or speak replies in English.',
+  guideZoomStep3: 'Read the English as the meeting goes (about a minute behind), and type or speak replies in English.',
   guidePhoneStep1: 'Put your phone call on speakerphone near your computer or second device.',
   guidePhoneStep2: 'Click Start and allow microphone access when your browser asks.',
-  guidePhoneStep3: 'See Burmese translated to English, and tap Reply to speak back in Burmese.',
+  guidePhoneStep3: 'See Burmese translated to English (about a minute behind), and tap Reply to speak back in Burmese.',
   guideRoomStep1: 'Place your phone or laptop on the table near the speakers.',
   guideRoomStep2: 'Click Start and allow microphone access.',
-  guideRoomStep3: 'Follow the Burmese → English transcript live, and speak or type replies in Burmese.',
+  guideRoomStep3: 'Follow the Burmese → English transcript (about a minute behind), and speak or type replies in Burmese.',
   guideFileStep1: 'Choose whether you have an audio recording (MP3/M4A/WAV) or a scanned PDF/photo.',
   guideFileStep2: 'Select your file from your device.',
   guideFileStep3: 'Download the English transcript, meeting minutes, or Word (.docx) document.',

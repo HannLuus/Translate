@@ -28,6 +28,7 @@ const AUDIENCE_KEYS: TranslationKey[] = [
 
 const FAQ_KEYS: { q: TranslationKey; a: TranslationKey }[] = [
   { q: 'faq1Q', a: 'faq1A' },
+  { q: 'faq10Q', a: 'faq10A' },
   { q: 'faq2Q', a: 'faq2A' },
   { q: 'faq3Q', a: 'faq3A' },
   { q: 'faq4Q', a: 'faq4A' },
@@ -68,7 +69,7 @@ export function LandingPage({ onNavigate, isSignedIn }: LandingPageProps) {
             <p className="pub-hero__note">{t('heroNote', { minutes: TRIAL_MINUTES })}</p>
           </div>
 
-          <div className="pub-preview" aria-label="Example of live Burmese to English meeting view">
+          <div className="pub-preview" aria-label="Example of Burmese to English meeting view">
             <div className="pub-preview__bar">
               <span>{t('heroPreviewBar')}</span>
               <span className="pub-preview__badge">{t('heroPreviewBadge')}</span>

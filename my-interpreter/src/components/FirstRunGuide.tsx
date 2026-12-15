@@ -29,6 +29,16 @@ const GUIDE_CHOICES: GuideChoiceConfig[] = [
     icon: Monitor,
   },
   {
+    id: 'file',
+    mode: 'upload_recording',
+    titleKey: 'guideChoice4Title',
+    descKey: 'guideChoice4Desc',
+    steps: ['guideFileStep1', 'guideFileStep2', 'guideFileStep3'],
+    imageSrc: '/guide/file-or-doc.png',
+    imageAlt: 'Upload audio file or scanned Burmese document',
+    icon: FileAudio,
+  },
+  {
     id: 'phone',
     mode: 'face_to_face',
     titleKey: 'guideChoice2Title',
@@ -45,18 +55,8 @@ const GUIDE_CHOICES: GuideChoiceConfig[] = [
     descKey: 'guideChoice3Desc',
     steps: ['guideRoomStep1', 'guideRoomStep2', 'guideRoomStep3'],
     imageSrc: '/guide/in-person-mic.png',
-    imageAlt: 'In-person meeting microphone setup',
+    imageAlt: 'Meeting room microphone setup',
     icon: Users,
-  },
-  {
-    id: 'file',
-    mode: 'upload_recording',
-    titleKey: 'guideChoice4Title',
-    descKey: 'guideChoice4Desc',
-    steps: ['guideFileStep1', 'guideFileStep2', 'guideFileStep3'],
-    imageSrc: '/guide/file-or-doc.png',
-    imageAlt: 'Upload audio file or scanned Burmese document',
-    icon: FileAudio,
   },
 ];
 

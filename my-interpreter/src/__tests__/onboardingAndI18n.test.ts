@@ -16,6 +16,18 @@ describe('i18n', () => {
     expect(t('en', 'heroCta', { minutes: 30 })).toBe('Try 30 minutes free');
     expect(t('my', 'heroCta', { minutes: 30 })).toContain('30');
   });
+
+  it('uses honest positioning without face-to-face or real-time claims', () => {
+    const banned = /face-to-face|real-time|real time|in-person|site visit|as they happen/i;
+    for (const [key, val] of Object.entries(en)) {
+      expect(val, `en.${key} matched banned phrase`).not.toMatch(banned);
+    }
+    expect(en.faq10Q).toBe('How fast is the translation?');
+    expect(en.faq10A).toContain('About one minute behind the speaker');
+    expect(en.modeDesktopRecommended).toBe('Recommended');
+    expect(en.modeMicTitle).toBe('Microphone (phone call on speaker or recording in the room)');
+    expect(en.modeMicDesc).toBe('About a minute behind — best for listening, not for quick back-and-forth.');
+  });
 });
 
 describe('deviceDetect', () => {

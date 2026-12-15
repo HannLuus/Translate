@@ -102,6 +102,19 @@ const HALLUCINATION_PHRASES = new Set([
  * Drops empty, non-English, mostly non-Latin script, or low-confidence Whisper output
  * so speaker bleed (Burmese from speakers) or silence hallucinations never appear as "You".
  */
+// Everyday English words: real English speech is ~30-60% these; romanised Burmese ("De latwat raunger…") is ~0%.
+const COMMON_EN = new Set(('the a an and or but if so to of in on at for from with by about as is are was were be been am ' +
+  'i you he she it we they me him her us them my your our their this that these those what which who when where why how ' +
+  'not no yes do does did done have has had will would can could should shall may might must let please thank thanks ' +
+  'okay ok all any some more most very just also then than there here now today tomorrow next last up down out over ' +
+  'agree think know want need see send get go make take give tell say said one two three four five time meeting report ' +
+  'good well right sure because after before again into only other new like').split(' '));
+export function englishWordShare(text: string): number {
+  const toks = text.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean);
+  if (toks.length === 0) return 0;
+  return toks.filter((t) => COMMON_EN.has(t.replace(/'.*$/, ''))).length / toks.length;
+}
+
 const SELF_HALLUCINATIONS = [
   'thank you for watching', 'thanks for watching', 'please subscribe', 'subscribe to my channel',
   'like and subscribe', 'see you next time', 'see you in the next video', 'thank you so much for watching',
@@ -151,6 +164,10 @@ export function filterSelfChannelTranscript(params: {
   const norm = transcript.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
   if (SELF_HALLUCINATIONS_EXACT.includes(norm) || SELF_HALLUCINATIONS.some((h) => norm === h || (norm.length < 60 && norm.includes(h)))) {
     return drop('whisper_hallucination');
+  }
+  // Romanised Burmese passes Whisper's language check; real English always has everyday words.
+  if (norm.split(' ').length >= 5 && englishWordShare(transcript) < 0.12) {
+    return drop('not_english_words');
   }
 
   if (language && language !== 'en' && language !== 'english') {

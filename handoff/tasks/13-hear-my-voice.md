@@ -48,14 +48,21 @@ We cannot read Teams/Zoom's mute state from the browser. So:
    While OFF the self channel records nothing at all (track.enabled = false — not just "not sent").
    Keyboard shortcut **Ctrl+Shift+M** (doesn't clash with Teams Ctrl+Shift+M? → CHECK: Teams uses Ctrl+Shift+M for mute.
    Use **Alt+M** instead, or whatever does not clash with Teams/Zoom/Meet defaults — list the checked shortcuts in the report).
-2. **Start state**: setting "When a meeting starts, my voice is: ON / OFF" — default **OFF** (matches how people use
-   Teams: muted until it's their turn). First-run guide line: "Muting Teams doesn't mute this app — use the 🎤 button here
-   (or Alt+M) when it's your turn to speak."
-3. **Gentle reminder**: if "My voice" is OFF and the mic hears clear English speech close to the mic for >5 s
+2. **ONE button is the goal (Lucas, 15 Dec: "you need to click two buttons… I'm already struggling to find the button").**
+   A web page cannot press Teams/Zoom's mute button, so give the user a one-time choice (first run + Settings),
+   question "How do you want to mute?":
+   - **"I only use the Teams/Zoom mute button" (DEFAULT)** → our mic channel is ALWAYS on; the user never touches our
+     🎤. Because side remarks said while muted in Teams may then be captured, every "You" line in the transcript gets a
+     small ✕ "Remove this line" (removed lines are not saved and never go into the minutes), and the minutes screen
+     shows "Check your own lines (N) before making minutes" with a one-tap list of the user's lines to keep/remove.
+   - **"I use this app's 🎤 button"** → behaviour as in point 1, starts OFF.
+   The 🎤 button and shortcut exist in both modes (in the default mode it simply starts ON).
+3. **Gentle reminder** (only in "app button" mode): if "My voice" is OFF and the mic hears clear English speech close to the mic for >5 s
    (local level + voice detection only, nothing sent), show a small non-blocking hint "Talking? Tap 🎤 to include your words"
    for 5 s. Never auto-switch it on.
 4. The silent-segment gate stays, so ON-but-quiet costs nothing.
-Tests: OFF → no self segments created and track disabled; shortcut toggles; default OFF respected; hint logic.
+Tests: default mode = always ON; OFF → no self segments + track disabled; shortcut toggles; ✕ removes a You line from saved segments and minutes input; hint only in app-button mode.
+Do NOT try to control Teams/Zoom mute (Teams local device API is being retired for some controls, needs admin + desktop pairing — parked by Claude).
 
 ## Files you MAY change
 `audioCapture.ts`, `App.tsx` (session start/segments/transcript UI), `types.ts`, `lib/meetingFormat.ts`, `api.ts`

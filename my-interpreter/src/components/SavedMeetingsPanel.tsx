@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeMinutes } from '../api';
 import { useI18n } from '../i18n';
 import { formatUserError } from '../lib/errorMessages';
 import type { MeetingMinutesResult, TranslationSegment } from '../types';
@@ -8,15 +9,20 @@ import {
   formatConversationDownload,
   formatExecutiveSummaryDownload,
   formatMinutesDownload,
+  getActionItemRows,
   type SavedSegmentRow,
 } from '../lib/meetingFormat';
+import { findMeetingSearchHit, splitHighlightParts } from '../lib/meetingSearch';
 import {
   deleteSavedMeeting,
   listSavedMeetings,
+  searchSavedMeetings,
   updateSavedMeeting,
   type SavedMeetingRow,
 } from '../services/meetingsDb';
-import { SPEECH_SPEEDS, useSpeechPlayer } from '../useSpeechPlayer';
+import { useSpeechPlayer, SPEECH_SPEEDS } from '../useSpeechPlayer';
+import { ActionItemsTable } from './ActionItemsTable';
+import { EmailMinutesDialog, type AttendeeContact } from './EmailMinutesDialog';
 
 function formatMeetingRow(m: SavedMeetingRow): {
   dateStr: string;
@@ -84,15 +90,26 @@ function downloadText(filename: string, text: string) {
 
 type Props = {
   onClose: () => void;
+  userEmail?: string | null;
+  attendeeContacts?: AttendeeContact[];
 };
 
-export function SavedMeetingsPanel({ onClose }: Props) {
+export function SavedMeetingsPanel({
+  onClose,
+  userEmail,
+  attendeeContacts = [],
+}: Props) {
   const { lang, t } = useI18n();
   const [meetings, setMeetings] = useState<SavedMeetingRow[]>([]);
   const [selected, setSelected] = useState<SavedMeetingRow | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [highlightSegIdx, setHighlightSegIdx] = useState<number | null>(null);
+  const [showEmailDialog, setShowEmailDialog] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const segListRef = useRef<HTMLDivElement | null>(null);
   const {
     toggle: toggleSpeech,
     stop: stopSpeech,
@@ -102,9 +119,12 @@ export function SavedMeetingsPanel({ onClose }: Props) {
     setPlaybackRate,
   } = useSpeechPlayer();
 
-  const load = useCallback(async (keepId?: string) => {
+  const load = useCallback(async (keepId?: string, query = '') => {
+    setSearching(Boolean(query.trim()));
     try {
-      const rows = await listSavedMeetings();
+      const rows = query.trim()
+        ? await searchSavedMeetings(query)
+        : await listSavedMeetings();
       setMeetings(rows);
       if (keepId) {
         setSelected(rows.find((r) => r.id === keepId) ?? null);
@@ -112,16 +132,31 @@ export function SavedMeetingsPanel({ onClose }: Props) {
       setError(null);
     } catch (e) {
       setError(formatUserError(e, 'general', lang));
+    } finally {
+      setSearching(false);
     }
   }, [lang]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    const timer = window.setTimeout(() => {
+      void load(undefined, searchQuery);
+    }, searchQuery.trim() ? 220 : 0);
+    return () => window.clearTimeout(timer);
+  }, [load, searchQuery]);
 
   useEffect(() => {
     setEditTitle(selected?.title ?? '');
   }, [selected?.id, selected?.title]);
+
+  useEffect(() => {
+    if (!selected || highlightSegIdx == null) return;
+    const container = segListRef.current;
+    if (!container) return;
+    const el = container.querySelector<HTMLElement>(`[data-segment-index="${highlightSegIdx}"]`);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [selected, highlightSegIdx]);
 
   const saveTitle = async () => {
     if (!selected) return;
@@ -130,7 +165,7 @@ export function SavedMeetingsPanel({ onClose }: Props) {
     setSavingTitle(true);
     try {
       await updateSavedMeeting(selected.id, { title: trimmed });
-      await load(selected.id);
+      await load(selected.id, searchQuery);
     } catch (e) {
       setError(formatUserError(e, 'general', lang));
     } finally {
@@ -143,10 +178,13 @@ export function SavedMeetingsPanel({ onClose }: Props) {
     stopSpeech();
     await deleteSavedMeeting(id);
     if (selected?.id === id) setSelected(null);
-    await load();
+    await load(undefined, searchQuery);
   };
 
-  const minutes = selected?.minutes as MeetingMinutesResult | null;
+  const minutes: MeetingMinutesResult | null = selected?.minutes
+    ? normalizeMinutes(selected.minutes)
+    : null;
+  const actionRows = getActionItemRows(minutes);
   const segments = selected ? rowsToSegments(selected.segments ?? []) : [];
 
   return (
@@ -161,46 +199,86 @@ export function SavedMeetingsPanel({ onClose }: Props) {
 
       <div className="saved-meetings__layout">
         {!selected ? (
-          <ul className="saved-meetings__list">
-            {meetings.length === 0 && (
-              <li className="saved-meetings__empty">
-                <strong>{t('savedMeetingsEmptyTitle')}</strong>
-                <p>{t('savedMeetingsEmptyDesc')}</p>
-              </li>
-            )}
-            {meetings.map((m) => {
-              const { dateStr, rangeStr, durStr } = formatMeetingRow(m);
-              return (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    className="saved-meetings__item"
-                    onClick={() => {
-                      stopSpeech();
-                      setSelected(m);
-                    }}
-                  >
-                    <span className="saved-meetings__row-title" title={m.title}>{m.title}</span>
-                    <span className="saved-meetings__row-date">{dateStr}</span>
-                    <span className="saved-meetings__row-time">
-                      {rangeStr}{durStr ? ` (${durStr})` : ''}
-                    </span>
-                    <span className={`saved-meetings__row-badge${m.minutes ? ' saved-meetings__row-badge--ready' : ''}`}>
-                      {m.minutes ? 'Summary ✓' : `${m.segments?.length ?? 0} segs`}
-                    </span>
-                  </button>
+          <>
+            <div className="saved-meetings__search">
+              <input
+                type="search"
+                className="saved-meetings__search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('savedMeetingsSearchPlaceholder')}
+                aria-label={t('savedMeetingsSearchPlaceholder')}
+              />
+              {searchQuery.trim() && (
+                <button
+                  type="button"
+                  className="app__btn app__btn--secondary app__btn--compact"
+                  onClick={() => setSearchQuery('')}
+                >
+                  {t('clearSearch')}
+                </button>
+              )}
+            </div>
+
+            <ul className="saved-meetings__list">
+              {meetings.length === 0 && (
+                <li className="saved-meetings__empty">
+                  <strong>
+                    {searchQuery.trim()
+                      ? (searching ? t('loading') : t('savedMeetingsNoMatches'))
+                      : t('savedMeetingsEmptyTitle')}
+                  </strong>
+                  {!searchQuery.trim() && <p>{t('savedMeetingsEmptyDesc')}</p>}
                 </li>
-              );
-            })}
-          </ul>
+              )}
+              {meetings.map((m) => {
+                const { dateStr, rangeStr, durStr } = formatMeetingRow(m);
+                const hit = searchQuery.trim() ? findMeetingSearchHit(m, searchQuery) : null;
+                return (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      className="saved-meetings__item"
+                      onClick={() => {
+                        stopSpeech();
+                        setHighlightSegIdx(hit?.segmentIndex ?? null);
+                        setSelected(m);
+                      }}
+                    >
+                      <span className="saved-meetings__row-title" title={m.title}>{m.title}</span>
+                      <span className="saved-meetings__row-date">{dateStr}</span>
+                      <span className="saved-meetings__row-time">
+                        {rangeStr}{durStr ? ` (${durStr})` : ''}
+                      </span>
+                      <span className={`saved-meetings__row-badge${m.minutes ? ' saved-meetings__row-badge--ready' : ''}`}>
+                        {m.minutes ? 'Summary ✓' : `${m.segments?.length ?? 0} segs`}
+                      </span>
+                      {hit && (
+                        <span className="saved-meetings__hit">
+                          {splitHighlightParts(hit.snippet, searchQuery).map((part, idx) =>
+                            part.match ? (
+                              <mark key={idx} className="saved-meetings__mark">{part.text}</mark>
+                            ) : (
+                              <span key={idx}>{part.text}</span>
+                            ),
+                          )}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         ) : (
-          <div className="saved-meetings__detail">
+          <div className="saved-meetings__detail" ref={segListRef}>
             <div className="saved-meetings__detail-top">
               <button
                 type="button"
                 className="app__btn app__btn--secondary app__btn--compact"
                 onClick={() => {
                   stopSpeech();
+                  setHighlightSegIdx(null);
                   setSelected(null);
                 }}
               >
@@ -253,6 +331,13 @@ export function SavedMeetingsPanel({ onClose }: Props) {
             <div className="saved-meetings__actions">
               {minutes && (
                 <>
+                  <button
+                    type="button"
+                    className="app__btn app__btn--primary app__btn--compact"
+                    onClick={() => setShowEmailDialog(true)}
+                  >
+                    {t('emailMinutesBtn')}
+                  </button>
                   <button
                     type="button"
                     className={`app__btn app__btn--compact ${speechSource === 'saved-summary' ? 'app__btn--stop' : 'app__btn--listen'}`}
@@ -313,9 +398,84 @@ export function SavedMeetingsPanel({ onClose }: Props) {
                 Delete
               </button>
             </div>
+
+            {minutes && (
+              <div className="saved-meetings__minutes">
+                <div className="app__clean-summary-wrap">
+                  <label className="app__clean-label">Summary</label>
+                  <p className="app__clean-summary">{minutes.executiveSummary || '(No summary)'}</p>
+                </div>
+
+                {minutes.decisions.length > 0 && (
+                  <div className="app__clean-summary-wrap">
+                    <label className="app__clean-label">Decisions</label>
+                    <ul className="app__clean-keypoints">
+                      {minutes.decisions.map((d, i) => (
+                        <li key={`sd-${i}`}>{d}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {actionRows.length > 0 && (
+                  <div className="app__clean-summary-wrap">
+                    <label className="app__clean-label">Action items</label>
+                    <ActionItemsTable items={actionRows} />
+                  </div>
+                )}
+
+                {minutes.openQuestions.length > 0 && (
+                  <div className="app__clean-summary-wrap">
+                    <label className="app__clean-label">Open questions</label>
+                    <ul className="app__clean-keypoints">
+                      {minutes.openQuestions.map((q, i) => (
+                        <li key={`sq-${i}`}>{q}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {segments.length > 0 && (
+              <div className="saved-meetings__transcript">
+                <label className="app__clean-label">Transcript</label>
+                <div className="saved-meetings__segments">
+                  {segments.map((seg) => {
+                    const segKey = seg.segmentIndex ?? seg.id;
+                    const isHit = highlightSegIdx != null && segKey === highlightSegIdx;
+                    return (
+                      <div
+                        key={seg.id}
+                        data-segment-index={segKey}
+                        className={`saved-meetings__segment${isHit ? ' saved-meetings__segment--highlight' : ''}`}
+                      >
+                        <div className="saved-meetings__segment-en">
+                          {seg.speaker === 'you' ? 'You: ' : ''}
+                          {seg.text}
+                        </div>
+                        {seg.burmeseText && (
+                          <div className="saved-meetings__segment-my">{seg.burmeseText}</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {showEmailDialog && selected && minutes && (
+        <EmailMinutesDialog
+          meetingId={selected.id}
+          meetingTitle={selected.title}
+          userEmail={userEmail}
+          attendees={attendeeContacts}
+          onClose={() => setShowEmailDialog(false)}
+        />
+      )}
     </div>
   );
 }

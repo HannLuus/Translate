@@ -54,6 +54,7 @@ export function ScenarioProfilePanel({
   const [newDirName, setNewDirName] = useState('');
   const [newDirCat, setNewDirCat] = useState<DirectoryCategory>('person');
   const [newDirNotes, setNewDirNotes] = useState('');
+  const [newDirEmail, setNewDirEmail] = useState('');
 
   const [tutorialActive, setTutorialActive] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(0);
@@ -247,16 +248,19 @@ export function ScenarioProfilePanel({
   function addDirectoryEntry() {
     const name = newDirName.trim();
     if (!name) return;
+    const email = newDirCat === 'person' ? newDirEmail.trim() || undefined : undefined;
     const entry: DirectoryEntry = {
       id: Date.now(),
       name,
       category: newDirCat,
       notes: newDirNotes.trim() || undefined,
+      ...(email ? { email } : {}),
       active: true,
     };
     updateActiveProfile({ directory: [...directory, entry] });
     setNewDirName('');
     setNewDirNotes('');
+    setNewDirEmail('');
   }
 
   function toggleDirectoryEntry(id: number, active: boolean) {
@@ -516,6 +520,23 @@ export function ScenarioProfilePanel({
                         placeholder="Role / relationship (optional)"
                         disabled={disabled}
                       />
+                      {newDirCat === 'person' && (
+                        <input
+                          type="email"
+                          className="app__glossary-input"
+                          value={newDirEmail}
+                          onChange={(e) => setNewDirEmail(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              addDirectoryEntry();
+                            }
+                          }}
+                          placeholder="Email (optional, for sending minutes)"
+                          aria-label="Attendee email (optional)"
+                          disabled={disabled}
+                        />
+                      )}
                       <button
                         type="button"
                         className="app__glossary-btn app__glossary-btn--add"
@@ -540,6 +561,9 @@ export function ScenarioProfilePanel({
                               <span className="app__directory-cat">{entry.category}</span>
                               {entry.notes && (
                                 <span className="app__directory-notes">· {entry.notes}</span>
+                              )}
+                              {entry.email && (
+                                <span className="app__directory-notes">· {entry.email}</span>
                               )}
                             </label>
                             <button

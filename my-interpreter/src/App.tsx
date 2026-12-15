@@ -48,8 +48,9 @@ import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { PurchasesPanel } from './components/PurchasesPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
+import { ActionItemsTable } from './components/ActionItemsTable';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { buildMinutesSpeechText, formatMinutesDownload } from './lib/meetingFormat';
+import { buildMinutesSpeechText, formatMinutesDownload, getActionItemRows } from './lib/meetingFormat';
 import { getRecordingBalanceSeconds, hasActiveTrialGrant } from './lib/supabase';
 import { createSavedMeeting, updateSavedMeeting } from './services/meetingsDb';
 import { readUserPref, writeUserPref } from './lib/userLocalPrefs';
@@ -2530,11 +2531,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               {minutesResult.actionItems.length > 0 && (
                 <div className="app__clean-summary-wrap">
                   <label className="app__clean-label">Action items</label>
-                  <ul className="app__clean-keypoints">
-                    {minutesResult.actionItems.map((point, i) => (
-                      <li key={`a-${i}`}>{point}</li>
-                    ))}
-                  </ul>
+                  <ActionItemsTable items={getActionItemRows(minutesResult)} />
                 </div>
               )}
 
@@ -2621,7 +2618,13 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       )}
       {showSavedMeetings && (
         <div className="app__modal-backdrop">
-          <SavedMeetingsPanel onClose={() => setShowSavedMeetings(false)} />
+          <SavedMeetingsPanel
+            onClose={() => setShowSavedMeetings(false)}
+            userEmail={user?.email ?? null}
+            attendeeContacts={(activeProfile.directory ?? [])
+              .filter((d) => d.category === 'person' && d.email?.trim())
+              .map((d) => ({ name: d.name, email: d.email!.trim() }))}
+          />
         </div>
       )}
 

@@ -3870,3 +3870,265 @@
     background: rgba(220, 38, 38, 0.15);
   }
 }
+
+/* Task 11: Action items table, email minutes dialog, and saved meetings search */
+.action-items-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 0.35rem;
+}
+
+.action-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.action-items-table th,
+.action-items-table td {
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.action-items-table th {
+  background: #f8fafc;
+  font-weight: 600;
+  color: #334155;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.action-items-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.action-items-table__check-col {
+  width: 28px;
+  text-align: center;
+}
+
+.action-items-table__box {
+  color: #64748b;
+  font-size: 1rem;
+}
+
+.action-items-table__meta {
+  color: #475569;
+  white-space: nowrap;
+}
+
+.saved-meetings__search {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.saved-meetings__search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.saved-meetings__hit {
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
+  color: #475569;
+  text-align: left;
+  line-height: 1.4;
+  margin-top: 0.25rem;
+}
+
+.saved-meetings__mark {
+  background: #fef08a;
+  color: #0f172a;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.saved-meetings__minutes,
+.saved-meetings__transcript {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.saved-meetings__segments {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.saved-meetings__segment {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 0.88rem;
+}
+
+.saved-meetings__segment--highlight {
+  border-color: #eab308;
+  background: #fefce8;
+}
+
+.saved-meetings__segment-my {
+  margin-top: 0.25rem;
+  color: #475569;
+  font-size: 0.85rem;
+}
+
+.email-minutes-modal {
+  width: min(520px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 14px;
+  padding: 1.25rem;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+}
+
+.email-minutes-modal__desc {
+  margin: 0.5rem 0 0.85rem;
+  font-size: 0.9rem;
+  color: #334155;
+}
+
+.email-minutes-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.email-minutes-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.email-minutes-modal__checks {
+  list-style: none;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.email-minutes-modal__check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.email-minutes-modal__note {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+.email-minutes-modal__langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.email-minutes-modal__lang-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.email-minutes-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.email-minutes-modal__done {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.email-minutes-modal__success {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .action-items-table {
+    background: #0f172a;
+    border-color: #334155;
+  }
+  .action-items-table th {
+    background: #1e293b;
+    color: #e2e8f0;
+  }
+  .action-items-table th,
+  .action-items-table td {
+    border-color: #334155;
+  }
+  .action-items-table__meta {
+    color: #cbd5e1;
+  }
+  .saved-meetings__search-input,
+  .email-minutes-modal__note {
+    background: #0f172a;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+  .saved-meetings__segment {
+    background: #1e293b;
+    border-color: #334155;
+  }
+  .saved-meetings__segment--highlight {
+    background: #422006;
+    border-color: #ca8a04;
+  }
+  .email-minutes-modal {
+    background: #1e293b;
+    color: #f1f5f9;
+  }
+  .email-minutes-modal__desc {
+    color: #cbd5e1;
+  }
+  .email-minutes-modal__checks {
+    border-color: #334155;
+  }
+}

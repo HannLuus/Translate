@@ -566,11 +566,11 @@ const MEETING_MINUTES_SYSTEM =
   '1. executiveSummary: 3–6 sentences capturing purpose and outcomes.\n' +
   '2. chronologicalRecord: prose organized by topic in the order discussed (use short headings). Correct clear glossary/name errors using meeting context. Keep substance; remove STT/MT noise.\n' +
   '3. decisions: concrete decisions stated or clearly agreed.\n' +
-  '4. actionItems: next steps with owner when stated (otherwise omit owner).\n' +
+  '4. actionItems: array of objects {"task":"...","owner":"...","due":"..."}. Take owner from the attendee names in the meeting context when said (omit owner if not stated). Set due ONLY when a date or day was actually said in the meeting — never invent a due date (omit due if not stated).\n' +
   '5. openQuestions: unresolved questions or follow-ups.\n' +
   '6. keyPoints: 3–8 bullets of the most important takeaways.\n\n' +
   'OUTPUT: Reply with ONLY valid JSON, no markdown:\n' +
-  '{"executiveSummary":"...","chronologicalRecord":"...","decisions":["..."],"actionItems":["..."],"openQuestions":["..."],"keyPoints":["..."],' +
+  '{"executiveSummary":"...","chronologicalRecord":"...","decisions":["..."],"actionItems":[{"task":"...","owner":"...","due":"..."}],"openQuestions":["..."],"keyPoints":["..."],' +
   '"cleanedTranscript":"<same as chronologicalRecord>","summary":"<same as executiveSummary>"}';
 
 const MAX_TRANSCRIPT_CHARS = 120_000;
@@ -582,11 +582,18 @@ export type MeetingSegmentInput = {
   speaker?: 'them' | 'you';
 };
 
+export type ActionItem = {
+  task: string;
+  owner?: string;
+  due?: string;
+};
+
 export type MeetingMinutesResult = {
   executiveSummary: string;
   chronologicalRecord: string;
   decisions: string[];
   actionItems: string[];
+  actionItemsDetailed?: ActionItem[];
   openQuestions: string[];
   keyPoints: string[];
   cleanedTranscript: string;
@@ -596,6 +603,43 @@ export type MeetingMinutesResult = {
 function asStringArray(v: unknown, max = 20): string[] {
   if (!Array.isArray(v)) return [];
   return v.filter((p): p is string => typeof p === 'string' && p.trim().length > 0).map((s) => s.trim()).slice(0, max);
+}
+
+export function formatActionItemLabel(item: ActionItem): string {
+  const base = item.owner ? `${item.owner} — ${item.task}` : item.task;
+  return item.due ? `${base} (${item.due})` : base;
+}
+
+export function parseActionItems(
+  v: unknown,
+  max = 20,
+): { actionItems: string[]; actionItemsDetailed: ActionItem[] } {
+  if (!Array.isArray(v)) return { actionItems: [], actionItemsDetailed: [] };
+  const detailed: ActionItem[] = [];
+  for (const raw of v) {
+    if (detailed.length >= max) break;
+    if (typeof raw === 'string') {
+      const task = raw.trim();
+      if (task) detailed.push({ task });
+      continue;
+    }
+    if (raw && typeof raw === 'object') {
+      const obj = raw as Record<string, unknown>;
+      const task = typeof obj.task === 'string' ? obj.task.trim() : '';
+      if (!task) continue;
+      const owner = typeof obj.owner === 'string' && obj.owner.trim() ? obj.owner.trim() : undefined;
+      const due = typeof obj.due === 'string' && obj.due.trim() ? obj.due.trim() : undefined;
+      detailed.push({
+        task,
+        ...(owner ? { owner } : {}),
+        ...(due ? { due } : {}),
+      });
+    }
+  }
+  return {
+    actionItems: detailed.map(formatActionItemLabel),
+    actionItemsDetailed: detailed,
+  };
 }
 
 export async function generateMeetingMinutes(
@@ -627,6 +671,7 @@ export async function generateMeetingMinutes(
       chronologicalRecord: '',
       decisions: [],
       actionItems: [],
+      actionItemsDetailed: [],
       openQuestions: [],
       keyPoints: [],
       cleanedTranscript: '',
@@ -702,7 +747,11 @@ export async function generateMeetingMinutes(
             ? 'Summary may be incomplete (output was truncated).'
             : 'Summary unavailable.');
         const decisions = asStringArray(parsed.decisions);
-        const actionItems = asStringArray(parsed.actionItems);
+        const { actionItems, actionItemsDetailed } = parseActionItems(
+          Array.isArray(parsed.actionItemsDetailed) && parsed.actionItemsDetailed.length
+            ? parsed.actionItemsDetailed
+            : parsed.actionItems,
+        );
         const openQuestions = asStringArray(parsed.openQuestions);
         const keyPoints = asStringArray(parsed.keyPoints, 10);
         return {
@@ -710,6 +759,7 @@ export async function generateMeetingMinutes(
           chronologicalRecord: chronological,
           decisions,
           actionItems,
+          actionItemsDetailed,
           openQuestions,
           keyPoints: keyPoints.length ? keyPoints : [...decisions, ...actionItems].slice(0, 8),
           cleanedTranscript: chronological,

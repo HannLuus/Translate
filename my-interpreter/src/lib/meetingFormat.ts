@@ -1,4 +1,22 @@
-import type { MeetingMinutesResult, SpeakerRole, TranslationSegment } from '../types';
+import type { ActionItem, MeetingMinutesResult, SpeakerRole, TranslationSegment } from '../types';
+
+/** Return structured action-item rows, falling back gracefully for old string-only minutes. */
+export function getActionItemRows(result: MeetingMinutesResult | null | undefined): ActionItem[] {
+  if (!result) return [];
+  if (Array.isArray(result.actionItemsDetailed) && result.actionItemsDetailed.length > 0) {
+    return result.actionItemsDetailed
+      .filter((a) => a && typeof a.task === 'string' && a.task.trim())
+      .map((a) => ({
+        task: a.task.trim(),
+        ...(a.owner?.trim() ? { owner: a.owner.trim() } : {}),
+        ...(a.due?.trim() ? { due: a.due.trim() } : {}),
+      }));
+  }
+  if (!Array.isArray(result.actionItems)) return [];
+  return result.actionItems
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((task) => ({ task: task.trim() }));
+}
 
 /** Spoken-order version of the minutes: headline items first, full record last. */
 export function buildMinutesSpeechText(result: MeetingMinutesResult): string {

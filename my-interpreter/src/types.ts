@@ -42,12 +42,19 @@ export interface ResponseResult {
   audioBase64: string | null;
 }
 
+export interface ActionItem {
+  task: string;
+  owner?: string;
+  due?: string;
+}
+
 /** Structured meeting minutes (also keeps legacy CleanSummarize field names). */
 export interface MeetingMinutesResult {
   executiveSummary: string;
   chronologicalRecord: string;
   decisions: string[];
   actionItems: string[];
+  actionItemsDetailed?: ActionItem[];
   openQuestions: string[];
   /** @deprecated alias of chronologicalRecord */
   cleanedTranscript: string;
@@ -73,6 +80,7 @@ export type DirectoryEntry = {
   name: string;
   category: DirectoryCategory;
   notes?: string;
+  email?: string;
   active: boolean;
 };
 

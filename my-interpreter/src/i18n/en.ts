@@ -394,6 +394,31 @@ export const en = {
   menuGroupOwner: 'Owner',
   changePassword: 'Change password',
   ownerDashboard: 'Owner Dashboard',
+
+  // REVIEW: Thuzar (task 11)
+  emailMinutesBtn: 'Email minutes',
+  emailMinutesTitle: 'Email minutes',
+  emailMinutesDesc: 'Everyone you pick gets the summary, decisions and action items by email.',
+  emailMinutesRecipients: 'Recipients',
+  emailMinutesYou: 'you',
+  emailMinutesAddLabel: 'Add email addresses',
+  emailMinutesNoteLabel: 'Personal note (optional)',
+  emailMinutesNotePlaceholder: 'Add a short note to include at the top of the email…',
+  emailMinutesLangLabel: 'Language',
+  emailMinutesLangEn: 'English',
+  emailMinutesLangEnMy: 'English + Burmese original',
+  emailMinutesSendBtn: 'Send minutes',
+  emailMinutesSending: 'Sending…',
+  emailMinutesSent: 'Minutes emailed to {count} recipient(s).',
+  emailMinutesInvalidEmail: 'Invalid email address',
+  emailMinutesNoRecipients: 'Please select or enter at least one email address.',
+  emailMinutesTooMany: 'Maximum 20 recipients per email.',
+  actionColTask: 'Task',
+  actionColWho: 'Who',
+  actionColWhen: 'When',
+  savedMeetingsSearchPlaceholder: 'Search past meetings (English or Burmese)…',
+  savedMeetingsNoMatches: 'No matching meetings found.',
+  clearSearch: 'Clear',
 } as const;
 
 export type TranslationKey = keyof typeof en;

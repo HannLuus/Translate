@@ -70,6 +70,14 @@ export async function listSavedMeetings(): Promise<SavedMeetingRow[]> {
   );
 }
 
+export async function searchSavedMeetings(query: string): Promise<SavedMeetingRow[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return listSavedMeetings();
+  const { data, error } = await supabase.rpc('search_saved_meetings', { q: trimmed });
+  if (error) throw error;
+  return (data ?? []) as SavedMeetingRow[];
+}
+
 export async function deleteSavedMeeting(id: string): Promise<void> {
   const { error } = await supabase.from('saved_meetings').delete().eq('id', id);
   if (error) throw error;

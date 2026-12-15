@@ -1,6 +1,7 @@
 import { encodePcm16ToImaAdpcm, IMA_ADPCM_CODEC } from './imaAdpcm';
 import { getValidAccessToken } from './lib/supabase';
 import type {
+  ActionItem,
   CleanSummarizeResult,
   InterpretDiagnostics,
   InterpretResult,
@@ -429,12 +430,44 @@ export async function cleanAndSummarize(
   return generateMeetingMinutes(transcript, meetingContext);
 }
 
-function normalizeMinutes(data: Partial<MeetingMinutesResult>): MeetingMinutesResult {
+function formatActionItemLabel(item: ActionItem): string {
+  const base = item.owner ? `${item.owner} — ${item.task}` : item.task;
+  return item.due ? `${base} (${item.due})` : base;
+}
+
+export function normalizeMinutes(data: Partial<MeetingMinutesResult>): MeetingMinutesResult {
   const chronologicalRecord =
     (data.chronologicalRecord ?? data.cleanedTranscript ?? '').trim();
   const executiveSummary = (data.executiveSummary ?? data.summary ?? '').trim();
   const decisions = Array.isArray(data.decisions) ? data.decisions.map(String) : [];
-  const actionItems = Array.isArray(data.actionItems) ? data.actionItems.map(String) : [];
+
+  const rawActions =
+    Array.isArray(data.actionItemsDetailed) && data.actionItemsDetailed.length > 0
+      ? data.actionItemsDetailed
+      : Array.isArray(data.actionItems)
+        ? data.actionItems
+        : [];
+  const actionItemsDetailed: ActionItem[] = [];
+  for (const raw of rawActions) {
+    if (typeof raw === 'string') {
+      const task = raw.trim();
+      if (task) actionItemsDetailed.push({ task });
+    } else if (raw && typeof raw === 'object') {
+      const obj = raw as Partial<ActionItem>;
+      const task = typeof obj.task === 'string' ? obj.task.trim() : '';
+      if (!task) continue;
+      actionItemsDetailed.push({
+        task,
+        ...(typeof obj.owner === 'string' && obj.owner.trim() ? { owner: obj.owner.trim() } : {}),
+        ...(typeof obj.due === 'string' && obj.due.trim() ? { due: obj.due.trim() } : {}),
+      });
+    }
+  }
+  const actionItems =
+    Array.isArray(data.actionItems) && data.actionItems.every((x) => typeof x === 'string')
+      ? (data.actionItems as string[])
+      : actionItemsDetailed.map(formatActionItemLabel);
+
   const openQuestions = Array.isArray(data.openQuestions) ? data.openQuestions.map(String) : [];
   const keyPoints = Array.isArray(data.keyPoints)
     ? data.keyPoints.map(String)
@@ -445,11 +478,35 @@ function normalizeMinutes(data: Partial<MeetingMinutesResult>): MeetingMinutesRe
     chronologicalRecord,
     decisions,
     actionItems,
+    actionItemsDetailed,
     openQuestions,
     cleanedTranscript: chronologicalRecord,
     summary: executiveSummary,
     keyPoints,
   };
+}
+
+/** POST /functions/v1/email-minutes – email saved meeting minutes via Resend (free, rate-limited). */
+export async function emailMeetingMinutes(opts: {
+  meetingId: string;
+  recipients: string[];
+  note?: string;
+  language: 'en' | 'en_my';
+}): Promise<{ ok: boolean; sentCount: number; dryRun?: boolean }> {
+  const headers = await authHeaders({ 'Content-Type': 'application/json' });
+  const res = await fetchWithTimeout(
+    `${API_BASE}/email-minutes`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(opts),
+    },
+    FETCH_TIMEOUT_MS.default,
+  );
+  if (!res.ok) {
+    await throwApiError(res, 'Could not send minutes email');
+  }
+  return (await res.json()) as { ok: boolean; sentCount: number; dryRun?: boolean };
 }
 
 /**

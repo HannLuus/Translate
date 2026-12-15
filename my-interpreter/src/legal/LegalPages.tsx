@@ -1,0 +1,182 @@
+import { BRAND_COMPANY, BRAND_NAME, SUPPORT_EMAIL } from '../brand';
+import { PublicLayout } from '../landing/PublicLayout';
+
+export interface LegalPageProps {
+  onNavigate: (path: string) => void;
+  isSignedIn?: boolean;
+}
+
+export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
+  return (
+    <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
+      <article className="pub-container pub-legal">
+        <h1>Privacy Policy</h1>
+        <p className="pub-legal__updated">
+          {BRAND_NAME} · Operated by {BRAND_COMPANY} · Updated December 2026
+        </p>
+        {/* TODO(Lucas): add Vetro Junction company registration number and business address if required */}
+
+        <h2>1. What we store</h2>
+        <ul>
+          <li>
+            <strong>Account details:</strong> your email address and basic profile preferences
+            (such as your selected region).
+          </li>
+          <li>
+            <strong>Saved meeting text:</strong> only if you choose to save a meeting transcript or
+            minutes.
+          </li>
+          <li>
+            <strong>Glossary &amp; scenario profiles:</strong> names, terms, and briefing notes you
+            add to improve your translations.
+          </li>
+          <li>
+            <strong>Payment &amp; balance records:</strong> hour packs purchased, trial status, and
+            remaining minutes.
+          </li>
+        </ul>
+
+        <h2>2. What we do NOT store</h2>
+        <ul>
+          <li>
+            <strong>Meeting audio:</strong> audio is streamed or uploaded only for live
+            transcription and is not stored on our servers.
+          </li>
+          <li>
+            <strong>Uploaded documents:</strong> scanned PDFs and photos are processed to generate
+            your English Word document and are not retained afterwards.
+          </li>
+        </ul>
+
+        <h2>3. Third-party processors</h2>
+        <p>To deliver transcription, translation, speech, and payments, we send data to:</p>
+        <ul>
+          <li>
+            <strong>Google (Gemini &amp; Speech-to-Text):</strong> transcription, translation,
+            document reading, and minutes generation.
+          </li>
+          <li>
+            <strong>ElevenLabs:</strong> speech-to-text transcription for live and recorded audio.
+          </li>
+          <li>
+            <strong>PayPal &amp; PayFast:</strong> payment processing when you purchase hour packs.
+          </li>
+        </ul>
+
+        <h2>4. Server location</h2>
+        <p>
+          {/* TODO(Claude): confirm exact Hostinger VPS country/region before live */}
+          Our application and database run on a Hostinger VPS.
+        </p>
+
+        <h2>5. Deletion &amp; your rights</h2>
+        <p>
+          You can delete any saved meeting directly inside the app at any time. To request full
+          account deletion, email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> — we delete accounts within 7
+          days of request.
+        </p>
+
+        <h2>6. Contact</h2>
+        <p>
+          Questions about privacy? Email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        </p>
+      </article>
+    </PublicLayout>
+  );
+}
+
+export function TermsPage({ onNavigate, isSignedIn }: LegalPageProps) {
+  return (
+    <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
+      <article className="pub-container pub-legal">
+        <h1>Terms of Service</h1>
+        <p className="pub-legal__updated">
+          {BRAND_NAME} · Operated by {BRAND_COMPANY} · Updated December 2026
+        </p>
+        {/* TODO(Lucas): add Vetro Junction company registration number and business address if required */}
+
+        <h2>1. AI interpretation, not certified translation</h2>
+        <p>
+          {BRAND_NAME} uses AI speech recognition and language models. Output is provided to help
+          you follow meetings and documents, and is not a certified legal, medical, or official
+          translation. Always verify critical decisions with a qualified human interpreter.
+        </p>
+
+        <h2>2. Lawful recording &amp; consent</h2>
+        <p>
+          You must not use {BRAND_NAME} for unlawful recording or surveillance. You are solely
+          responsible for obtaining any consent required from the people being recorded or
+          interpreted under applicable laws.
+        </p>
+
+        <h2>3. One person per account &amp; fair use</h2>
+        <p>
+          Each account is for a single individual. Sharing login credentials, reselling access, or
+          using automated scripts to abuse the free trial or service is not allowed. We may suspend
+          or terminate accounts involved in abuse.
+        </p>
+
+        <h2>4. Payments &amp; hour validity</h2>
+        <p>
+          Purchased hour packs are valid for 12 months from the date of purchase. Prices and
+          offers may change for future purchases, but existing valid hours in your balance remain
+          usable until they expire.
+        </p>
+
+        <h2>5. Limitation of liability</h2>
+        <p>
+          To the maximum extent permitted by law, {BRAND_COMPANY} provides the service &ldquo;as
+          is&rdquo; and our total liability for any claim related to the service is limited to the
+          amount you paid to us in the 12 months before the claim.
+        </p>
+
+        <h2>6. Contact</h2>
+        <p>
+          Questions about these terms? Email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        </p>
+      </article>
+    </PublicLayout>
+  );
+}
+
+export function RefundPage({ onNavigate, isSignedIn }: LegalPageProps) {
+  return (
+    <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
+      <article className="pub-container pub-legal">
+        <h1>Refund Policy</h1>
+        <p className="pub-legal__updated">
+          {BRAND_NAME} · Operated by {BRAND_COMPANY} · Updated December 2026
+        </p>
+        {/* TODO(Lucas): add Vetro Junction company registration number and business address if required */}
+
+        <h2>1. Free trial</h2>
+        <p>
+          New accounts receive 30 free minutes upon confirming their email address, with no payment
+          or card required.
+        </p>
+
+        <h2>2. Unused purchased hours</h2>
+        <p>
+          If you purchase an hour pack and decide not to use it, any <strong>unused</strong>{' '}
+          purchased hours are refundable within <strong>14 days</strong> of the purchase date.
+        </p>
+
+        <h2>3. Used time</h2>
+        <p>
+          Minutes or hours that have already been used for live interpretation, recording upload,
+          or document translation are not refundable.
+        </p>
+
+        <h2>4. How to request a refund</h2>
+        <p>
+          Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> from your account email
+          address within 14 days of purchase and include your payment reference. We will refund the
+          unused portion to your original payment method.
+        </p>
+      </article>
+    </PublicLayout>
+  );
+}

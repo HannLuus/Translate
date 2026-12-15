@@ -11,6 +11,29 @@
   overflow: hidden;
 }
 
+.app__brand-footer {
+  flex-shrink: 0;
+  margin-top: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.75rem;
+  color: #64748b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+}
+
+.app__brand-footer a {
+  color: #475569;
+  text-decoration: none;
+}
+
+.app__brand-footer a:hover {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+
 .app__header {
   flex-shrink: 0;
   margin-bottom: 0.5rem;

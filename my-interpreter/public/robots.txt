@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /pricing
+Allow: /terms
+Allow: /privacy
+Allow: /refund
+Disallow: /login
+Disallow: /signup
+
+Sitemap: https://meetings.vetrojunction.com/sitemap.xml

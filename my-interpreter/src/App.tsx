@@ -27,6 +27,10 @@ import { extractNewSuffix, isDuplicateSegment } from './textMerge';
 import { SPEECH_SPEEDS, useSpeechPlayer } from './useSpeechPlayer';
 import { APP_UPDATE_EVENT, getAppBuildTime, getAppVersionLabel } from './appVersion';
 import { AuthScreen } from './components/AuthScreen';
+import { LandingPage } from './landing/LandingPage';
+import { PricingPage } from './landing/PricingPage';
+import { PrivacyPage, RefundPage, TermsPage } from './legal/LegalPages';
+import { BRAND_COMPANY, BRAND_URL } from './brand';
 import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
 import { CompleteProfile } from './components/CompleteProfile';
@@ -121,7 +125,13 @@ function directoryEntriesToText(entries: DirectoryEntry[] | undefined): string {
   return lines.join('\n');
 }
 
-function InterpreterApp() {
+function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) {
+  useEffect(() => {
+    document.body.classList.add('app-locked');
+    return () => {
+      document.body.classList.remove('app-locked');
+    };
+  }, []);
   const {
     session,
     user,
@@ -2170,24 +2180,122 @@ function InterpreterApp() {
           </button>
         </motion.p>
       )}
+      <footer className="app__brand-footer">
+        <span>
+          Built by{' '}
+          <a href={BRAND_URL} target="_blank" rel="noopener noreferrer">
+            {BRAND_COMPANY}
+          </a>
+        </span>
+        <a
+          href="/terms"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate('/terms');
+          }}
+        >
+          Terms
+        </a>
+        <a
+          href="/privacy"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate('/privacy');
+          }}
+        >
+          Privacy
+        </a>
+        <a
+          href="/refund"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate('/refund');
+          }}
+        >
+          Refunds
+        </a>
+      </footer>
     </div>
   );
 }
 
+function normalizePath(raw: string): string {
+  const clean = raw.replace(/\/+$/, '');
+  return clean === '' ? '/' : clean;
+}
+
 function AppGate() {
   const { session, profile, loading, recoveryPending } = useAuth();
+  const [pathname, setPathname] = useState<string>(() => normalizePath(window.location.pathname));
+
+  useEffect(() => {
+    const onPopState = () => setPathname(normalizePath(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((path: string) => {
+    const next = normalizePath(path);
+    if (next !== normalizePath(window.location.pathname)) {
+      window.history.pushState({}, '', next);
+    }
+    setPathname(next);
+    window.scrollTo(0, 0);
+  }, []);
+
+  const isIndexablePublicRoute =
+    pathname === '/pricing' ||
+    pathname === '/terms' ||
+    pathname === '/privacy' ||
+    pathname === '/refund' ||
+    (pathname === '/' && !session);
+
+  useEffect(() => {
+    let robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!isIndexablePublicRoute) {
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.name = 'robots';
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.content = 'noindex, nofollow';
+    } else if (robotsMeta) {
+      robotsMeta.content = 'index, follow';
+    }
+  }, [isIndexablePublicRoute]);
+
+  if (pathname === '/pricing') {
+    return <PricingPage onNavigate={navigate} isSignedIn={Boolean(session)} />;
+  }
+  if (pathname === '/terms') {
+    return <TermsPage onNavigate={navigate} isSignedIn={Boolean(session)} />;
+  }
+  if (pathname === '/privacy') {
+    return <PrivacyPage onNavigate={navigate} isSignedIn={Boolean(session)} />;
+  }
+  if (pathname === '/refund') {
+    return <RefundPage onNavigate={navigate} isSignedIn={Boolean(session)} />;
+  }
+
   if (loading) {
+    if (!session && pathname !== '/login' && pathname !== '/signup') {
+      return <LandingPage onNavigate={navigate} isSignedIn={false} />;
+    }
     return (
       <div className="auth-screen">
         <p>Loading…</p>
       </div>
     );
   }
-  if (!session) return <AuthScreen />;
+  if (!session) {
+    if (pathname === '/login') return <AuthScreen initialMode="login" onNavigate={navigate} />;
+    if (pathname === '/signup') return <AuthScreen initialMode="signup" onNavigate={navigate} />;
+    return <LandingPage onNavigate={navigate} isSignedIn={false} />;
+  }
   // A reset link must never act as a plain login: lock the app until a new password is saved.
   if (recoveryPending) return <SetNewPasswordScreen />;
   if (!profile) return <CompleteProfile />;
-  return <InterpreterApp />;
+  return <InterpreterApp onNavigate={navigate} />;
 }
 
 export default function App() {

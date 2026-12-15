@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { BRAND_BY, BRAND_NAME } from '../brand';
 import { DATA_AGREEMENT_TEXT } from '../lib/bookingConstants';
 import { savePendingSignupPrefs, supabase } from '../lib/supabase';
 import { setupProfile } from '../services/productApi';
@@ -7,8 +8,17 @@ import { setupProfile } from '../services/productApi';
 type Mode = 'login' | 'signup' | 'forgot' | 'confirm_pending';
 const RESEND_COOLDOWN_SECONDS = 60;
 
-export function AuthScreen() {
-  const [mode, setMode] = useState<Mode>('login');
+export interface AuthScreenProps {
+  initialMode?: 'login' | 'signup';
+  onNavigate?: (path: string) => void;
+}
+
+export function AuthScreen({ initialMode = 'login', onNavigate }: AuthScreenProps = {}) {
+  const [mode, setMode] = useState<Mode>(initialMode);
+
+  useEffect(() => {
+    setMode((prev) => (prev === 'forgot' || prev === 'confirm_pending' ? prev : initialMode));
+  }, [initialMode]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [region, setRegion] = useState<'myanmar' | 'international'>('myanmar');
@@ -141,9 +151,22 @@ export function AuthScreen() {
   return (
     <div className="auth-screen">
       <motion.div className="auth-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="auth-card__title">Burmese–English Interpreter</h1>
+        {onNavigate && (
+          <a
+            href="/"
+            className="auth-forgot"
+            style={{ display: 'inline-block', marginBottom: '0.75rem', marginTop: 0 }}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/');
+            }}
+          >
+            ← Back to {BRAND_NAME}
+          </a>
+        )}
+        <h1 className="auth-card__title">{BRAND_NAME}</h1>
         <p className="auth-card__subtitle">
-          Understand Burmese meetings in real time, reply in natural Burmese, and save AI meeting minutes.
+          {BRAND_BY} · Understand Burmese meetings in real time, reply in natural Burmese, and save AI meeting minutes.
         </p>
         <ul className="auth-card__highlights">
           <li><strong>Live meetings:</strong> Teams, Zoom, or face-to-face via mic</li>
@@ -249,19 +272,64 @@ export function AuthScreen() {
           {mode === 'signup' ? (
             <>
               Already have an account?{' '}
-              <button type="button" onClick={() => setMode('login')}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  onNavigate?.('/login');
+                }}
+              >
                 Sign in
               </button>
             </>
           ) : mode === 'login' ? (
             <>
               New here?{' '}
-              <button type="button" onClick={() => setMode('signup')}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signup');
+                  onNavigate?.('/signup');
+                }}
+              >
                 Create account
               </button>
             </>
           ) : null}
         </p>
+        {onNavigate && (
+          <p className="auth-switch" style={{ marginTop: '0.75rem', fontSize: '0.8rem' }}>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('/terms');
+              }}
+            >
+              Terms
+            </a>
+            {' · '}
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('/privacy');
+              }}
+            >
+              Privacy
+            </a>
+            {' · '}
+            <a
+              href="/refund"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate('/refund');
+              }}
+            >
+              Refunds
+            </a>
+          </p>
+        )}
       </motion.div>
     </div>
   );

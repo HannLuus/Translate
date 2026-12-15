@@ -22,7 +22,7 @@ body,
   background-color: #ffffff;
 }
 
-body {
+body.app-locked {
   overflow: hidden;
 }
 
@@ -45,7 +45,7 @@ h1 {
 }
 
 @media (max-width: 899px) {
-  body {
+  body.app-locked {
     overflow: auto;
   }
 }

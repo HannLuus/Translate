@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { APP_UPDATE_EVENT } from './appVersion'
 import './index.css'
-import App from './App.tsx';
+import { RootRouter } from './landing/RootRouter';
 
 registerSW({
   immediate: true,
@@ -16,6 +16,6 @@ registerSW({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <RootRouter />
   </StrictMode>,
 )

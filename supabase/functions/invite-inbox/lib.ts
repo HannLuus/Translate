@@ -1014,6 +1014,12 @@ export async function handleInviteInbox(req: Request, deps: InviteInboxDeps): Pr
       return json({ error: 'This is already your account email address.' }, 400);
     }
 
+    // Abuse guard: at most one confirmation email per target address per day.
+    if (await deps.shouldThrottleReply(email, nowMs)) {
+      return json({ error: 'We already sent a link to this address today. Please check that inbox (and spam).' }, 429);
+    }
+    await deps.recordReplySent(email, nowMs);
+
     const token = generateLinkToken();
     const tokenHash = await sha256Hex(token);
     const expiresAt = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString();

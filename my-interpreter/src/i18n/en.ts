@@ -531,6 +531,8 @@ export const en = {
   inviteFaq4A: 'No. Nothing joins your call.',
   inviteFaq5Q: "Can I do this for a meeting I'm only invited to?",
   inviteFaq5A: 'Yes — just forward the invitation email.',
+  inviteFaq6Q: 'Can our company use its own address, like meetings@ourcompany.com?',
+  inviteFaq6A: 'Yes. Ask your IT person to create meetings@yourcompany.com and set it to forward to meetings@vetrojunction.com. Your staff then add your own company address, and it still reaches us.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

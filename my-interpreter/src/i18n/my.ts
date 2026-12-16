@@ -536,4 +536,7 @@ export const my: TranslationDict = {
   inviteFaq4A: 'မဖမ်းယူပါ။ သင့်ခေါ်ဆိုမှုထဲသို့ မည်သည့်အရာမှ ဝင်ရောက်ခြင်း မရှိပါ။',
   inviteFaq5Q: 'ကျွန်ုပ်ကို ဖိတ်ထားသော အစည်းအဝေးအတွက်ရော လုပ်နိုင်ပါသလား?',
   inviteFaq5A: 'လုပ်နိုင်ပါသည် — ဖိတ်စာ အီးမေးလ်ကို Forward လုပ်လိုက်ရုံပါပဲ။',
+  // REVIEW: Thuzar (task 14)
+  inviteFaq6Q: 'ကျွန်ုပ်တို့ကုမ္ပဏီ၏ ကိုယ်ပိုင်လိပ်စာ (ဥပမာ meetings@ourcompany.com) ကို သုံးနိုင်ပါသလား။',
+  inviteFaq6A: 'သုံးနိုင်ပါသည်။ သင့် IT တာဝန်ခံကို meetings@yourcompany.com ဖွင့်ပြီး meetings@vetrojunction.com သို့ Forward လုပ်ရန် သတ်မှတ်ခိုင်းပါ။ ထို့နောက် ဝန်ထမ်းများက ကုမ္ပဏီလိပ်စာကို ထည့်ရုံဖြင့် ကျွန်ုပ်တို့ထံ ရောက်ပါမည်။',
 } as const;

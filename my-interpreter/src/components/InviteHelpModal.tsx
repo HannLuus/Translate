@@ -124,6 +124,8 @@ export function InviteHelpContent() {
           <dd>{t('inviteFaq4A')}</dd>
           <dt>{t('inviteFaq5Q')}</dt>
           <dd>{t('inviteFaq5A')}</dd>
+          <dt>{t('inviteFaq6Q')}</dt>
+          <dd>{t('inviteFaq6A')}</dd>
         </dl>
       </section>
     </div>

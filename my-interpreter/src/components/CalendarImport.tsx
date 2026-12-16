@@ -363,7 +363,8 @@ export function CalendarImport({
 
         <div className="invite-inbox-box__addr-row">
           <code className="invite-inbox-box__email" data-testid="invite-inbox-address">
-            {INVITE_INBOX_ADDRESS}
+            {INVITE_INBOX_ADDRESS.split('@')[0]}
+            <wbr />@{INVITE_INBOX_ADDRESS.split('@')[1]}
           </code>
           <div className="invite-inbox-box__addr-actions">
             <button

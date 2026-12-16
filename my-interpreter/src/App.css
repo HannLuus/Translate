@@ -4433,3 +4433,357 @@
     color: #ffffff;
   }
 }
+
+/* Task 14: Invite inbox ("Send us your invitation") */
+.invite-inbox-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.invite-inbox-box__why {
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.invite-inbox-box__how-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #4338ca;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.invite-inbox-box__addr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.invite-inbox-box__email {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.01em;
+  word-break: break-all;
+}
+
+.invite-inbox-box__addr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.invite-inbox-box__mailto {
+  display: none;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .invite-inbox-box__mailto {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+}
+
+.invite-inbox-box__toast {
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cal-import__inbox-li {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.cal-import__inbox-li .cal-import__event-row {
+  flex: 1;
+}
+
+.cal-import__inbox-li--cancelled .cal-import__event-row {
+  opacity: 0.58;
+  cursor: default;
+}
+
+.cal-import__cancelled-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.cal-import__inbox-del {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0 0.55rem;
+  cursor: pointer;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-import__inbox-del:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.guide-prep-step__tip,
+.prep-tut-card__tip {
+  margin: 0.45rem 0 0;
+  font-size: 0.84rem;
+  color: #4338ca;
+  font-weight: 500;
+}
+
+/* Invite Help Modal */
+.invite-help-modal {
+  max-width: 720px;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.invite-help__address-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+}
+
+.invite-help__address {
+  font-weight: 700;
+  font-size: 1rem;
+  color: #1e1b4b;
+  word-break: break-all;
+}
+
+.invite-help__section {
+  margin-top: 1.15rem;
+}
+
+.invite-help__section h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.invite-help__why {
+  margin: 0 0 0.7rem;
+  font-size: 0.92rem;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.invite-help__strip {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: #1e293b;
+}
+
+.invite-help__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.7rem;
+}
+
+.invite-help__card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+}
+
+.invite-help__card h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.invite-help__card ol,
+.invite-help__card p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.invite-help__card ol {
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.invite-help__second-way {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  font-size: 0.88rem;
+  color: #78350f;
+}
+
+.invite-help__second-way p {
+  margin: 0.3rem 0 0;
+}
+
+.invite-help__warning {
+  font-weight: 600;
+}
+
+.invite-help__privacy {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.88rem;
+  color: #14532d;
+}
+
+.invite-help__privacy p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.invite-help__faq {
+  margin: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.invite-help__faq dt {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.invite-help__faq dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.88rem;
+  color: #334155;
+  line-height: 1.45;
+}
+
+/* Account linked email addresses modal */
+.invite-addr-modal {
+  max-width: 480px;
+}
+
+.invite-addr__list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.invite-addr__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.9rem;
+}
+
+.invite-addr__badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.invite-addr__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.invite-addr__form .app__glossary-input {
+  flex: 1;
+  min-width: 200px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .invite-inbox-box {
+    background: #0f172a;
+    border-color: #334155;
+  }
+  .invite-inbox-box__why {
+    color: #cbd5e1;
+  }
+  .invite-inbox-box__how-link {
+    color: #a5b4fc;
+  }
+  .invite-inbox-box__addr-row {
+    background: #1e293b;
+    border-color: #334155;
+  }
+  .invite-inbox-box__email {
+    color: #f8fafc;
+  }
+  .cal-import__inbox-del {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+  .invite-help__section h3,
+  .invite-help__card h4,
+  .invite-help__faq dt {
+    color: #f1f5f9;
+  }
+  .invite-help__why,
+  .invite-help__strip,
+  .invite-help__card ol,
+  .invite-help__card p,
+  .invite-help__faq dd {
+    color: #cbd5e1;
+  }
+  .invite-help__card,
+  .invite-addr__item {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f1f5f9;
+  }
+}

@@ -50,6 +50,14 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
             meeting you pick. We never change your calendar and you can disconnect at any time.
           </li>
           <li>
+            <strong>Forwarded meeting invitations (optional):</strong> if you forward an invitation
+            to <code>meetings@vetrojunction.com</code>, we only read the invitation you send us:
+            title, time, agenda, names and email addresses. We use it only to prepare YOUR meeting.
+            We never email the other attendees, never join the meeting, and never share or sell the
+            information. Delete an invitation in the app any time; unused invitations are deleted
+            after 60 days.
+          </li>
+          <li>
             <strong>Payment &amp; balance records:</strong> hour packs purchased, trial status, and
             remaining minutes.
           </li>
@@ -100,8 +108,9 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
 
         <h2>5. Deletion &amp; your rights</h2>
         <p>
-          You can delete any saved meeting directly inside the app at any time. To request full
-          account deletion, email{' '}
+          You can delete any saved meeting or forwarded invitation directly inside the app at any
+          time (unused forwarded invitations are also deleted automatically after 60 days). To
+          request full account deletion, email{' '}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> — we delete accounts within 7
           days of request.
         </p>

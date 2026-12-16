@@ -1,0 +1,34 @@
+From: "Kyaw Zin Tun" <kyaw@yoma.com.mm>
+To: meetings@vetrojunction.com
+Subject: Fwd: Weekly ops sync
+Authentication-Results: mx.resend.com; dkim=pass; spf=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="OUTLOOK_BOUNDARY"
+
+--OUTLOOK_BOUNDARY
+Content-Type: text/plain; charset="utf-8"
+
+---------- Forwarded message ---------
+Please prepare names for this meeting.
+
+--OUTLOOK_BOUNDARY
+Content-Type: text/calendar; charset="utf-8"; method=REQUEST
+
+BEGIN:VCALENDAR
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:uid-outlook-001@yoma.com.mm
+SUMMARY:Weekly ops sync
+DTSTART:20261218T033000Z
+DTEND:20261218T043000Z
+ORGANIZER;CN="U Kyaw Zin Tun":mailto:kyaw@yoma.com.mm
+ATTENDEE;CN="Daw Khin Thida":mailto:khin@yoma.com.mm
+ATTENDEE;CN="Ko Min Htet":mailto:minhtet@yoma.com.mm
+ATTENDEE;CUTYPE=ROOM;CN="Yangon Boardroom":mailto:room-ygn@yoma.com.mm
+ATTENDEE:mailto:meetings@vetrojunction.com
+DESCRIPTION:Review Q4 fuel delivery targets.\n\n________________________________________________________________________________\nMicrosoft Teams Need help?\nJoin the meeting now\nhttps://teams.microsoft.com/l/meetup-join/19%3ameeting_abc123\nMeeting ID: 456 789 123\nPasscode: ab12cd
+END:VEVENT
+END:VCALENDAR
+
+--OUTLOOK_BOUNDARY--

@@ -39,6 +39,8 @@ import { AppMenu } from './components/AppMenu';
 import { formatUserError } from './lib/errorMessages';
 import { detectDevice, isTabAudioMode } from './lib/deviceDetect';
 import { FirstRunGuide } from './components/FirstRunGuide';
+import { InviteAddressesModal } from './components/InviteAddressesModal';
+import { InviteHelpModal } from './components/InviteHelpModal';
 import { PrepCoach, PrepStatusLine } from './components/PrepCoach';
 import { shouldShowPrepCoach } from './lib/exampleProfile';
 import { DeviceCheckModal } from './components/DeviceCheckModal';
@@ -54,6 +56,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { buildMinutesSpeechText, formatMinutesDownload, getActionItemRows } from './lib/meetingFormat';
 import { getRecordingBalanceSeconds, hasActiveTrialGrant } from './lib/supabase';
 import { createSavedMeeting, updateSavedMeeting } from './services/meetingsDb';
+import { linkInboxToken } from './services/inviteInboxApi';
 import { readUserPref, writeUserPref } from './lib/userLocalPrefs';
 import { loadWorkspaceForUser, upsertInterpreterWorkspace } from './services/interpreterWorkspaceDb';
 import {
@@ -148,6 +151,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [showDeviceCheck, setShowDeviceCheck] = useState(false);
+  const [showInviteAddresses, setShowInviteAddresses] = useState(false);
+  const [showInviteHelp, setShowInviteHelp] = useState(false);
+  const [inviteLinkBanner, setInviteLinkBanner] = useState<string | null>(null);
+  const [inviteLinkError, setInviteLinkError] = useState<string | null>(null);
   const [prepModalOpen, setPrepModalOpen] = useState(false);
 
   useEffect(() => {
@@ -160,6 +167,39 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       window.history.replaceState({}, '', nextUrl);
     }
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const params = new URLSearchParams(window.location.search);
+    const urlToken = params.get('link-inbox')?.trim();
+    const storedToken = sessionStorage.getItem('mma-link-inbox-token')?.trim();
+    const token = urlToken || storedToken;
+    if (!token) return;
+
+    if (urlToken) {
+      params.delete('link-inbox');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+    sessionStorage.removeItem('mma-link-inbox-token');
+
+    void linkInboxToken(token)
+      .then((res) => {
+        const msg =
+          res.movedCount === 1
+            ? t('inviteLinkDoneOne').replace('{email}', res.email)
+            : res.movedCount > 1
+              ? t('inviteLinkDoneMany')
+                  .replace('{email}', res.email)
+                  .replace('{count}', String(res.movedCount))
+              : t('inviteLinkDoneZero').replace('{email}', res.email);
+        setInviteLinkBanner(msg);
+      })
+      .catch((err) => {
+        setInviteLinkError(err instanceof Error ? err.message : String(err));
+      });
+  }, [user?.id, t]);
   const [prepTutorialSeq, setPrepTutorialSeq] = useState(0);
   const [showPrepCoach, setShowPrepCoach] = useState(false);
   const [prepCoachDismissedIds, setPrepCoachDismissedIds] = useState<string[]>([]);
@@ -1848,6 +1888,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               onHelp={() => setShowFirstRunGuide(true)}
               onDeviceCheck={() => setShowDeviceCheck(true)}
               onChangePassword={() => setShowChangePassword(true)}
+              onInviteAddresses={() => setShowInviteAddresses(true)}
+              onInviteHelp={() => setShowInviteHelp(true)}
               onOwnerDashboard={() => setShowOwnerDashboard(true)}
               onSignOut={() => void signOut()}
             />
@@ -1856,6 +1898,32 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         {profile?.is_owner && (
           <div id="owner-confirm-panel">
             <OwnerConfirmPanel onConfirmed={() => void refreshBalance()} />
+          </div>
+        )}
+        {(inviteLinkBanner || inviteLinkError) && (
+          <div
+            role="status"
+            data-testid="invite-link-result"
+            className={inviteLinkError ? 'cal-import__error' : 'cal-import__banner'}
+            style={{
+              marginTop: '0.65rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+            }}
+          >
+            <span>{inviteLinkError || inviteLinkBanner}</span>
+            <button
+              type="button"
+              className="app__glossary-btn app__glossary-btn--cancel"
+              onClick={() => {
+                setInviteLinkBanner(null);
+                setInviteLinkError(null);
+              }}
+            >
+              ×
+            </button>
           </div>
         )}
         {isTrialActive && !trialWelcomeDismissed && (
@@ -2614,6 +2682,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           <SetNewPasswordScreen mode="change" onDone={() => setShowChangePassword(false)} />
         </div>
       )}
+      {showInviteAddresses && (
+        <InviteAddressesModal onClose={() => setShowInviteAddresses(false)} />
+      )}
+      {showInviteHelp && <InviteHelpModal onClose={() => setShowInviteHelp(false)} />}
       {showSavedMeetings && (
         <div className="app__modal-backdrop">
           <SavedMeetingsPanel
@@ -2809,6 +2881,14 @@ function AppGate() {
     );
   }
   if (!session) {
+    const linkToken = new URLSearchParams(window.location.search).get('link-inbox')?.trim();
+    if (linkToken) {
+      sessionStorage.setItem('mma-link-inbox-token', linkToken);
+      return <AuthScreen initialMode="login" onNavigate={navigate} />;
+    }
+    if (sessionStorage.getItem('mma-link-inbox-token')) {
+      return <AuthScreen initialMode="login" onNavigate={navigate} />;
+    }
     if (pathname === '/login') return <AuthScreen initialMode="login" onNavigate={navigate} />;
     if (pathname === '/signup') return <AuthScreen initialMode="signup" onNavigate={navigate} />;
     return <LandingPage onNavigate={navigate} isSignedIn={false} />;

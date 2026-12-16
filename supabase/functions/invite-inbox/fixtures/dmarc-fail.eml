@@ -1,0 +1,12 @@
+From: spoofed@yoma.com.mm
+To: meetings@vetrojunction.com
+Subject: Fwd: Fake invite
+Authentication-Results: mx.resend.com; dkim=fail; spf=fail; dmarc=fail
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+From: boss@yoma.com.mm
+To: meetings@vetrojunction.com
+Subject: Fake invite
+
+Please ignore this spoofed mail.

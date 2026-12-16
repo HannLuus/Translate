@@ -209,9 +209,10 @@ export async function sendEmail(opts: {
   subject: string;
   text: string;
   html?: string;
+  from?: string;
 }): Promise<{ ok: boolean; dryRun?: boolean; error?: string }> {
   const apiKey = getEnv('RESEND_API_KEY');
-  const from = getEnv('RESEND_FROM_EMAIL') ?? 'no-reply@lucas-dev-server.tech';
+  const from = opts.from?.trim() || getEnv('RESEND_FROM_EMAIL') || 'no-reply@lucas-dev-server.tech';
 
   if (isDryRun() || !apiKey) {
     console.log(

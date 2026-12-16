@@ -107,6 +107,7 @@ export function FirstRunGuide({ onSelectMode, onStartPrepTutorial, onClose }: Fi
                   {t('guidePrepBannerTitle')}
                 </span>
                 <p className="guide-prep-step__desc">{t('guidePrepBannerDesc')}</p>
+                <p className="guide-prep-step__tip">{t('invitePrepTip')}</p>
               </div>
               <div className="guide-prep-step__actions">
                 {onStartPrepTutorial && (

@@ -1,0 +1,16 @@
+From: Kyaw Zin Tun <kyaw@yoma.com.mm>
+To: meetings@vetrojunction.com
+Subject: Cancelled: Weekly ops sync
+Authentication-Results: mx.resend.com; dkim=pass; spf=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/calendar; charset="utf-8"; method=CANCEL
+
+BEGIN:VCALENDAR
+VERSION:2.0
+METHOD:CANCEL
+BEGIN:VEVENT
+UID:uid-outlook-001@yoma.com.mm
+SUMMARY:Weekly ops sync
+STATUS:CANCELLED
+END:VEVENT
+END:VCALENDAR

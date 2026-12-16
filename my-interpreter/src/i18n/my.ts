@@ -453,4 +453,87 @@ export const my: TranslationDict = {
   calApplyBtn: 'အစည်းအဝေး ပရိုဖိုင်တွင် သိမ်းမည်',
   calAddBurmeseBtn: 'မြန်မာစာလုံးပေါင်း ထည့်ရန်',
   calAddingBurmese: 'ထည့်နေသည်…',
-};
+
+  // REVIEW: Thuzar (task 14)
+  inviteBoxTitle: 'သင့်ဖိတ်စာကို ပို့ပေးပါ',
+  inviteOneLineWhy:
+    'အစည်းအဝေး ဖိတ်စာကို ဤလိပ်စာသို့ Forward လုပ်လိုက်ရုံဖြင့် အမည်အားလုံးနှင့် အစီအစဉ်များ အလိုအလျောက် ဖြည့်သွင်းပေးပါမည်။',
+  inviteHowLink: 'ဘယ်လိုလုပ်ရမလဲ?',
+  inviteCopyBtn: 'Copy',
+  inviteCopied: 'ကူးယူပြီးပါပြီ',
+  inviteOpenMailBtn: 'အီးမေးလ် ဖွင့်ရန်',
+  inviteListTitle: 'သင့်ဖိတ်စာများမှ',
+  inviteCancelledBadge: 'စီစဉ်သူမှ ပယ်ဖျက်လိုက်သည်',
+  inviteDeleteBtn: 'ဖိတ်စာ ဖျက်ရန်',
+  inviteNewToast: 'ဖိတ်စာအသစ် ရောက်ပါပြီ: {title} ({count} ဦး)',
+  invitePrepTip:
+    'အကြံပြုချက် - သင့်အစည်းအဝေး ဖိတ်စာကို meetings@vetrojunction.com သို့ Forward လုပ်လိုက်ပါက အမည်များ အလိုအလျောက် ပြည့်သွားပါမည်။',
+  inviteAddressesTitle: 'ဖိတ်စာများအတွက် ကျွန်ုပ်၏ အီးမေးလ်လိပ်စာများ',
+  inviteAddressesHint:
+    'ဤလိပ်စာများထဲမှ မည်သည့်လိပ်စာဖြင့်မဆို ဖိတ်စာ Forward လုပ်ပါက သင့်အကောင့်ထဲသို့ တိုက်ရိုက်ရောက်ပါမည်။',
+  inviteAddrPrimary: 'အကောင့် အီးမေးလ်',
+  inviteAddrRemove: 'ဖယ်ရှားရန်',
+  inviteAddrPlaceholder: 'အခြားအီးမေးလ် ထည့်ရန် (ဥပမာ name@company.com)',
+  inviteAddrAddBtn: 'အခြားလိပ်စာ ထည့်ရန်',
+  inviteAddrSending: 'ပို့နေသည်…',
+  inviteAddrSent: '{email} သို့ အတည်ပြုလင့်ခ် ပို့လိုက်ပါပြီ။ ချိတ်ဆက်မှုပြီးမြောက်ရန် ထိုအီးမေးလ်တွင် ဖွင့်ပါ။',
+  inviteLinkDoneOne:
+    'ပြီးပါပြီ - {email} မှ ဖိတ်စာများသည် သင့်အကောင့်ထဲသို့ ရောက်ရှိပါမည်။ စောင့်နေသော ဖိတ်စာ ၁ ခုကို ထည့်သွင်းပြီးပါပြီ။',
+  inviteLinkDoneMany:
+    'ပြီးပါပြီ - {email} မှ ဖိတ်စာများသည် သင့်အကောင့်ထဲသို့ ရောက်ရှိပါမည်။ စောင့်နေသော ဖိတ်စာ {count} ခုကို ထည့်သွင်းပြီးပါပြီ။',
+  inviteLinkDoneZero:
+    'ပြီးပါပြီ - {email} မှ ဖိတ်စာများသည် သင့်အကောင့်ထဲသို့ ရောက်ရှိပါမည်။',
+  inviteHelpModalTitle: 'သင့်ဖိတ်စာကို ပို့နည်း',
+  inviteHelpWhyTitle: 'အစည်းအဝေး ဖိတ်စာကို ဘာကြောင့် Forward လုပ်သင့်သလဲ?',
+  inviteWhyFull:
+    'မြန်မာအမည်များသည် ဘာသာပြန်ရာတွင် အခက်ခဲဆုံး ဖြစ်ပါသည်။ အစည်းအဝေးတွင် မည်သူတွေပါဝင်ကြောင်း အက်ပ်က သိထားပါက ခန့်မှန်းမည့်အစား ဦးကျော်ဇင်ထွန်း ဟု မှန်ကန်စွာ ရေးပေးနိုင်ပါသည်။ ဖိတ်စာကို Forward လုပ်လိုက်ရုံဖြင့် စက္ကန့် ၁၀ အတွင်း အမည်အားလုံးကို ရိုက်ထည့်စရာမလိုဘဲ ရရှိပါမည်။',
+  inviteHelpNextTitle: 'နောက်ထပ် ဘာဖြစ်မလဲ',
+  inviteHelpNext1: 'သင်သည် ဖိတ်စာကို meetings@vetrojunction.com သို့ Forward လုပ်ပါ။',
+  inviteHelpNext2: 'တစ်မိနစ်အတွင်း "Got it" အီးမေးလ် ပြန်လည်ရရှိပါမည်။',
+  inviteHelpNext3:
+    'အက်ပ်တွင် Prepare meeting → From your invitations → အစည်းအဝေးကို နှိပ်ပါ → အမည်များ စစ်ဆေးပါ → Save နှိပ်ပါ။',
+  inviteHelpHowTitle: 'အီးမေးလ်အက်ပ်အလိုက် အဆင့်ဆင့် လုပ်နည်း',
+  inviteCardOutlookDesktopTitle: 'Outlook (Windows / Mac app)',
+  inviteCardOutlookDesktop1: 'သင့် Calendar ထဲတွင် အစည်းအဝေးကို ဖွင့်ပါ။',
+  inviteCardOutlookDesktop2: 'Toolbar ရှိ Forward ကို နှိပ်ပါ (သင်စီစဉ်သော အစည်းအဝေးဖြစ်ပါက ⋯ → Forward ကို နှိပ်ပါ)။',
+  inviteCardOutlookDesktop3: 'meetings@vetrojunction.com ကို ရိုက်ထည့်ပြီး Send နှိပ်ပါ။',
+  inviteCardOutlookWebTitle: 'Outlook on the web / new Outlook',
+  inviteCardOutlookWeb1: 'သင့် Calendar ထဲတွင် အစည်းအဝေးကို ဖွင့်ပါ။',
+  inviteCardOutlookWeb2: '⋯ → Forward ကို နှိပ်ပါ။',
+  inviteCardOutlookWeb3: 'meetings@vetrojunction.com ကို ရိုက်ထည့်ပြီး Send နှိပ်ပါ။',
+  inviteCardOutlookMobileTitle: 'Outlook ဖုန်းအက်ပ်',
+  inviteCardOutlookMobile1: 'ဖိတ်စာ အီးမေးလ်ကို ဖွင့်ပါ။',
+  inviteCardOutlookMobile2: '⋯ → Forward ကို နှိပ်ပါ။',
+  inviteCardOutlookMobile3: 'meetings@vetrojunction.com ကို ရိုက်ထည့်ပြီး Send နှိပ်ပါ။',
+  inviteCardTeamsTitle: 'Teams calendar',
+  inviteCardTeamsBody:
+    'Teams အစည်းအဝေးများသည် Outlook ထဲတွင် ရှိသောကြောင့် အထက်ပါ Outlook အဆင့်များအတိုင်း သုံးပါ။',
+  inviteCardGmailTitle: 'Gmail / Google Calendar',
+  inviteCardGmail1: 'Gmail ထဲတွင် ဖိတ်စာ အီးမေးလ်ကို ဖွင့်ပါ။',
+  inviteCardGmail2: 'Forward ကို နှိပ်ပါ။',
+  inviteCardGmail3: 'meetings@vetrojunction.com ကို ရိုက်ထည့်ပြီး Send နှိပ်ပါ။',
+  inviteCardZoomTitle: 'Zoom / အခြားအရာများ',
+  inviteCardZoomBody:
+    'ဖိတ်စာ အီးမေးလ်ကို meetings@vetrojunction.com သို့ Forward လုပ်ပါ။',
+  inviteCardAttendeeTitle: 'ဒုတိယနည်းလမ်း (အစည်းအဝေး စီစဉ်သူများအတွက်)',
+  inviteCardAttendeeBody:
+    'အစည်းအဝေး ဖန်တီးချိန်တွင် meetings@vetrojunction.com ကို ပါဝင်သူ (attendee) အဖြစ်လည်း ထည့်နိုင်ပါသည်။',
+  inviteCardAttendeeWarn:
+    'ထိုသို့ထည့်ပါက အစည်းအဝေးရှိ လူတိုင်းသည် ပါဝင်သူစာရင်းတွင် "meetings@vetrojunction.com" ကို မြင်ရပါမည်။ မမြင်စေလိုပါက Forward လုပ်နည်းကိုသာ သုံးပါ။ Forward လုပ်ခြင်းကို အကြံပြုပါသည်။',
+  inviteHelpPrivacyTitle: 'သင့်ကိုယ်ရေးအချက်အလက် လုံခြုံမှု',
+  inviteHelpPrivacyBody:
+    'သင်ပို့ပေးသော ဖိတ်စာထဲမှ ခေါင်းစဉ်၊ အချိန်၊ အစီအစဉ်၊ အမည်နှင့် အီးမေးလ်လိပ်စာများကိုသာ ကျွန်ုပ်တို့ ဖတ်ပါသည်။ သင့်အစည်းအဝေး ပြင်ဆင်ရန်အတွက်သာ အသုံးပြုပါသည်။ အခြားပါဝင်သူများထံ ဘယ်တော့မှ အီးမေးလ်မပို့ပါ၊ အစည်းအဝေးထဲ မဝင်ပါ၊ အချက်အလက်များကို မျှဝေခြင်း သို့မဟုတ် ရောင်းချခြင်း ဘယ်တော့မှ မလုပ်ပါ။ အက်ပ်ထဲတွင် မည်သည့်အချိန်မဆို ဖျက်နိုင်ပြီး အသုံးမပြုသော ဖိတ်စာများကို ရက် ၆၀ အကြာတွင် အလိုအလျောက် ဖျက်ပါသည်။',
+  inviteHelpFaqTitle: 'မေးလေ့ရှိသော မေးခွန်းများ',
+  inviteFaq1Q: 'အခြားသူများ သိသွားမလား?',
+  inviteFaq1A: 'မသိပါ — ဖိတ်စာကို Forward လုပ်သည့်အခါ အခြားသူများ မသိပါ။',
+  inviteFaq2Q: 'ကျွန်ုပ်၏ အလုပ်အီးမေးလ်မှ ပို့လိုက်သော်လည်း အကောင့်က Gmail ဖြစ်နေသည်',
+  inviteFaq2A:
+    'ကျွန်ုပ်တို့ ပြန်ပို့ပေးသော အီးမေးလ်ထဲရှိ လင့်ခ်ကို နှိပ်ပါ၊ သို့မဟုတ် Menu → ဖိတ်စာများအတွက် ကျွန်ုပ်၏ အီးမေးလ်လိပ်စာများ တွင် သင့်အလုပ်အီးမေးလ်ကို ထည့်ပါ။',
+  inviteFaq3Q: 'ဘာမှ မရောက်လာပါ',
+  inviteFaq3A:
+    'လိပ်စာ (meetings@vetrojunction.com) မှန်မမှန် စစ်ဆေးပါ။ "Got it" အီးမေးလ်သည် တစ်မိနစ်အတွင်း ရောက်လာပါမည် — မတွေ့ပါက spam ဖိုဒါကို စစ်ဆေးပါ။',
+  inviteFaq4Q: 'အစည်းအဝေးကို အသံဖမ်းယူပါသလား?',
+  inviteFaq4A: 'မဖမ်းယူပါ။ သင့်ခေါ်ဆိုမှုထဲသို့ မည်သည့်အရာမှ ဝင်ရောက်ခြင်း မရှိပါ။',
+  inviteFaq5Q: 'ကျွန်ုပ်ကို ဖိတ်ထားသော အစည်းအဝေးအတွက်ရော လုပ်နိုင်ပါသလား?',
+  inviteFaq5A: 'လုပ်နိုင်ပါသည် — ဖိတ်စာ အီးမေးလ်ကို Forward လုပ်လိုက်ရုံပါပဲ။',
+} as const;

@@ -231,6 +231,9 @@ export function PrepTutorial({
 
         <p className="prep-tut-card__what">{t(copy.what)}</p>
         <p className="prep-tut-card__why">{t(copy.why)}</p>
+        {step.id === 'people' && (
+          <p className="prep-tut-card__tip">{t('invitePrepTip')}</p>
+        )}
 
         <div className="prep-tut-card__actions">
           {clampedIndex > 0 && (

@@ -1,0 +1,20 @@
+From: Kyaw Zin Tun <kyaw@yoma.com.mm>
+To: meetings@vetrojunction.com
+Subject: Updated: Weekly ops sync
+Authentication-Results: mx.resend.com; dkim=pass; spf=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/calendar; charset="utf-8"; method=REQUEST
+
+BEGIN:VCALENDAR
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:uid-outlook-001@yoma.com.mm
+SUMMARY:Weekly ops sync (moved to 11:00)
+DTSTART:20261218T043000Z
+DTEND:20261218T053000Z
+ORGANIZER;CN="U Kyaw Zin Tun":mailto:kyaw@yoma.com.mm
+ATTENDEE;CN="Daw Khin Thida":mailto:khin@yoma.com.mm
+DESCRIPTION:Updated agenda: focus on Mandalay delivery.
+END:VEVENT
+END:VCALENDAR

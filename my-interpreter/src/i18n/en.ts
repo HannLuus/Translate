@@ -448,6 +448,89 @@ export const en = {
   calApplyBtn: 'Save to meeting profile',
   calAddBurmeseBtn: 'Add Burmese spellings',
   calAddingBurmese: 'Adding…',
+
+  // Task 14: Invite inbox ("Send us your invitation")
+  inviteBoxTitle: 'Send us your invitation',
+  inviteOneLineWhy:
+    'Forward any meeting invitation to this address — every name and the agenda fill themselves in.',
+  inviteHowLink: 'How?',
+  inviteCopyBtn: 'Copy',
+  inviteCopied: 'Copied',
+  inviteOpenMailBtn: 'Open my email',
+  inviteListTitle: 'From your invitations',
+  inviteCancelledBadge: 'Cancelled by the organizer',
+  inviteDeleteBtn: 'Delete invitation',
+  inviteNewToast: 'New invitation: {title} ({count} people)',
+  invitePrepTip:
+    'Tip: forward your meeting invitation to meetings@vetrojunction.com and the names fill themselves in.',
+  inviteAddressesTitle: 'My email addresses for invitations',
+  inviteAddressesHint:
+    'Forwarding a meeting invitation from any of these addresses sends it straight to your account.',
+  inviteAddrPrimary: 'Account email',
+  inviteAddrRemove: 'Remove',
+  inviteAddrPlaceholder: 'Add another email (e.g. name@company.com)',
+  inviteAddrAddBtn: 'Add another address',
+  inviteAddrSending: 'Sending…',
+  inviteAddrSent: 'We sent a confirmation link to {email}. Open it on that mailbox to finish linking.',
+  inviteLinkDoneOne:
+    'Done: invitations from {email} now arrive in your account. 1 invitation was waiting and has been added.',
+  inviteLinkDoneMany:
+    'Done: invitations from {email} now arrive in your account. {count} invitations were waiting and have been added.',
+  inviteLinkDoneZero:
+    'Done: invitations from {email} now arrive in your account.',
+  inviteHelpModalTitle: 'How to send us your invitation',
+  inviteHelpWhyTitle: 'Why forward your meeting invitation?',
+  inviteWhyFull:
+    'Burmese names are the hardest part of translation. When the app knows who is in the meeting, it writes U Kyaw Zin Tun correctly instead of guessing. Forwarding the invitation gives the app every name in 10 seconds, with nothing to type.',
+  inviteHelpNextTitle: 'What happens next',
+  inviteHelpNext1: 'You forward the invitation to meetings@vetrojunction.com.',
+  inviteHelpNext2: 'Within a minute you get a "Got it" email.',
+  inviteHelpNext3:
+    'In the app, open Prepare meeting → From your invitations → tap the meeting → check the names → Save.',
+  inviteHelpHowTitle: 'Step-by-step by mail app',
+  inviteCardOutlookDesktopTitle: 'Outlook (Windows / Mac app)',
+  inviteCardOutlookDesktop1: 'Open the meeting in your calendar.',
+  inviteCardOutlookDesktop2: 'Click Forward in the meeting toolbar (for a meeting you organize: ⋯ → Forward).',
+  inviteCardOutlookDesktop3: 'Type meetings@vetrojunction.com and click Send.',
+  inviteCardOutlookWebTitle: 'Outlook on the web / new Outlook',
+  inviteCardOutlookWeb1: 'Open the meeting in your calendar.',
+  inviteCardOutlookWeb2: 'Click ⋯ → Forward.',
+  inviteCardOutlookWeb3: 'Type meetings@vetrojunction.com and click Send.',
+  inviteCardOutlookMobileTitle: 'Outlook phone app',
+  inviteCardOutlookMobile1: 'Open the invitation email.',
+  inviteCardOutlookMobile2: 'Tap ⋯ → Forward.',
+  inviteCardOutlookMobile3: 'Type meetings@vetrojunction.com and tap Send.',
+  inviteCardTeamsTitle: 'Teams calendar',
+  inviteCardTeamsBody:
+    'Teams meetings live in Outlook, so use the Outlook steps above.',
+  inviteCardGmailTitle: 'Gmail / Google Calendar',
+  inviteCardGmail1: 'Open the invitation email in Gmail.',
+  inviteCardGmail2: 'Click Forward.',
+  inviteCardGmail3: 'Type meetings@vetrojunction.com and click Send.',
+  inviteCardZoomTitle: 'Zoom / anything else',
+  inviteCardZoomBody:
+    'Forward the invitation email to meetings@vetrojunction.com.',
+  inviteCardAttendeeTitle: 'Second way (for meeting organizers)',
+  inviteCardAttendeeBody:
+    'You can also add meetings@vetrojunction.com as an attendee when you create the meeting.',
+  inviteCardAttendeeWarn:
+    'Everyone in the meeting will then see "meetings@vetrojunction.com" in the attendee list. If you do not want that, forward instead. Forwarding is the recommended way.',
+  inviteHelpPrivacyTitle: 'Your privacy',
+  inviteHelpPrivacyBody:
+    'We only read the invitation you send us: title, time, agenda, names and email addresses. We use it only to prepare YOUR meeting. We never email the other attendees, never join the meeting, and never share or sell the information. Delete an invitation in the app any time; unused invitations are deleted after 60 days.',
+  inviteHelpFaqTitle: 'Common questions',
+  inviteFaq1Q: 'Will the other people know?',
+  inviteFaq1A: 'No, not when you forward the invitation.',
+  inviteFaq2Q: 'I sent it from my work email, but my account uses Gmail',
+  inviteFaq2A:
+    'Tap the link in the reply email we sent you, or add your work email under Menu → My email addresses for invitations.',
+  inviteFaq3Q: 'Nothing arrived',
+  inviteFaq3A:
+    'Check the address (meetings@vetrojunction.com). The "Got it" email comes within a minute — check your spam folder if you do not see it.',
+  inviteFaq4Q: 'Does it record the meeting?',
+  inviteFaq4A: 'No. Nothing joins your call.',
+  inviteFaq5Q: "Can I do this for a meeting I'm only invited to?",
+  inviteFaq5A: 'Yes — just forward the invitation email.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

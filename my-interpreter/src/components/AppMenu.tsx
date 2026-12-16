@@ -30,6 +30,8 @@ export interface AppMenuProps {
   onHelp: () => void;
   onDeviceCheck: () => void;
   onChangePassword: () => void;
+  onInviteAddresses?: () => void;
+  onInviteHelp?: () => void;
   onOwnerDashboard: () => void;
   onSignOut: () => void;
 }
@@ -48,6 +50,8 @@ export function AppMenu({
   onHelp,
   onDeviceCheck,
   onChangePassword,
+  onInviteAddresses,
+  onInviteHelp,
   onOwnerDashboard,
   onSignOut,
 }: AppMenuProps) {
@@ -257,6 +261,16 @@ export function AppMenu({
                   <KeyRound size={18} aria-hidden />
                   <span>{t('changePassword')}</span>
                 </button>
+                {onInviteAddresses && (
+                  <button
+                    type="button"
+                    className="app-menu__item"
+                    onClick={() => closeAndRun(onInviteAddresses)}
+                  >
+                    <Mail size={18} aria-hidden />
+                    <span>{t('inviteAddressesTitle')}</span>
+                  </button>
+                )}
               </div>
 
               {/* Meetings group */}
@@ -299,6 +313,16 @@ export function AppMenu({
                   <Mic size={18} aria-hidden />
                   <span>{t('deviceCheckOpenBtn')}</span>
                 </button>
+                {onInviteHelp && (
+                  <button
+                    type="button"
+                    className="app-menu__item"
+                    onClick={() => closeAndRun(onInviteHelp)}
+                  >
+                    <Mail size={18} aria-hidden />
+                    <span>{t('inviteHelpModalTitle')}</span>
+                  </button>
+                )}
                 <a
                   className="app-menu__item"
                   href={feedbackHref}

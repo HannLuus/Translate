@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, HelpCircle, Mail, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import {
   applyHonorific,
@@ -18,7 +19,17 @@ import {
   type CalendarProviderName,
   type CalendarStatusResponse,
 } from '../services/calendarApi';
+import {
+  deleteInboxInvitation,
+  inboxMeetingToCalendarEvent,
+  INVITE_INBOX_ADDRESS,
+  listInboxInvitations,
+  markInboxInvitation,
+  sortInboxMeetings,
+  type InboxMeetingItem,
+} from '../services/inviteInboxApi';
 import type { DirectoryEntry } from '../types';
+import { InviteHelpModal } from './InviteHelpModal';
 
 export type CalendarImportResult = {
   targetMode: 'active' | 'new';
@@ -67,6 +78,21 @@ function formatEventWhen(ev: CalendarEventItem): string {
   }
 }
 
+function formatReceivedAgo(iso: string): string {
+  try {
+    const diffSec = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+    if (diffSec < 60) return 'received just now';
+    const mins = Math.round(diffSec / 60);
+    if (mins < 60) return `received ${mins} min ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `received ${hrs} h ago`;
+    const days = Math.round(hrs / 24);
+    return `received ${days} d ago`;
+  } catch {
+    return '';
+  }
+}
+
 export function CalendarImport({
   disabled,
   isSignedIn,
@@ -84,6 +110,13 @@ export function CalendarImport({
   const [icsPasteText, setIcsPasteText] = useState('');
   const [dragOver, setDragOver] = useState(false);
 
+  // Invite inbox state
+  const [inboxMeetings, setInboxMeetings] = useState<InboxMeetingItem[]>([]);
+  const [copiedInboxAddr, setCopiedInboxAddr] = useState(false);
+  const [showInviteHelp, setShowInviteHelp] = useState(false);
+  const [inboxToast, setInboxToast] = useState<string | null>(null);
+  const seenInboxIdsRef = useRef<Set<string> | null>(null);
+
   // Review state
   const [reviewEvent, setReviewEvent] = useState<CalendarEventItem | null>(null);
   const [reviewTitle, setReviewTitle] = useState('');
@@ -94,6 +127,31 @@ export function CalendarImport({
   const [appliedBanner, setAppliedBanner] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function refreshInbox(detectNew = false) {
+    if (!isSignedIn) return;
+    try {
+      const res = await listInboxInvitations();
+      const sorted = sortInboxMeetings(res.meetings || []);
+      if (detectNew && seenInboxIdsRef.current) {
+        const newlyArrived = sorted.find(
+          (m) => !seenInboxIdsRef.current!.has(m.id) && m.status !== 'cancelled',
+        );
+        if (newlyArrived) {
+          setInboxToast(
+            t('inviteNewToast')
+              .replace('{title}', newlyArrived.title || 'Meeting')
+              .replace('{count}', String(newlyArrived.people?.length ?? 0)),
+          );
+          setTimeout(() => setInboxToast(null), 6000);
+        }
+      }
+      seenInboxIdsRef.current = new Set(sorted.map((m) => m.id));
+      setInboxMeetings(sorted);
+    } catch {
+      // Non-fatal if invite-inbox function is not deployed yet
+    }
+  }
 
   async function refreshStatusAndEvents() {
     if (!isSignedIn) return;
@@ -117,6 +175,12 @@ export function CalendarImport({
 
   useEffect(() => {
     refreshStatusAndEvents();
+    void refreshInbox(false);
+    if (!isSignedIn) return;
+    const timer = setInterval(() => {
+      void refreshInbox(true);
+    }, 20_000);
+    return () => clearInterval(timer);
   }, [isSignedIn]);
 
   async function handleConnect(provider: CalendarProviderName) {
@@ -231,7 +295,32 @@ export function CalendarImport({
 
     const summary = t('calAddedSummary').replace('{count}', String(dirPeople.length));
     setAppliedBanner(summary);
+    if (reviewEvent.id.startsWith('inbox:')) {
+      const inboxId = reviewEvent.id.slice('inbox:'.length);
+      setInboxMeetings((prev) =>
+        prev.map((m) => (m.id === inboxId ? { ...m, status: 'used' } : m)),
+      );
+      void markInboxInvitation(inboxId, 'used').catch(() => {});
+    }
     setReviewEvent(null);
+  }
+
+  function handleCopyInboxAddress() {
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(INVITE_INBOX_ADDRESS).then(() => {
+        setCopiedInboxAddr(true);
+        setTimeout(() => setCopiedInboxAddr(false), 2000);
+      });
+    }
+  }
+
+  async function handleDeleteInbox(id: string) {
+    setInboxMeetings((prev) => prev.filter((m) => m.id !== id));
+    try {
+      await deleteInboxInvitation(id);
+    } catch {
+      // Ignore if offline
+    }
   }
 
   const msLink = status?.linked.find((l) => l.provider === 'microsoft');
@@ -253,6 +342,111 @@ export function CalendarImport({
       }}
       aria-label={t('calImportTitle')}
     >
+      {/* First block: Send us your invitation */}
+      <div className="invite-inbox-box" data-testid="invite-inbox-block">
+        <div className="invite-inbox-box__head">
+          <div>
+            <h3 className="cal-import__title">{t('inviteBoxTitle')}</h3>
+            <p className="invite-inbox-box__why">
+              {t('inviteOneLineWhy')}{' '}
+              <button
+                type="button"
+                className="invite-inbox-box__how-link"
+                onClick={() => setShowInviteHelp(true)}
+              >
+                <HelpCircle size={14} aria-hidden />
+                <span>{t('inviteHowLink')}</span>
+              </button>
+            </p>
+          </div>
+        </div>
+
+        <div className="invite-inbox-box__addr-row">
+          <code className="invite-inbox-box__email" data-testid="invite-inbox-address">
+            {INVITE_INBOX_ADDRESS}
+          </code>
+          <div className="invite-inbox-box__addr-actions">
+            <button
+              type="button"
+              className="app__btn app__btn--secondary cal-import__btn"
+              onClick={handleCopyInboxAddress}
+              disabled={disabled}
+            >
+              {copiedInboxAddr ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+              <span>{copiedInboxAddr ? t('inviteCopied') : t('inviteCopyBtn')}</span>
+            </button>
+            <a
+              href={`mailto:${INVITE_INBOX_ADDRESS}?subject=Meeting%20invitation`}
+              className="app__btn app__btn--secondary cal-import__btn invite-inbox-box__mailto"
+            >
+              <Mail size={14} aria-hidden />
+              <span>{t('inviteOpenMailBtn')}</span>
+            </a>
+          </div>
+        </div>
+
+        {inboxToast && (
+          <div className="invite-inbox-box__toast" role="status">
+            {inboxToast}
+          </div>
+        )}
+
+        {!reviewEvent && inboxMeetings.length > 0 && (
+          <div className="cal-import__events" data-testid="invite-inbox-list">
+            <div className="cal-import__events-label">{t('inviteListTitle')}</div>
+            <ul className="cal-import__event-list">
+              {inboxMeetings.map((m) => {
+                const isCancelled = m.status === 'cancelled';
+                const ev = inboxMeetingToCalendarEvent(m);
+                return (
+                  <li
+                    key={m.id}
+                    className={`cal-import__inbox-li${isCancelled ? ' cal-import__inbox-li--cancelled' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="cal-import__event-row"
+                      onClick={() => {
+                        if (!isCancelled) void openReview(ev);
+                      }}
+                      disabled={disabled || isCancelled}
+                    >
+                      <span className="cal-import__event-title">
+                        {m.title || '(no title)'}
+                        {isCancelled && (
+                          <span className="cal-import__cancelled-badge">
+                            {' · '}
+                            {t('inviteCancelledBadge')}
+                          </span>
+                        )}
+                      </span>
+                      <span className="cal-import__event-meta">
+                        {m.starts_at ? formatEventWhen(ev) : ''}
+                        {m.starts_at ? ' · ' : ''}
+                        {(m.people || []).length} {t('calPeopleCount')}
+                        {' · '}
+                        {formatReceivedAgo(m.received_at)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="cal-import__inbox-del"
+                      onClick={() => void handleDeleteInbox(m.id)}
+                      aria-label={`${t('inviteDeleteBtn')} ${m.title}`}
+                      disabled={disabled}
+                    >
+                      <X size={14} aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {showInviteHelp && <InviteHelpModal onClose={() => setShowInviteHelp(false)} />}
+
       <div className="cal-import__head">
         <div>
           <h3 className="cal-import__title">{t('calImportTitle')}</h3>

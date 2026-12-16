@@ -19,7 +19,8 @@ function hasAuthParamsOrSession(): boolean {
     hash.includes('type=recovery') ||
     hash.includes('type=signup') ||
     search.includes('code=') ||
-    search.includes('type=recovery')
+    search.includes('type=recovery') ||
+    search.includes('link-inbox=')
   ) {
     return true;
   }

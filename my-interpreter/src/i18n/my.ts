@@ -144,6 +144,11 @@ export const my: TranslationDict = {
   faq10Q: 'ဘာသာပြန်က ဘယ်လောက်မြန်သလဲ?',
   faq10A:
     'ပြောသူထက် ၁ မိနစ်ခန့် နောက်ကျပါတယ်။ စကားလုံးတွေ မကျန်ခဲ့အောင်နဲ့ နာမည်တွေ မှန်ကန်အောင် ၁ မိနစ်စာ အပိုင်းလိုက် ဘာသာပြန်ပေးတာဖြစ်ပါတယ်။ အစည်းအဝေးတွေအတွက် အထူးပြုလုပ်ထားတာဖြစ်ပြီး အပြန်အလှန် အမြန်စကားပြောဖို့အတွက် မဟုတ်ပါဘူး။',
+  // REVIEW: Thuzar (task 15)
+  faq11Q: 'မြန်မာနိုင်ငံမှ ငွေဘယ်လိုပေးချေရမလဲ?',
+  // REVIEW: Thuzar (task 15)
+  faq11A:
+    '၁။ နာရီပက်ခ်တစ်ခုကို ရွေးချယ်ပြီး ပြသထားသော ကျပ်ငွေပမာဏအတိအကျနှင့် Reference Code ဖြင့် KBZPay၊ WavePay သို့မဟုတ် ဘဏ်ငွေလွှဲမှ ပေးချေပါ (အက်ပ်တွင် မှတ်ချက်ထည့်ခွင့်ရှိပါက Reference Code ကို ထည့်ပေးပါ)။ ၂။ Successful၊ ငွေပမာဏနှင့် ရက်စွဲ ပါဝင်သော ငွေလွှဲ Screenshot ကို တင်ပေးပါ။ ၃။ အတည်ပြုချက်ကို စောင့်ဆိုင်းပါ — ငွေပေးချေမှုတိုင်းကို ကိုယ်တိုင်စစ်ဆေးပြီး ၂၄ နာရီအတွင်း (များသောအားဖြင့် ပိုမိုမြန်ဆန်စွာ) နာရီများ ထည့်သွင်းပေးပါမည်။ ထို့ကြောင့် အစည်းအဝေးမတိုင်မီ အနည်းဆုံး တစ်ရက်ကြိုတင်၍ ငွေပေးချေပါ။ နာရီများ ထည့်သွင်းပြီးသည်နှင့် အီးမေးလ် ရရှိပါမည်။',
 
   // Legal Summaries
   legalEnglishNotice: 'တရားဝင်စာသားအပြည့်အစုံကို အောက်တွင် အင်္ဂလိပ်ဘာသာဖြင့် ဖော်ပြထားပါသည်။ မြန်မာဘာသာ အနှစ်ချုပ်:',
@@ -539,4 +544,41 @@ export const my: TranslationDict = {
   // REVIEW: Thuzar (task 14)
   inviteFaq6Q: 'ကျွန်ုပ်တို့ကုမ္ပဏီ၏ ကိုယ်ပိုင်လိပ်စာ (ဥပမာ meetings@ourcompany.com) ကို သုံးနိုင်ပါသလား။',
   inviteFaq6A: 'သုံးနိုင်ပါသည်။ သင့် IT တာဝန်ခံကို meetings@yourcompany.com ဖွင့်ပြီး meetings@vetrojunction.com သို့ Forward လုပ်ရန် သတ်မှတ်ခိုင်းပါ။ ထို့နောက် ဝန်ထမ်းများက ကုမ္ပဏီလိပ်စာကို ထည့်ရုံဖြင့် ကျွန်ုပ်တို့ထံ ရောက်ပါမည်။',
+  // REVIEW: Thuzar (task 15)
+  mmPay24hNotice:
+    'ငွေပေးချေမှုတိုင်းကို ကျွန်ုပ်တို့ ကိုယ်တိုင်စစ်ဆေးပါသည်။ ၂၄ နာရီအတွင်း (များသောအားဖြင့် ပိုမိုမြန်ဆန်စွာ) သင့်နာရီများကို ထည့်သွင်းပေးပါမည်။ ကျေးဇူးပြု၍ အစည်းအဝေးမတိုင်မီ အနည်းဆုံး တစ်ရက်ကြိုတင် ငွေပေးချေပါ။ နာရီများ ထည့်သွင်းပြီးသည်နှင့် အီးမေးလ် ရရှိပါမည်။',
+  // REVIEW: Thuzar (task 15)
+  mmTabKbzpay: 'KBZPay',
+  // REVIEW: Thuzar (task 15)
+  mmTabWavepay: 'WavePay',
+  // REVIEW: Thuzar (task 15)
+  mmTabBank: 'ဘဏ်ငွေလွှဲ',
+  // REVIEW: Thuzar (task 15)
+  mmBankName: 'ဘဏ်အမည်',
+  // REVIEW: Thuzar (task 15)
+  mmAccountName: 'အကောင့်အမည်',
+  // REVIEW: Thuzar (task 15)
+  mmAccountNumber: 'အကောင့်နံပါတ်',
+  // REVIEW: Thuzar (task 15)
+  mmCopy: 'ကူးယူရန်',
+  // REVIEW: Thuzar (task 15)
+  mmCopied: 'ကူးယူပြီး',
+  // REVIEW: Thuzar (task 15)
+  mmPayComingSoon: 'ငွေပေးချေမှု အချက်အလက်များ မကြာမီ ထည့်သွင်းပေးပါမည် — ကျေးဇူးပြု၍ ကျွန်ုပ်တို့ထံ ဆက်သွယ်ပါ',
+  // REVIEW: Thuzar (task 15)
+  mmContactUs: 'ဆက်သွယ်ရန်',
+  // REVIEW: Thuzar (task 15)
+  mmPutRefInNote: 'သင့်အက်ပ်တွင် ထည့်ခွင့်ရှိပါက ဤ Reference Code ကို ငွေလွှဲမှတ်ချက် (Note) တွင် ထည့်ပေးပါ။',
+  // REVIEW: Thuzar (task 15)
+  mmProofLabel: 'ငွေလွှဲပြီးကြောင်း Screenshot (မဖြစ်မနေ ထည့်ရန်)',
+  // REVIEW: Thuzar (task 15)
+  mmProofHint: 'Successful၊ ငွေပမာဏနှင့် ရက်စွဲ ပါဝင်သော မျက်နှာပြင်',
+  // REVIEW: Thuzar (task 15)
+  mmProofTooLarge: 'ဖိုင်အရွယ်အစား ကြီးလွန်းပါသည် (အများဆုံး 10 MB)။',
+  // REVIEW: Thuzar (task 15)
+  mmProofUnsupported: 'JPG, PNG, HEIC သို့မဟုတ် PDF ဖိုင်ကိုသာ ထည့်ပေးပါ။',
+  // REVIEW: Thuzar (task 15)
+  mmStatusChecking: 'ငွေလွှဲမှတ်တမ်း ရရှိပါပြီ — စစ်ဆေးနေပါသည် ({ago} က ပို့ထားသည်)',
+  // REVIEW: Thuzar (task 15)
+  mmStatusRejected: 'ငွေလွှဲမှု မတွေ့ရှိပါ — ကျေးဇူးပြု၍ ကျွန်ုပ်တို့ထံ ဆက်သွယ်ပါ',
 } as const;

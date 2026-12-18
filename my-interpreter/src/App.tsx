@@ -46,6 +46,12 @@ import { shouldShowPrepCoach } from './lib/exampleProfile';
 import { DeviceCheckModal } from './components/DeviceCheckModal';
 import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
+import {
+  deriveMyanmarGrantBanner,
+  formatRelativeAgo,
+  type MyanmarGrantBanner,
+} from './lib/myanmarPayment';
+import { fetchLatestMyanmarGrantStatus } from './services/productApi';
 import { CompleteProfile } from './components/CompleteProfile';
 import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
 import { OwnerDashboard } from './components/OwnerDashboard';
@@ -145,6 +151,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     signOut,
   } = useAuth();
   const [showBooking, setShowBooking] = useState(false);
+  const [myanmarBanner, setMyanmarBanner] = useState<MyanmarGrantBanner | null>(null);
   const [showPurchases, setShowPurchases] = useState(false);
   const [showOwnerDashboard, setShowOwnerDashboard] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
@@ -218,6 +225,20 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [isTrialActive, setIsTrialActive] = useState(false);
   const [trialWelcomeDismissed, setTrialWelcomeDismissed] = useState(true);
   const [serverBalanceOverride, setServerBalanceOverride] = useState<number | null | undefined>(undefined);
+  const refreshMyanmarBanner = useCallback(() => {
+    if (!profile || profile.is_owner || profile.payer_region !== 'myanmar') {
+      setMyanmarBanner(null);
+      return;
+    }
+    fetchLatestMyanmarGrantStatus()
+      .then((row) => setMyanmarBanner(deriveMyanmarGrantBanner(row)))
+      .catch(() => {});
+  }, [profile]);
+
+  useEffect(() => {
+    refreshMyanmarBanner();
+  }, [refreshMyanmarBanner]);
+
   const effectiveBalanceSeconds =
     serverBalanceOverride !== undefined ? serverBalanceOverride : balanceSeconds;
   const translationSegmentsRef = useRef<TranslationSegment[]>([]);
@@ -1825,6 +1846,16 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               <button type="button" className="app__balance-strip-buy" onClick={() => setShowBooking(true)}>
                 {t('bookTime')}
               </button>
+              {myanmarBanner?.state === 'checking' && (
+                <span className="app__balance-strip-status">
+                  {t('mmStatusChecking', { ago: formatRelativeAgo(myanmarBanner.sentAt, lang) })}
+                </span>
+              )}
+              {myanmarBanner?.state === 'rejected' && (
+                <span className="app__balance-strip-status app__balance-strip-status--rejected">
+                  {t('mmStatusRejected')}
+                </span>
+              )}
             </>
           )}
         </div>
@@ -2671,7 +2702,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         <div className="app__modal-backdrop">
           <BookingPanel
             profile={profile}
-            onBooked={() => void refreshBalance()}
+            onBooked={() => {
+              void refreshBalance();
+              refreshMyanmarBanner();
+            }}
             onClose={() => setShowBooking(false)}
           />
         </div>

@@ -142,6 +142,9 @@ export const en = {
   faq10Q: 'How fast is the translation?',
   faq10A:
     'About one minute behind the speaker. The app translates in one-minute pieces so nothing is skipped and names come out right. It is made for meetings, not for quick back-and-forth chat.',
+  faq11Q: 'How do I pay in Myanmar?',
+  faq11A:
+    '1. Choose an hour pack and pay via KBZPay, WavePay, or Bank transfer using the exact Kyat amount and reference code shown (put the reference code in your transfer note if the app allows it). 2. Upload the screenshot of your payment showing Successful, the amount, and the date. 3. Wait for confirmation — we check every payment by hand and add your hours within 24 hours (usually much sooner), so please pay at least one day before your meeting. You will get an email as soon as your hours are added.',
 
   // Legal Summaries (shown when Burmese is active; full text stays English)
   legalEnglishNotice: 'Full legal text is in English below. Summary in Burmese:',
@@ -533,6 +536,25 @@ export const en = {
   inviteFaq5A: 'Yes — just forward the invitation email.',
   inviteFaq6Q: 'Can our company use its own address, like meetings@ourcompany.com?',
   inviteFaq6A: 'Yes. Ask your IT person to create meetings@yourcompany.com and set it to forward to meetings@vetrojunction.com. Your staff then add your own company address, and it still reaches us.',
+  mmPay24hNotice:
+    'We check every payment by hand. Your hours are added within 24 hours, usually much sooner. Please pay at least one day before your meeting. You get an email as soon as your hours are added.',
+  mmTabKbzpay: 'KBZPay',
+  mmTabWavepay: 'WavePay',
+  mmTabBank: 'Bank transfer',
+  mmBankName: 'Bank',
+  mmAccountName: 'Account name',
+  mmAccountNumber: 'Account number',
+  mmCopy: 'Copy',
+  mmCopied: 'Copied',
+  mmPayComingSoon: 'Payment details coming soon, please contact us',
+  mmContactUs: 'Contact us',
+  mmPutRefInNote: 'Please put this reference code in the transfer note if your app allows it.',
+  mmProofLabel: 'Screenshot of your payment (required)',
+  mmProofHint: 'the screen that shows Successful, the amount and the date',
+  mmProofTooLarge: 'File is too large (max 10 MB).',
+  mmProofUnsupported: 'Please attach a JPG, PNG, HEIC, or PDF file.',
+  mmStatusChecking: 'Payment received, being checked (sent {ago})',
+  mmStatusRejected: 'Payment not found, please contact us',
 } as const;
 
 export type TranslationKey = keyof typeof en;

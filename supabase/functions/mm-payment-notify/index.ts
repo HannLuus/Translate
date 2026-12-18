@@ -2,6 +2,7 @@ import { activateHourGrant, type PaymentSource } from '../_shared/activateGrant.
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { parseMyanmarPaymentAmount } from '../_shared/mmPaymentParser.ts';
 import {
+  checkAndSend12hPaymentReminders,
   formatAutoConfirmedTelegramText,
   sendTelegramMessage,
   confirmRejectButtons,
@@ -165,6 +166,8 @@ Deno.serve(async (req) => {
       await confirmRejectButtons(first.id, `✅ Confirm ${first.reference_code ?? first.id.slice(0, 6)}`),
     );
   }
+
+  checkAndSend12hPaymentReminders().catch(() => {});
 
   return new Response(
     JSON.stringify({ ok: true, matched: false, matches: matches.length }),

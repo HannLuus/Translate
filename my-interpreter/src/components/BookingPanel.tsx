@@ -1,8 +1,17 @@
 import { SUPPORT_EMAIL } from '../brand';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useI18n } from '../i18n';
 import { formatUserError } from '../lib/errorMessages';
+import {
+  deriveMyanmarGrantBanner,
+  formatRelativeAgo,
+  getConfiguredMyanmarTabs,
+  validateProofFile,
+  type MyanmarGrantBanner,
+  type MyanmarPayMethodId,
+  type MyanmarPaymentEnvConfig,
+} from '../lib/myanmarPayment';
 import {
   HOUR_PACKS,
   LAUNCH_OFFER_ACTIVE,
@@ -16,6 +25,7 @@ import type { UserProfile } from '../lib/supabase';
 import {
   capturePaypalOrder,
   createMyanmarBooking,
+  fetchLatestMyanmarGrantStatus,
   startPayfastCheckout,
   startPaypalCheckout,
   submitMyanmarPaymentProof,
@@ -23,16 +33,31 @@ import {
   type MyanmarBookingCreated,
 } from '../services/productApi';
 
-const kbzQr = import.meta.env.VITE_PAYMENT_QR_KBZPAY_URL as string | undefined;
-const waveQr = import.meta.env.VITE_PAYMENT_QR_WAVEPAY_URL as string | undefined;
+const DEFAULT_MM_CONFIG: MyanmarPaymentEnvConfig = {
+  kbzQr: import.meta.env?.VITE_PAYMENT_QR_KBZPAY_URL as string | undefined,
+  kbzText: import.meta.env?.VITE_PAYMENT_KBZPAY_TEXT as string | undefined,
+  waveQr: import.meta.env?.VITE_PAYMENT_QR_WAVEPAY_URL as string | undefined,
+  waveText: import.meta.env?.VITE_PAYMENT_WAVEPAY_TEXT as string | undefined,
+  bankText: import.meta.env?.VITE_PAYMENT_BANK_TEXT as string | undefined,
+};
+
+const SUPPORT_TELEGRAM_URL = import.meta.env?.VITE_SUPPORT_TELEGRAM_URL as string | undefined;
 
 type Props = {
   profile: UserProfile;
   onBooked: () => void;
   onClose: () => void;
+  paymentEnvConfig?: MyanmarPaymentEnvConfig;
+  initialMyanmarBanner?: MyanmarGrantBanner | null;
 };
 
-export function BookingPanel({ profile, onBooked, onClose }: Props) {
+export function BookingPanel({
+  profile,
+  onBooked,
+  onClose,
+  paymentEnvConfig,
+  initialMyanmarBanner,
+}: Props) {
   const { lang, t } = useI18n();
   const [selectedPackId, setSelectedPackId] = useState<HourPack['id']>('5h');
   const [message, setMessage] = useState<string | null>(null);
@@ -40,9 +65,42 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
   const [myanmarOrder, setMyanmarOrder] = useState<MyanmarBookingCreated | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [myanmarSubmitted, setMyanmarSubmitted] = useState(false);
+  const [myanmarBanner, setMyanmarBanner] = useState<MyanmarGrantBanner | null>(
+    initialMyanmarBanner ?? null,
+  );
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const selectedPack = HOUR_PACKS.find((p) => p.id === selectedPackId) ?? HOUR_PACKS[0];
   const isMyanmar = profile.payer_region === 'myanmar';
+  const mmTabs = getConfiguredMyanmarTabs(paymentEnvConfig ?? DEFAULT_MM_CONFIG);
+  const [activeTab, setActiveTab] = useState<MyanmarPayMethodId>(mmTabs[0]?.id ?? 'kbzpay');
+
+  useEffect(() => {
+    if (mmTabs.length > 0 && !mmTabs.some((tab) => tab.id === activeTab)) {
+      setActiveTab(mmTabs[0].id);
+    }
+  }, [mmTabs, activeTab]);
+
+  useEffect(() => {
+    if (!isMyanmar || initialMyanmarBanner !== undefined) return;
+    let cancelled = false;
+    fetchLatestMyanmarGrantStatus()
+      .then((row) => {
+        if (!cancelled) setMyanmarBanner(deriveMyanmarGrantBanner(row));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isMyanmar, initialMyanmarBanner]);
+
+  const copyText = (key: string, value: string) => {
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+  };
+
+  const contactHref = SUPPORT_TELEGRAM_URL?.trim() || `mailto:${SUPPORT_EMAIL}`;
 
   const startMyanmarOrder = async () => {
     setBusy(true);
@@ -60,20 +118,34 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
     }
   };
 
+  const handleProofChange = (file: File | null) => {
+    if (!file) {
+      setProofFile(null);
+      return;
+    }
+    const check = validateProofFile(file);
+    if (!check.ok) {
+      setProofFile(null);
+      setMessage(
+        check.reason === 'too_large' ? t('mmProofTooLarge') : t('mmProofUnsupported'),
+      );
+      return;
+    }
+    setMessage(null);
+    setProofFile(file);
+  };
+
   const confirmMyanmarPaid = async () => {
-    if (!myanmarOrder) return;
+    if (!myanmarOrder || !proofFile) return;
     setBusy(true);
     setMessage(null);
     try {
-      let proofPath: string | undefined;
-      if (proofFile) {
-        proofPath = await uploadPaymentProof(profile.id, myanmarOrder.grant.id, proofFile);
-      }
+      const proofPath = await uploadPaymentProof(profile.id, myanmarOrder.grant.id, proofFile);
       await submitMyanmarPaymentProof(myanmarOrder.grant.id, proofPath);
       setMyanmarSubmitted(true);
+      setMyanmarBanner({ state: 'checking', sentAt: new Date().toISOString() });
       setMessage(
-        `Submitted ${formatKyat(myanmarOrder.amount_kyat)} (ref ${myanmarOrder.reference_code}). ` +
-          'Hours are added automatically when your transfer is matched, or as soon as the owner confirms.',
+        `${formatKyat(myanmarOrder.amount_kyat)} (${myanmarOrder.reference_code}) — ${t('mmPay24hNotice')}`,
       );
       onBooked();
     } catch (e) {
@@ -101,6 +173,9 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
     }
   };
 
+  const currentTab = mmTabs.find((tab) => tab.id === activeTab) ?? mmTabs[0];
+  const bankLabels = [t('mmBankName'), t('mmAccountName'), t('mmAccountNumber')];
+
   return (
     <motion.div className="booking-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="booking-panel__header">
@@ -110,8 +185,27 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
         </button>
       </div>
 
+      {isMyanmar && myanmarBanner?.state === 'checking' && (
+        <div className="booking-panel__status booking-panel__status--checking" role="status">
+          {t('mmStatusChecking', { ago: formatRelativeAgo(myanmarBanner.sentAt, lang) })}
+        </div>
+      )}
+      {isMyanmar && myanmarBanner?.state === 'rejected' && (
+        <div className="booking-panel__status booking-panel__status--rejected" role="status">
+          <span>{t('mmStatusRejected')}</span>{' '}
+          <a href={contactHref} target="_blank" rel="noreferrer">
+            {t('mmContactUs')}
+          </a>
+        </div>
+      )}
+
       {!myanmarOrder && (
         <>
+          {isMyanmar && (
+            <p className="booking-panel__notice-24h" role="note">
+              {t('mmPay24hNotice')}
+            </p>
+          )}
           <div className="booking-packs" role="radiogroup" aria-label="Hour packs">
             {HOUR_PACKS.map((pack) => {
               const selected = pack.id === selectedPack.id;
@@ -154,7 +248,14 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
       )}
 
       {isMyanmar ? (
-        myanmarOrder ? (
+        mmTabs.length === 0 ? (
+          <p className="booking-panel__hint" role="status">
+            {t('mmPayComingSoon')}{' '}
+            <a href={contactHref} target="_blank" rel="noreferrer">
+              {t('mmContactUs')}
+            </a>
+          </p>
+        ) : myanmarOrder ? (
           <div className="booking-mm-step">
             <div className="booking-mm-amount-box">
               <span className="booking-mm-amount-label">Send exactly</span>
@@ -162,37 +263,101 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
                 {formatKyat(myanmarOrder.amount_kyat)}
               </strong>
               <span className="booking-mm-ref">
-                Reference: <code>{myanmarOrder.reference_code}</code>
+                Reference: <code>{myanmarOrder.reference_code}</code>{' '}
+                <button
+                  type="button"
+                  className="booking-copy-btn"
+                  onClick={() => copyText('ref', myanmarOrder.reference_code)}
+                >
+                  {copiedKey === 'ref' ? t('mmCopied') : t('mmCopy')}
+                </button>
               </span>
-              <span className="booking-panel__hint">
-                This exact amount matches your transfer automatically — please do not round it.
-              </span>
+              <span className="booking-panel__hint">{t('mmPutRefInNote')}</span>
             </div>
 
-            <div className="booking-panel__qrs">
-              {kbzQr && <img src={kbzQr} alt="KBZPay QR code" />}
-              {waveQr && <img src={waveQr} alt="WavePay QR code" />}
-              {!kbzQr && !waveQr && (
-                <p className="booking-panel__hint">
-                  KBZPay / WavePay QR codes appear here once configured in the build.
-                </p>
-              )}
+            <div className="booking-mm-tabs" role="tablist" aria-label="Myanmar payment methods">
+              {mmTabs.map((tab) => {
+                const label =
+                  tab.id === 'kbzpay'
+                    ? t('mmTabKbzpay')
+                    : tab.id === 'wavepay'
+                      ? t('mmTabWavepay')
+                      : t('mmTabBank');
+                const isSelected = currentTab?.id === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={`booking-mm-tab ${isSelected ? 'booking-mm-tab--active' : ''}`}
+                    onClick={() => setActiveTab(tab.id)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
+
+            {currentTab && (
+              <div className="booking-mm-tab-panel" role="tabpanel">
+                {currentTab.qrUrl && (
+                  <div className="booking-panel__qrs">
+                    <img
+                      src={currentTab.qrUrl}
+                      alt={
+                        currentTab.id === 'kbzpay' ? 'KBZPay QR code' : 'WavePay QR code'
+                      }
+                    />
+                  </div>
+                )}
+                {currentTab.lines.length > 0 && (
+                  <div className="booking-mm-details">
+                    {currentTab.lines.map((line, idx) => {
+                      const key = `${currentTab.id}-${idx}`;
+                      const label =
+                        currentTab.id === 'bank' && idx < bankLabels.length
+                          ? bankLabels[idx]
+                          : null;
+                      return (
+                        <div key={key} className="booking-mm-detail-row">
+                          <div>
+                            {label && <span className="booking-mm-detail-label">{label}: </span>}
+                            <strong className="booking-mm-detail-value">{line}</strong>
+                          </div>
+                          <button
+                            type="button"
+                            className="booking-copy-btn"
+                            onClick={() => copyText(key, line)}
+                          >
+                            {copiedKey === key ? t('mmCopied') : t('mmCopy')}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {!myanmarSubmitted ? (
               <>
                 <label className="booking-proof-label">
-                  <span>Transfer screenshot (optional)</span>
+                  <span>{t('mmProofLabel')}</span>
+                  <span className="booking-panel__hint">{t('mmProofHint')}</span>
                   <input
                     type="file"
-                    accept="image/*"
-                    onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
+                    accept="image/*,.heic,.heif,.pdf,application/pdf"
+                    onChange={(e) => handleProofChange(e.target.files?.[0] ?? null)}
                   />
+                  {proofFile && (
+                    <span className="booking-proof-selected">{proofFile.name}</span>
+                  )}
                 </label>
                 <motion.button
                   type="button"
                   className="app__btn app__btn--start"
-                  disabled={busy}
+                  disabled={busy || !proofFile}
                   onClick={() => void confirmMyanmarPaid()}
                   whileTap={{ scale: 0.98 }}
                 >
@@ -200,14 +365,9 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
                 </motion.button>
               </>
             ) : (
-              <p className="booking-panel__pending">Waiting for confirmation.</p>
+              <p className="booking-panel__pending">{t('mmPay24hNotice')}</p>
             )}
           </div>
-        ) : !kbzQr && !waveQr ? (
-          <p className="booking-panel__hint">
-            KBZPay / WavePay payment opens very soon. Your free minutes work now — for help or to buy
-            right away, email {SUPPORT_EMAIL}.
-          </p>
         ) : (
           <motion.button
             type="button"
@@ -216,7 +376,9 @@ export function BookingPanel({ profile, onBooked, onClose }: Props) {
             onClick={() => void startMyanmarOrder()}
             whileTap={{ scale: 0.98 }}
           >
-            {busy ? 'Creating order…' : `Pay with KBZPay / WavePay (${formatKyat(LAUNCH_OFFER_ACTIVE ? selectedPack.launchKyat : selectedPack.listKyat)})`}
+            {busy
+              ? 'Creating order…'
+              : `Pay in Myanmar (${formatKyat(LAUNCH_OFFER_ACTIVE ? selectedPack.launchKyat : selectedPack.listKyat)})`}
           </motion.button>
         )
       ) : (

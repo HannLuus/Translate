@@ -19,16 +19,17 @@ async function editMessageAppend(
   messageId: number,
   prevText: string,
   suffix: string,
+  isCaption = false,
 ) {
   if (!botToken) return;
-  await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
+  const endpoint = isCaption ? 'editMessageCaption' : 'editMessageText';
+  const body = isCaption
+    ? { chat_id: chatId, message_id: messageId, caption: `${prevText}\n\n${suffix}` }
+    : { chat_id: chatId, message_id: messageId, text: `${prevText}\n\n${suffix}` };
+  await fetch(`https://api.telegram.org/bot${botToken}/${endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      message_id: messageId,
-      text: `${prevText}\n\n${suffix}`,
-    }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -125,7 +126,7 @@ Deno.serve(async (req) => {
       id: string;
       data?: string;
       from?: { id: number };
-      message?: { message_id: number; chat?: { id: number }; text?: string };
+      message?: { message_id: number; chat?: { id: number }; text?: string; caption?: string };
     };
   };
 
@@ -175,8 +176,9 @@ Deno.serve(async (req) => {
         botToken,
         cq.message.chat.id,
         cq.message.message_id,
-        cq.message.text ?? '',
+        cq.message.caption ?? cq.message.text ?? '',
         '✅ Confirmed via Telegram',
+        Boolean(cq.message.caption && !cq.message.text),
       );
     }
     return new Response(JSON.stringify({ ok: true, action: 'confirm', already_active: Boolean(res.alreadyActive) }), {
@@ -234,8 +236,9 @@ Deno.serve(async (req) => {
       botToken,
       cq.message.chat.id,
       cq.message.message_id,
-      cq.message.text ?? '',
+      cq.message.caption ?? cq.message.text ?? '',
       '❌ Rejected via Telegram',
+      Boolean(cq.message.caption && !cq.message.text),
     );
   }
 

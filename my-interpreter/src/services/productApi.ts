@@ -1,4 +1,5 @@
 import { getApiBase } from '../api';
+import type { MyanmarGrantStatusRow } from '../lib/myanmarPayment';
 import type { HourPack } from '../lib/pricing';
 import { getAccessToken, supabase } from '../lib/supabase';
 
@@ -54,14 +55,37 @@ export async function uploadPaymentProof(
   file: File,
 ): Promise<string> {
   const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-  const safeExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext) ? ext : 'jpg';
+  const safeExt = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'pdf'].includes(ext)
+    ? ext
+    : 'jpg';
+  const fallbackMime =
+    safeExt === 'pdf'
+      ? 'application/pdf'
+      : safeExt === 'heic'
+        ? 'image/heic'
+        : safeExt === 'heif'
+          ? 'image/heif'
+          : safeExt === 'png'
+            ? 'image/png'
+            : 'image/jpeg';
   const path = `${userId}/${grantId}-${Date.now()}.${safeExt}`;
   const { error } = await supabase.storage.from('payment-proofs').upload(path, file, {
     upsert: false,
-    contentType: file.type || 'image/jpeg',
+    contentType: file.type || fallbackMime,
   });
   if (error) throw new Error(error.message);
   return path;
+}
+
+export async function fetchLatestMyanmarGrantStatus(): Promise<MyanmarGrantStatusRow | null> {
+  const { data, error } = await supabase
+    .from('hour_grants')
+    .select('id,status,proof_path,proof_submitted_at,rejected_at,rejected_reason,reference_code,created_at')
+    .eq('payment_method', 'myanmar_qr')
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (error || !data || data.length === 0) return null;
+  return data[0] as MyanmarGrantStatusRow;
 }
 
 export async function submitMyanmarPaymentProof(grantId: string, proofPath?: string): Promise<void> {

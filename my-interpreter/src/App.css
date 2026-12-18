@@ -2583,6 +2583,105 @@
   font-size: 0.85rem;
 }
 
+.booking-proof-selected {
+  font-size: 0.82rem;
+  color: #6ee7b7;
+  word-break: break-all;
+}
+
+.booking-panel__notice-24h {
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.booking-panel__status {
+  margin: 0 0 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.booking-panel__status--checking {
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+}
+
+.booking-panel__status--rejected {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+}
+
+.booking-mm-tabs {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.booking-mm-tab {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.4);
+  color: inherit;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.booking-mm-tab--active {
+  background: #4f46e5;
+  border-color: #6366f1;
+  color: #fff;
+}
+
+.booking-mm-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.booking-mm-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.booking-mm-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+.booking-mm-detail-label {
+  opacity: 0.8;
+}
+
+.booking-copy-btn {
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .owner-confirm__item {
   display: flex;
   flex-direction: column;
@@ -3032,11 +3131,13 @@
 /* Always-visible balance strip (stays at the top while scrolling) */
 .app__balance-strip {
   position: fixed; top: 0; left: 0; right: 0; z-index: 40; min-height: 48px; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.5rem 0.75rem;
   padding: 0.45rem 0.75rem; background: #4f46e5; color: #fff; font-weight: 600; font-size: 0.95rem;
 }
 .app__balance-strip-btn { background: transparent; border: 0; color: #fff; font: inherit; cursor: pointer; min-height: 36px; text-decoration: underline dotted; }
 .app__balance-strip-buy { background: #fff; color: #4f46e5; border: 0; border-radius: 999px; padding: 0.3rem 0.9rem; font-weight: 700; cursor: pointer; min-height: 36px; }
+.app__balance-strip-status { font-size: 0.82rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: rgba(255, 255, 255, 0.16); }
+.app__balance-strip-status--rejected { background: rgba(239, 68, 68, 0.85); }
 
 .app__balance-strip-spacer { height: 48px; }
 

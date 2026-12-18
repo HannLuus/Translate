@@ -6,7 +6,10 @@ import {
 } from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { generateMyanmarRefCode, pickUniqueKyatAmount } from '../_shared/mmPaymentParser.ts';
-import { sendPendingMyanmarTelegram } from '../_shared/notify.ts';
+import {
+  checkAndSend12hPaymentReminders,
+  sendPendingMyanmarTelegram,
+} from '../_shared/notify.ts';
 import { getUserFromRequest, rest, unauthorized } from '../_shared/supabaseAuth.ts';
 
 Deno.serve(async (req) => {
@@ -46,6 +49,7 @@ Deno.serve(async (req) => {
       amount_value: number;
       reference_code?: string | null;
       user_email?: string | null;
+      proof_path?: string | null;
     }[];
     const grant = grants[0];
     if (!grant) {
@@ -60,12 +64,26 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (body.proof_path && body.proof_path.startsWith(`${user.id}/`)) {
-      await rest(`hour_grants?id=eq.${grant.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ proof_path: body.proof_path }),
+    const validProofPath =
+      body.proof_path && body.proof_path.startsWith(`${user.id}/`)
+        ? body.proof_path
+        : grant.proof_path ?? null;
+
+    if (!validProofPath) {
+      return new Response(JSON.stringify({ error: 'Payment screenshot (proof_path) is required' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+
+    const submittedAt = new Date().toISOString();
+    await rest(`hour_grants?id=eq.${grant.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        proof_path: validProofPath,
+        proof_submitted_at: submittedAt,
+      }),
+    });
 
     await sendPendingMyanmarTelegram({
       grantId: grant.id,
@@ -73,9 +91,12 @@ Deno.serve(async (req) => {
       amountKyat: Number(grant.amount_value),
       hours: Number(grant.hours_purchased),
       referenceCode: grant.reference_code ?? grant.id.slice(0, 8).toUpperCase(),
+      proofPath: validProofPath,
     });
 
-    return new Response(JSON.stringify({ ok: true, grant }), {
+    checkAndSend12hPaymentReminders().catch(() => {});
+
+    return new Response(JSON.stringify({ ok: true, grant: { ...grant, proof_path: validProofPath, proof_submitted_at: submittedAt } }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }

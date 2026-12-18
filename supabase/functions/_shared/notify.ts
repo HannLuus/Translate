@@ -181,27 +181,134 @@ export async function sendPendingMyanmarTelegram(opts: {
   amountKyat: number;
   hours: number;
   referenceCode: string;
+  proofPath?: string | null;
 }): Promise<{ ok: boolean; dryRun?: boolean; error?: string }> {
-  const text = formatPendingMyanmarTelegramText(opts);
-  const confirmData = await signTelegramCallback('c', opts.grantId);
-  const rejectData = await signTelegramCallback('r', opts.grantId);
-  // Default 'link': URL buttons open a confirm page (works with any bot, no webhook).
-  // 'callback': needs a dedicated bot whose webhook points at telegram-payment-callback.
-  if ((getEnv('TELEGRAM_BUTTON_MODE') ?? 'link') === 'callback') {
-    return sendTelegramMessage(text, [
-      [
-        { text: '✅ Confirm', callback_data: confirmData },
-        { text: '❌ Reject', callback_data: rejectData },
-      ],
-    ]);
+  const caption = formatPendingMyanmarTelegramText(opts);
+  const buttons = await confirmRejectButtons(opts.grantId, '✅ Approve');
+  const chatId = getEnv('OWNER_TELEGRAM_CHAT_ID') ?? '';
+  const botToken = getEnv('TELEGRAM_BOT_TOKEN') ?? '';
+
+  if (opts.proofPath) {
+    if (isDryRun() || !botToken || !chatId) {
+      console.log(
+        JSON.stringify({
+          event: 'notify_telegram_photo',
+          dryRun: true,
+          chat_id: chatId || 'dry-run-chat',
+          proof_path: opts.proofPath,
+          caption,
+          reply_markup: { inline_keyboard: buttons },
+        }),
+      );
+      return { ok: true, dryRun: true };
+    }
+
+    const supabaseUrl = getEnv('SUPABASE_URL')?.replace(/\/+$/, '');
+    const serviceKey = getEnv('SUPABASE_SERVICE_ROLE_KEY');
+    if (supabaseUrl && serviceKey) {
+      try {
+        const fileRes = await fetch(
+          `${supabaseUrl}/storage/v1/object/payment-proofs/${opts.proofPath}`,
+          {
+            headers: {
+              apikey: serviceKey,
+              Authorization: `Bearer ${serviceKey}`,
+            },
+          },
+        );
+        if (fileRes.ok) {
+          const contentType = fileRes.headers.get('content-type') || '';
+          const isPdf = contentType.includes('pdf') || opts.proofPath.toLowerCase().endsWith('.pdf');
+          const blob = await fileRes.blob();
+          const form = new FormData();
+          form.append('chat_id', chatId);
+          form.append('caption', caption);
+          form.append('reply_markup', JSON.stringify({ inline_keyboard: buttons }));
+          const filename = opts.proofPath.split('/').pop() || (isPdf ? 'proof.pdf' : 'proof.jpg');
+          form.append(isPdf ? 'document' : 'photo', blob, filename);
+          const method = isPdf ? 'sendDocument' : 'sendPhoto';
+          const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+            method: 'POST',
+            body: form,
+          });
+          if (tgRes.ok) {
+            return { ok: true };
+          }
+          console.error(`Telegram ${method} failed:`, tgRes.status, await tgRes.text());
+        } else {
+          console.error('Failed to fetch proof from storage:', fileRes.status);
+        }
+      } catch (err) {
+        console.error('Error sending Telegram proof photo:', err);
+      }
+    }
   }
-  const base = `${(getEnv('SUPABASE_PUBLIC_URL') ?? 'https://translate.lucas-dev-server.tech').replace(/\/+$/, '')}/functions/v1/telegram-payment-callback`;
-  return sendTelegramMessage(text, [
-    [
-      { text: '✅ Confirm', url: `${base}?t=${encodeURIComponent(confirmData)}` },
-      { text: '❌ Reject', url: `${base}?t=${encodeURIComponent(rejectData)}` },
-    ],
-  ]);
+
+  return sendTelegramMessage(caption, buttons);
+}
+
+export async function checkAndSend12hPaymentReminders(opts?: {
+  now?: Date;
+  supabaseUrl?: string;
+  serviceRoleKey?: string;
+}): Promise<{ checked: number; reminded: number }> {
+  const supabaseUrl = (opts?.supabaseUrl ?? getEnv('SUPABASE_URL') ?? '').replace(/\/+$/, '');
+  const serviceKey = opts?.serviceRoleKey ?? getEnv('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  if (!supabaseUrl || !serviceKey) return { checked: 0, reminded: 0 };
+
+  const now = opts?.now ?? new Date();
+  const cutoffIso = new Date(now.getTime() - 12 * 3600 * 1000).toISOString();
+
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/hour_grants?payment_method=eq.myanmar_qr&status=eq.pending&proof_path=not.is.null&reminder_12h_sent_at=is.null&select=id,user_id,user_email,hours_purchased,amount_value,reference_code,proof_submitted_at,created_at`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  );
+  if (!res.ok) return { checked: 0, reminded: 0 };
+
+  const rows = (await res.json()) as Array<{
+    id: string;
+    user_id: string;
+    user_email?: string | null;
+    hours_purchased: number;
+    amount_value: number;
+    reference_code?: string | null;
+    proof_submitted_at?: string | null;
+    created_at: string;
+  }>;
+
+  let reminded = 0;
+  for (const row of rows) {
+    const submittedAt = row.proof_submitted_at ?? row.created_at;
+    if (!submittedAt || submittedAt > cutoffIso) continue;
+
+    const amt = Math.round(Number(row.amount_value)).toLocaleString('en-US');
+    const ref = row.reference_code ?? row.id.slice(0, 8).toUpperCase();
+    const who = row.user_email ?? row.user_id;
+    const text =
+      `⏰ Reminder (waiting 12h+): ${who} paid ${amt} Ks for ${Number(row.hours_purchased)} h ` +
+      `(ref ${ref}). Please Approve or Reject.`;
+    const buttons = await confirmRejectButtons(row.id, '✅ Approve');
+    const sent = await sendTelegramMessage(text, buttons);
+    if (sent.ok) {
+      await fetch(`${supabaseUrl}/rest/v1/hour_grants?id=eq.${row.id}`, {
+        method: 'PATCH',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reminder_12h_sent_at: now.toISOString() }),
+      }).catch(() => {});
+      reminded++;
+    }
+  }
+
+  return { checked: rows.length, reminded };
 }
 
 export async function sendEmail(opts: {
@@ -298,7 +405,13 @@ export async function sendReceiptEmail(opts: {
   const balanceHours = (opts.newBalanceSeconds / 3600).toFixed(2).replace(/\.00$/, '');
   const expiryStr = new Date(opts.expiresAtIso).toISOString().slice(0, 10);
 
+  const appUrl = getEnv('APP_PUBLIC_URL') ?? 'https://meetings.vetrojunction.com';
+  const hoursStr = String(opts.hoursAdded);
+
   const lines = [
+    `Your ${hoursStr} hours are added. Valid until ${expiryStr}. Open the app: ${appUrl}`,
+    `သင့်အကောင့်သို့ ${hoursStr} နာရီ ထည့်သွင်းပြီးပါပြီ။ ${expiryStr} အထိ အသုံးပြုနိုင်ပါသည်။ အက်ပ်ကိုဖွင့်ရန်: ${appUrl}`,
+    ``,
     `Thank you for your purchase on Myanmar Meeting Assistant (by Vetro Junction).`,
     ``,
     `Pack: ${opts.packLabel}`,
@@ -313,7 +426,7 @@ export async function sendReceiptEmail(opts: {
 
   return sendEmail({
     to: opts.to,
-    subject: `Receipt: ${opts.packLabel} — Myanmar Meeting Assistant`,
+    subject: `Your ${hoursStr} hours are added — Myanmar Meeting Assistant`,
     text: lines.join('\n'),
   });
 }
@@ -326,12 +439,16 @@ export async function sendRejectionEmail(opts: {
   reason: string;
 }): Promise<{ ok: boolean; dryRun?: boolean; error?: string }> {
   const amt = `${Math.round(opts.amountKyat).toLocaleString('en-US')} Ks`;
+  const refEn = opts.referenceCode ? ` (ref ${opts.referenceCode})` : '';
+  const refMy = opts.referenceCode ? ` (Ref ${opts.referenceCode})` : '';
   const lines = [
-    `Your Myanmar QR payment for ${opts.packLabel} (${amt}${opts.referenceCode ? `, ref ${opts.referenceCode}` : ''}) could not be confirmed.`,
+    `We could not match your payment of ${amt}${refEn}. Please reply to this email or contact us with the transaction ID.`,
     ``,
+    `သင်ပေးပို့ထားသော ${amt}${refMy} ငွေလွှဲမှုကို စစ်ဆေးတွေ့ရှိခြင်းမရှိပါ။ ကျေးဇူးပြု၍ ဤအီးမေးလ်သို့ ပြန်စာပို့ပါ သို့မဟုတ် ငွေလွှဲ Transaction ID ဖြင့် ကျွန်ုပ်တို့ထံ ဆက်သွယ်ပါ။`,
+    ``,
+    `Pack: ${opts.packLabel}`,
     `Reason: ${opts.reason}`,
-    ``,
-    `If you believe this is an error, please reply or email support@vetrojunction.co.za with your transfer screenshot and reference code.`,
+    `Contact: support@vetrojunction.co.za`,
   ];
 
   return sendEmail({

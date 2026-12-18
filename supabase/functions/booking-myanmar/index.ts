@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     }
 
     const validProofPath =
-      body.proof_path && body.proof_path.startsWith(`${user.id}/`)
+      body.proof_path && body.proof_path.startsWith(`${user.id}/`) && !body.proof_path.includes('..')
         ? body.proof_path
         : grant.proof_path ?? null;
 
@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
     list_amount_value: pack.listKyat,
     launch_offer_applied: LAUNCH_OFFER_ACTIVE,
     reference_code: referenceCode,
-    proof_path: body.proof_path && body.proof_path.startsWith(`${user.id}/`) ? body.proof_path : null,
+    proof_path: body.proof_path && body.proof_path.startsWith(`${user.id}/`) && !body.proof_path.includes('..') ? body.proof_path : null,
   };
 
   const insert = await rest('hour_grants', {

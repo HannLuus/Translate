@@ -46,12 +46,17 @@ import { shouldShowPrepCoach } from './lib/exampleProfile';
 import { DeviceCheckModal } from './components/DeviceCheckModal';
 import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
+import { CompanyTrialModal } from './components/CompanyTrialModal';
 import {
   deriveMyanmarGrantBanner,
   formatRelativeAgo,
   type MyanmarGrantBanner,
 } from './lib/myanmarPayment';
-import { fetchLatestMyanmarGrantStatus } from './services/productApi';
+import {
+  fetchLatestCompanyTrialStatus,
+  fetchLatestMyanmarGrantStatus,
+  type CompanyTrialStatusRow,
+} from './services/productApi';
 import { CompleteProfile } from './components/CompleteProfile';
 import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
 import { OwnerDashboard } from './components/OwnerDashboard';
@@ -151,6 +156,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     signOut,
   } = useAuth();
   const [showBooking, setShowBooking] = useState(false);
+  const [showCompanyTrial, setShowCompanyTrial] = useState(false);
+  const [companyTrialStatus, setCompanyTrialStatus] = useState<CompanyTrialStatusRow | null>(null);
   const [myanmarBanner, setMyanmarBanner] = useState<MyanmarGrantBanner | null>(null);
   const [showPurchases, setShowPurchases] = useState(false);
   const [showOwnerDashboard, setShowOwnerDashboard] = useState(false);
@@ -238,6 +245,20 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   useEffect(() => {
     refreshMyanmarBanner();
   }, [refreshMyanmarBanner]);
+
+  const refreshCompanyTrialStatus = useCallback(() => {
+    if (!user?.id || profile?.is_owner) {
+      setCompanyTrialStatus(null);
+      return;
+    }
+    fetchLatestCompanyTrialStatus()
+      .then((row) => setCompanyTrialStatus(row))
+      .catch(() => {});
+  }, [user?.id, profile?.is_owner]);
+
+  useEffect(() => {
+    refreshCompanyTrialStatus();
+  }, [refreshCompanyTrialStatus]);
 
   const effectiveBalanceSeconds =
     serverBalanceOverride !== undefined ? serverBalanceOverride : balanceSeconds;
@@ -1846,6 +1867,23 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               <button type="button" className="app__balance-strip-buy" onClick={() => setShowBooking(true)}>
                 {t('bookTime')}
               </button>
+              {effectiveBalanceSeconds === 0 && companyTrialStatus?.status === 'pending' && (
+                <span className="app__balance-strip-status">
+                  {t('companyTrialStatusPending')}
+                </span>
+              )}
+              {effectiveBalanceSeconds === 0 &&
+                companyTrialStatus?.status !== 'pending' &&
+                companyTrialStatus?.status !== 'approved' && (
+                  <button
+                    type="button"
+                    className="app__balance-strip-btn"
+                    style={{ textDecoration: 'underline', fontSize: '0.82rem' }}
+                    onClick={() => setShowCompanyTrial(true)}
+                  >
+                    {t('companyTrialStripBtn')}
+                  </button>
+                )}
               {myanmarBanner?.state === 'checking' && (
                 <span className="app__balance-strip-status">
                   {t('mmStatusChecking', { ago: formatRelativeAgo(myanmarBanner.sentAt, lang) })}
@@ -1957,6 +1995,41 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </button>
           </div>
         )}
+        {!profile?.is_owner &&
+          effectiveBalanceSeconds === 0 &&
+          companyTrialStatus?.status !== 'approved' && (
+            <div
+              role="status"
+              data-testid="company-trial-banner"
+              style={{
+                marginTop: '0.65rem',
+                padding: '0.75rem 1rem',
+                borderRadius: '10px',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                fontSize: '0.92rem',
+              }}
+            >
+              <span>
+                <strong>{t('companyTrialTitle')}</strong> — {t('companyTrialWhy')}
+                {companyTrialStatus?.status === 'pending' ? ` (${t('companyTrialStatusPending')})` : ''}
+              </span>
+              {companyTrialStatus?.status !== 'pending' && (
+                <button
+                  type="button"
+                  className="app__btn app__account-btn"
+                  onClick={() => setShowCompanyTrial(true)}
+                >
+                  {t('companyTrialBannerBtn')}
+                </button>
+              )}
+            </div>
+          )}
         {isTrialActive && !trialWelcomeDismissed && (
           <div
             role="status"
@@ -2709,6 +2782,21 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             onClose={() => setShowBooking(false)}
           />
         </div>
+      )}
+
+      {showCompanyTrial && user && profile && !profile.is_owner && (
+        <CompanyTrialModal
+          userId={user.id}
+          initialCompanyName=""
+          onClose={() => setShowCompanyTrial(false)}
+          onCompleted={(res) => {
+            refreshCompanyTrialStatus();
+            if (res.status === 'approved') {
+              void refreshBalance();
+            }
+          }}
+          onBuyHours={() => setShowBooking(true)}
+        />
       )}
 
       {showChangePassword && (

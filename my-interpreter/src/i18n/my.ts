@@ -23,7 +23,8 @@ export const my: TranslationDict = {
   navPricing: 'စျေးနှုန်းများ',
   navOpenApp: 'အက်ပ်ဖွင့်ရန်',
   navLogin: 'ဝင်ရောက်ရန်',
-  navTryFree: 'မိနစ် ၃၀ အခမဲ့စမ်းသုံးရန်',
+  // REVIEW: Thuzar (task 16)
+  navTryFree: 'မှတ်ပုံတင်ကုမ္ပဏီများအတွက် မိနစ် ၃၀ အခမဲ့',
   footerBuiltBy: 'ဖန်တီးသူ',
   footerTerms: 'စည်းကမ်းချက်များ',
   footerPrivacy: 'ကိုယ်ရေးအချက်အလက်',
@@ -35,9 +36,11 @@ export const my: TranslationDict = {
   heroTitle: 'မြန်မာအစည်းအဝေးတွေကို တစ်မိနစ်ချင်းစီ နားလည်နိုင်ပါပြီ။',
   heroSub:
     'Zoom၊ Teams နဲ့ Google Meet အစည်းအဝေးတွေကို မြန်မာ → အင်္ဂလိပ် တစ်မိနစ်ချင်းစီ ဘာသာပြန်ပေးသလို အစည်းအဝေးမှတ်တမ်းအပြည့်အစုံနဲ့ အင်္ဂလိပ်လိုပြန်ပြောရင်လည်း မြန်မာအသံနဲ့ ဖွင့်ပေးပါတယ်။',
-  heroCta: '{minutes} မိနစ် အခမဲ့စမ်းသုံးရန်',
+  // REVIEW: Thuzar (task 16)
+  heroCta: 'ကုမ္ပဏီများအတွက် {minutes} မိနစ် အခမဲ့',
   heroHowItWorks: 'အသုံးပြုပုံကြည့်ရန်',
-  heroNote: 'ဘဏ်ကတ်မလိုပါ · အီးမေးလ်အတည်ပြုပြီးတာနဲ့ {minutes} မိနစ် အခမဲ့ရမည်',
+  // REVIEW: Thuzar (task 16)
+  heroNote: 'ဘဏ်ကတ်မလိုပါ · မှတ်ပုံတင်ထားသော ကုမ္ပဏီများအတွက် {minutes} မိနစ် အခမဲ့',
   heroPreviewBar: 'အွန်လိုင်းအစည်းအဝေး · Zoom / Teams',
   heroPreviewBadge: 'ဘာသာပြန်နေသည်',
   heroPreviewReplyLabel: 'သင်ပြန်ပြောလိုသည် (မြန်မာအသံထွက်ဖြင့်)',
@@ -84,11 +87,13 @@ export const my: TranslationDict = {
 
   // Pricing Section
   pricingTitle: 'လစဉ်ကြေးမလို — သုံးသလောက် နာရီပက်ကေ့ချ် ဝယ်ယူနိုင်ပါတယ်',
+  // REVIEW: Thuzar (task 16)
   pricingLead:
-    'အီးမေးလ်အတည်ပြုပြီးတာနဲ့ {minutes} မိနစ် အခမဲ့ စတင်သုံးနိုင်ပါတယ်။ နောက်ပိုင်း လိုအပ်မှသာ နာရီဝယ်ယူပါ။',
+    'မှတ်ပုံတင်ထားသော ကုမ္ပဏီများအတွက် {minutes} မိနစ် အခမဲ့ စတင်သုံးနိုင်ပါတယ်။ နောက်ပိုင်း လိုအပ်မှသာ နာရီဝယ်ယူပါ။',
   pricingOffer: 'အထူးလျှော့စျေး −{pct}%',
   pricingPerHour: '၁ နာရီ {price}',
-  pricingStartTrial: 'အခမဲ့စမ်းသုံးရန်',
+  // REVIEW: Thuzar (task 16)
+  pricingStartTrial: 'အခမဲ့စမ်းသုံးရန် ကုမ္ပဏီအတည်ပြုပါ',
   pricingValidTitle: 'သက်တမ်း {months} လ:',
   pricingValidText: 'ဝယ်ယူထားတဲ့ နာရီတွေကို တစ်နှစ်အတွင်း စိတ်ကြိုက်သုံးစွဲနိုင်ပါတယ်။',
   pricingDocsTitle: 'စာရွက်စာတမ်း:',
@@ -97,7 +102,8 @@ export const my: TranslationDict = {
   pricingMethodsText:
     'PayPal / ကတ် (နိုင်ငံတကာ)၊ PayFast (တောင်အာဖရိက)၊ KBZPay နှင့် WavePay (မြန်မာ)။',
   pricingBeforeBuy: 'မဝယ်ယူမီ သိထားသင့်သည်များ',
-  pricingBefore1: 'အီးမေးလ်အတည်ပြုပြီးတာနဲ့ ၃၀ မိနစ် အခမဲ့ အရင်စမ်းသုံးကြည့်ပါ။',
+  // REVIEW: Thuzar (task 16)
+  pricingBefore1: 'မှတ်ပုံတင်ထားသော ကုမ္ပဏီများအတွက် ၃၀ မိနစ် အခမဲ့ — DICA လက်မှတ်ကို တစ်ကြိမ်သာ အတည်ပြုပါ။',
   pricingBefore2:
     'တကယ်အသံဖမ်း/ဘာသာပြန်နေချိန် (သို့) စာရွက်စာတမ်း ၁ မျက်နှာလျှင် ၂ မိနစ်သာ မိနစ်နှုတ်ယူပါတယ်။',
   pricingBefore3: 'မသုံးရသေးတဲ့ နာရီတွေကို ဝယ်ယူပြီး ၁၄ ရက်အတွင်း ငွေပြန်အမ်းနိုင်ပါတယ်။ ကြည့်ရန်:',
@@ -138,8 +144,14 @@ export const my: TranslationDict = {
   faq8A:
     'ဝယ်ယူပြီး ၁၄ ရက်အတွင်း မသုံးရသေးတဲ့ နာရီတွေအတွက် ငွေပြန်အမ်းပေးပါတယ်။ သုံးပြီးသားအချိန်အတွက်တော့ ပြန်မအမ်းပါဘူး။',
   faq9Q: '၃၀ မိနစ် အခမဲ့စမ်းသုံးခွင့်ကို ဘယ်လိုရယူမလဲ?',
+  // REVIEW: Thuzar (task 16)
   faq9A:
-    'အီးမေးလ်နဲ့ အကောင့်ဖွင့်ပြီး ပို့ပေးတဲ့ အတည်ပြုလင့်ခ်ကို နှိပ်လိုက်တာနဲ့ ၃၀ မိနစ် အလိုအလျောက် ထည့်သွင်းပေးပါတယ်။',
+    'အီးမေးလ်နဲ့ အကောင့်ဖွင့်ပြီး အတည်ပြုပြီးနောက် DICA ကုမ္ပဏီမှတ်ပုံတင်လက်မှတ်ဖြင့် သင့်ကုမ္ပဏီကို အတည်ပြုပါ။ ကုမ္ပဏီတစ်ခုလျှင် တစ်ကြိမ်သာ အခမဲ့စမ်းသုံးခွင့်ရှိပါသည်။',
+  // REVIEW: Thuzar (task 16)
+  faq12Q: 'ကုမ္ပဏီမှတ်ပုံတင်လက်မှတ်ကို ဘာကြောင့်တောင်းရတာလဲ?',
+  // REVIEW: Thuzar (task 16)
+  faq12A:
+    'အခမဲ့စမ်းသုံးခွင့်ကို အလွဲသုံးစားမလုပ်နိုင်ရန်သာ ဖြစ်ပါတယ်။ မည်သူ့ကိုမျှ မျှဝေခြင်းမရှိဘဲ ၁၈၀ ရက်အကြာတွင် ဖိုင်ကို ဖျက်ပစ်ပါသည်။',
   // REVIEW: Thuzar (task 10)
   faq10Q: 'ဘာသာပြန်က ဘယ်လောက်မြန်သလဲ?',
   faq10A:
@@ -159,8 +171,9 @@ export const my: TranslationDict = {
     'သင့်အီးမေးလ်၊ Glossary/ပရိုဖိုင်၊ ငွေပေးချေမှုမှတ်တမ်းနဲ့ သင်ကိုယ်တိုင်သိမ်းထားတဲ့ အစည်းအဝေးစာသားတွေကိုသာ သိမ်းဆည်းပါတယ်။ အသံဖိုင်နဲ့ တင်ထားတဲ့စာရွက်စာတမ်းတွေကို လုံးဝသိမ်းမထားပါဘူး။ သိမ်းထားတဲ့အစည်းအဝေးတွေကို အချိန်မရွေး ဖျက်နိုင်သလို အကောင့်ဖျက်လိုပါက အီးမေးလ်ပို့နိုင်ပါတယ်။',
   legalTermsSummary:
     'AI ဘာသာပြန်စနစ်သည် အစည်းအဝေးနှင့် စာရွက်စာတမ်းများကို နားလည်ရန် ကူညီပေးသော်လည်း တရားဝင် အသိအမှတ်ပြု ဘာသာပြန်မဟုတ်ပါ။ အကောင့်တစ်ခုလျှင် တစ်ဦးသာ သုံးရမည်။ အသံမဖမ်းမီ ပါဝင်သူများ၏ ခွင့်ပြုချက်ကို ရယူပါ။ ဝယ်ယူထားသော နာရီများသည် ၁၂ လ သက်တမ်းရှိသည်။',
+  // REVIEW: Thuzar (task 16)
   legalRefundSummary:
-    'အကောင့်သစ်များသည် အီးမေးလ်အတည်ပြုပြီးနောက် ၃၀ မိနစ် အခမဲ့ရရှိသည်။ မသုံးရသေးသော နာရီများကို ဝယ်ယူပြီး ၁၄ ရက်အတွင်း support@vetrojunction.co.za သို့ အီးမေးလ်ပို့၍ ငွေပြန်အမ်းတောင်းခံနိုင်သည်။ သုံးပြီးသား မိနစ်များကို ပြန်မအမ်းပါ။',
+    'မှတ်ပုံတင်ထားသော ကုမ္ပဏီများသည် DICA လက်မှတ်ကို အတည်ပြုပြီးနောက် ၃၀ မိနစ် အခမဲ့ရရှိသည်။ မသုံးရသေးသော နာရီများကို ဝယ်ယူပြီး ၁၄ ရက်အတွင်း support@vetrojunction.co.za သို့ အီးမေးလ်ပို့၍ ငွေပြန်အမ်းတောင်းခံနိုင်သည်။ သုံးပြီးသား မိနစ်များကို ပြန်မအမ်းပါ။',
 
   // Auth Screen
   authBackTo: '← {brand} သို့ ပြန်သွားရန်',
@@ -581,4 +594,50 @@ export const my: TranslationDict = {
   mmStatusChecking: 'ငွေလွှဲမှတ်တမ်း ရရှိပါပြီ — စစ်ဆေးနေပါသည် ({ago} က ပို့ထားသည်)',
   // REVIEW: Thuzar (task 15)
   mmStatusRejected: 'ငွေလွှဲမှု မတွေ့ရှိပါ — ကျေးဇူးပြု၍ ကျွန်ုပ်တို့ထံ ဆက်သွယ်ပါ',
+  // REVIEW: Thuzar (task 16)
+  companyTrialTitle: '၃၀ မိနစ် အခမဲ့ ရယူပါ',
+  // REVIEW: Thuzar (task 16)
+  companyTrialWhy: 'အခမဲ့စမ်းသုံးခွင့်သည် မှတ်ပုံတင်ထားသော ကုမ္ပဏီများအတွက်သာ ဖြစ်ပါသည်။ ကုမ္ပဏီတစ်ခုလျှင် တစ်ကြိမ်သာ။',
+  // REVIEW: Thuzar (task 16)
+  companyTrialStripBtn: 'မှတ်ပုံတင်ကုမ္ပဏီများအတွက် အခမဲ့စမ်းသုံးခွင့် — ကုမ္ပဏီအတည်ပြုပါ',
+  // REVIEW: Thuzar (task 16)
+  companyTrialBannerBtn: 'ကုမ္ပဏီအတည်ပြုပါ',
+  // REVIEW: Thuzar (task 16)
+  companyTrialStatusPending: 'ကုမ္ပဏီအတည်ပြုချက် စစ်ဆေးနေသည်',
+  // REVIEW: Thuzar (task 16)
+  companyTrialNameLabel: 'ကုမ္ပဏီအမည် (အင်္ဂလိပ်လို)',
+  // REVIEW: Thuzar (task 16)
+  companyTrialNamePlaceholder: 'ဥပမာ - Acme Myanmar Co., Ltd.',
+  // REVIEW: Thuzar (task 16)
+  companyTrialRegNoLabel: 'ကုမ္ပဏီမှတ်ပုံတင်အမှတ်',
+  // REVIEW: Thuzar (task 16)
+  companyTrialRegNoPlaceholder: 'ဥပမာ - 123456789',
+  // REVIEW: Thuzar (task 16)
+  companyTrialPhoneLabel: 'ဖုန်းနံပါတ်',
+  // REVIEW: Thuzar (task 16)
+  companyTrialRoleLabel: 'ကုမ္ပဏီတွင် သင့်ရာထူး',
+  // REVIEW: Thuzar (task 16)
+  companyTrialRolePlaceholder: 'ဥပမာ - Operations Manager',
+  // REVIEW: Thuzar (task 16)
+  companyTrialCertLabel: 'DICA ကုမ္ပဏီမှတ်ပုံတင်လက်မှတ် (ဓာတ်ပုံ သို့မဟုတ် PDF၊ အများဆုံး 10 MB)',
+  // REVIEW: Thuzar (task 16)
+  companyTrialCertHint: 'JPG, PNG, HEIC သို့မဟုတ် PDF (အများဆုံး 10 MB)',
+  // REVIEW: Thuzar (task 16)
+  companyTrialConfirmLabel: 'ကျွန်ုပ်သည် ဤကုမ္ပဏီတွင် အလုပ်လုပ်ပြီး လက်မှတ်မှာ အစစ်အမှန်ဖြစ်ကြောင်း အတည်ပြုပါသည်',
+  // REVIEW: Thuzar (task 16)
+  companyTrialSubmitBtn: 'အတည်ပြုရန် ပေးပို့မည်',
+  // REVIEW: Thuzar (task 16)
+  companyTrialSubmitting: 'လက်မှတ်ကို စစ်ဆေးနေသည်…',
+  // REVIEW: Thuzar (task 16)
+  companyTrialFileTooBig: 'လက်မှတ်ဖိုင် အရွယ်အစား ကြီးလွန်းပါသည် (အများဆုံး 10 MB)။',
+  // REVIEW: Thuzar (task 16)
+  companyTrialSubmitFailed: 'ကုမ္ပဏီအတည်ပြုချက် ပေးပို့၍မရပါ။',
+  // REVIEW: Thuzar (task 16)
+  companyTrialOutcomeApproved: 'သင့် ၃၀ မိနစ် အခမဲ့ အသင့်ဖြစ်ပါပြီ!',
+  // REVIEW: Thuzar (task 16)
+  companyTrialOutcomePending: 'သင့်လက်မှတ်ကို လက်ခံရရှိပြီး စစ်ဆေးနေပါသည်။ အတည်ပြုပြီးသည်နှင့် အီးမေးလ်ပို့ပေးပါမည်။',
+  // REVIEW: Thuzar (task 16)
+  companyTrialOutcomeRejected: 'သင့်ကုမ္ပဏီကို အတည်ပြုနိုင်ခြင်း မရှိပါ။ နာရီများ ဝယ်ယူအသုံးပြုနိုင်ပါသေးသည်။',
+  // REVIEW: Thuzar (task 16)
+  companyTrialTryAgain: 'ထပ်မံကြိုးစားမည်',
 } as const;

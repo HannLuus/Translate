@@ -70,12 +70,13 @@ export async function handleOwnerStats(req: Request): Promise<Response> {
     });
   }
 
-  const [usersRes, moneyRes, dailyRes, topRes, costRes] = await Promise.all([
+  const [usersRes, moneyRes, dailyRes, topRes, costRes, companyTrialsRes] = await Promise.all([
     rest('owner_stats_users?limit=1'),
     rest('owner_stats_money_monthly'),
     rest('owner_stats_daily_usage'),
     rest('owner_stats_top_users'),
     rest('owner_stats_cost_monthly?limit=1'),
+    rest('owner_stats_company_trials'),
   ]);
 
   for (const r of [usersRes, moneyRes, dailyRes, topRes, costRes]) {
@@ -92,6 +93,18 @@ export async function handleOwnerStats(req: Request): Promise<Response> {
   const dailyRows = (await dailyRes.json()) as DailyUsageRow[];
   const topRows = (await topRes.json()) as TopUserRow[];
   const costArr = (await costRes.json()) as CostRow[];
+  const companyTrials = companyTrialsRes.ok
+    ? ((await companyTrialsRes.json()) as Array<{
+        id: string;
+        company_name: string;
+        reg_no_raw: string;
+        reg_no_norm: string;
+        status: 'pending' | 'approved' | 'rejected';
+        created_at: string;
+        decided_at?: string | null;
+        minutes_used: number;
+      }>)
+    : [];
 
   const users = usersArr[0] ?? {
     total_users: 0,
@@ -174,6 +187,16 @@ export async function handleOwnerStats(req: Request): Promise<Response> {
         estimated_cost_usd_month: totalEstimatedCostUsd,
         estimated_cost_per_hour_usd: estimatedCostPerHourUsd,
       },
+      company_trials: companyTrials.map((ct) => ({
+        id: ct.id,
+        company_name: ct.company_name,
+        reg_no_raw: ct.reg_no_raw,
+        reg_no_norm: ct.reg_no_norm,
+        status: ct.status,
+        created_at: ct.created_at,
+        decided_at: ct.decided_at ?? null,
+        minutes_used: Number(ct.minutes_used ?? 0),
+      })),
     }),
     { headers: JSON_HEADERS },
   );

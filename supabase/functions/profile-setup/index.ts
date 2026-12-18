@@ -1,6 +1,5 @@
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { getUserFromRequest, isOwnerEmail, rest, unauthorized } from '../_shared/supabaseAuth.ts';
-import { grantTrialIfEligible } from '../_shared/trial.ts';
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -34,13 +33,6 @@ Deno.serve(async (req) => {
   }
 
   const isOwner = isOwnerEmail(user.email);
-  const existingRes = await rest(
-    `profiles?id=eq.${encodeURIComponent(user.id)}&select=id&limit=1`,
-  );
-  const existingRows = existingRes.ok
-    ? ((await existingRes.json()) as Array<{ id?: string }>)
-    : [];
-  const isFirstCreate = existingRes.ok && existingRows.length === 0;
 
   const row = {
     id: user.id,
@@ -80,13 +72,8 @@ Deno.serve(async (req) => {
     savedProfile = (Array.isArray(profile) ? profile[0] : profile) as Record<string, unknown>;
   }
 
-  let trialGranted = false;
-  if (isFirstCreate && !isOwner) {
-    const trial = await grantTrialIfEligible(user.id, user.email);
-    trialGranted = trial.granted;
-  }
-
-  return new Response(JSON.stringify({ ...savedProfile, trial_granted: trialGranted }), {
+  // Free trial is only granted after company certificate verification (task 16).
+  return new Response(JSON.stringify({ ...savedProfile, trial_granted: false }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 });

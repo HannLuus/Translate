@@ -229,3 +229,82 @@ export async function fetchPurchasesAndUsage(): Promise<{
     charges: (chargesRes.data ?? []) as UsageChargeRecord[],
   };
 }
+
+export type CompanyTrialStatusRow = {
+  id: string;
+  company_name: string;
+  reg_no_raw: string;
+  status: 'pending' | 'approved' | 'rejected';
+  decided_reason?: string | null;
+  created_at: string;
+  decided_at?: string | null;
+};
+
+export async function fetchLatestCompanyTrialStatus(): Promise<CompanyTrialStatusRow | null> {
+  const { data, error } = await supabase
+    .from('company_trials')
+    .select('id,company_name,reg_no_raw,status,decided_reason,created_at,decided_at')
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (error || !data || data.length === 0) return null;
+  return data[0] as CompanyTrialStatusRow;
+}
+
+export async function uploadCompanyCertificate(userId: string, file: File): Promise<string> {
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+  const safeExt = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'pdf'].includes(ext)
+    ? ext
+    : 'jpg';
+  const fallbackMime =
+    safeExt === 'pdf'
+      ? 'application/pdf'
+      : safeExt === 'heic'
+        ? 'image/heic'
+        : safeExt === 'heif'
+          ? 'image/heif'
+          : safeExt === 'png'
+            ? 'image/png'
+            : 'image/jpeg';
+  const path = `${userId}/cert-${Date.now()}.${safeExt}`;
+  const { error } = await supabase.storage.from('company-certificates').upload(path, file, {
+    upsert: false,
+    contentType: file.type || fallbackMime,
+  });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+export type CompanyTrialSubmitResult = {
+  status: 'approved' | 'pending' | 'rejected';
+  trial_granted?: boolean;
+  seconds?: number;
+  error?: string;
+};
+
+export async function submitCompanyTrial(payload: {
+  company_name: string;
+  reg_no: string;
+  phone: string;
+  user_role: string;
+  cert_path: string;
+  confirmed_genuine: boolean;
+}): Promise<CompanyTrialSubmitResult> {
+  const headers = await authHeaders();
+  const res = await fetch(`${getApiBase()}/company-trial-submit`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => ({}))) as Partial<CompanyTrialSubmitResult>;
+  if (!res.ok) {
+    return {
+      status: data.status ?? 'rejected',
+      error: data.error || 'Could not submit company verification.',
+    };
+  }
+  return {
+    status: data.status ?? 'pending',
+    trial_granted: Boolean(data.trial_granted),
+    seconds: data.seconds,
+  };
+}

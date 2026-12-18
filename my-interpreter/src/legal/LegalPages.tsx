@@ -61,6 +61,12 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
             <strong>Payment &amp; balance records:</strong> hour packs purchased, trial status, and
             remaining minutes.
           </li>
+          <li>
+            <strong>Company trial verification (optional):</strong> if you apply for the company
+            free trial, we store your company name, registration number, phone number, role, and
+            DICA certificate. We only use the certificate to stop abuse of the free trial; we do not
+            share it, and the certificate file is deleted 180 days after the decision.
+          </li>
         </ul>
 
         <h2>2. What we do NOT store</h2>
@@ -196,8 +202,8 @@ export function RefundPage({ onNavigate, isSignedIn }: LegalPageProps) {
 
         <h2>1. Free trial</h2>
         <p>
-          New accounts receive 30 free minutes upon confirming their email address, with no payment
-          or card required.
+          Registered companies receive 30 free minutes after verifying their DICA company
+          registration certificate, with no payment or card required. One free trial per company.
         </p>
 
         <h2>2. Unused purchased hours</h2>

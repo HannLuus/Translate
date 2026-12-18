@@ -38,18 +38,20 @@ async function hmacHex16(payload: string): Promise<string> {
     .join('');
 }
 
-export async function signTelegramCallback(action: 'c' | 'r', grantId: string): Promise<string> {
+export type TelegramCallbackAction = 'c' | 'r' | 'ta' | 'tr';
+
+export async function signTelegramCallback(action: TelegramCallbackAction, grantId: string): Promise<string> {
   const sig = await hmacHex16(`${action}:${grantId}`);
   return `${action}:${grantId}:${sig}`;
 }
 
 export async function verifyTelegramCallback(
   data: string,
-): Promise<{ valid: boolean; action?: 'c' | 'r'; grantId?: string }> {
+): Promise<{ valid: boolean; action?: TelegramCallbackAction; grantId?: string }> {
   const parts = data.split(':');
   if (parts.length !== 3) return { valid: false };
   const [action, grantId, sig] = parts;
-  if (action !== 'c' && action !== 'r') return { valid: false };
+  if (action !== 'c' && action !== 'r' && action !== 'ta' && action !== 'tr') return { valid: false };
   if (!/^[0-9a-f-]{36}$/i.test(grantId)) return { valid: false };
   const expected = await hmacHex16(`${action}:${grantId}`);
   if (sig !== expected) return { valid: false };
@@ -165,9 +167,13 @@ export async function sendTelegramMessage(
 }
 
 /** Confirm/Reject buttons: URL buttons by default (any bot), callback buttons if TELEGRAM_BUTTON_MODE=callback. */
-export async function confirmRejectButtons(grantId: string, confirmLabel = '✅ Confirm'): Promise<InlineButton[][]> {
-  const c = await signTelegramCallback('c', grantId);
-  const r = await signTelegramCallback('r', grantId);
+export async function confirmRejectButtons(
+  grantId: string,
+  confirmLabel = '✅ Confirm',
+  actions: [TelegramCallbackAction, TelegramCallbackAction] = ['c', 'r'],
+): Promise<InlineButton[][]> {
+  const c = await signTelegramCallback(actions[0], grantId);
+  const r = await signTelegramCallback(actions[1], grantId);
   if ((getEnv('TELEGRAM_BUTTON_MODE') ?? 'link') === 'callback') {
     return [[{ text: confirmLabel, callback_data: c }, { text: '❌ Reject', callback_data: r }]];
   }
@@ -454,6 +460,131 @@ export async function sendRejectionEmail(opts: {
   return sendEmail({
     to: opts.to,
     subject: `Payment not confirmed${opts.referenceCode ? ` (${opts.referenceCode})` : ''} — Myanmar Meeting Assistant`,
+    text: lines.join('\n'),
+  });
+}
+
+export async function sendPendingCompanyTrialTelegram(opts: {
+  trialId: string;
+  email: string;
+  companyName: string;
+  regNoRaw: string;
+  phoneRaw: string;
+  userRole: string;
+  reason: string;
+  certPath: string;
+  aiResult?: {
+    is_dica_certificate?: boolean;
+    company_name_en?: string;
+    registration_number?: string;
+    confidence?: number;
+    reasons?: string[];
+  } | null;
+}): Promise<{ ok: boolean; dryRun?: boolean; error?: string }> {
+  const aiLine = opts.aiResult
+    ? `AI: ${opts.aiResult.is_dica_certificate ? 'DICA cert' : 'NOT DICA'} (${Math.round((opts.aiResult.confidence ?? 0) * 100)}%) · "${opts.aiResult.company_name_en || '-'}" · #${opts.aiResult.registration_number || '-'}`
+    : 'AI: unavailable';
+  const caption = [
+    `🏢 Company trial check: ${opts.companyName}`,
+    `Reg #: ${opts.regNoRaw} · Phone: ${opts.phoneRaw}`,
+    `Role: ${opts.userRole} · User: ${opts.email}`,
+    aiLine,
+    `Reason: ${opts.reason}`,
+  ].join('\n');
+  const buttons = await confirmRejectButtons(opts.trialId, '✅ Approve', ['ta', 'tr']);
+  const chatId = getEnv('OWNER_TELEGRAM_CHAT_ID') ?? '';
+  const botToken = getEnv('TELEGRAM_BOT_TOKEN') ?? '';
+
+  if (opts.certPath) {
+    if (isDryRun() || !botToken || !chatId) {
+      console.log(
+        JSON.stringify({
+          event: 'notify_telegram_company_trial',
+          dryRun: true,
+          chat_id: chatId || 'dry-run-chat',
+          cert_path: opts.certPath,
+          caption,
+          reply_markup: { inline_keyboard: buttons },
+        }),
+      );
+      return { ok: true, dryRun: true };
+    }
+
+    const supabaseUrl = getEnv('SUPABASE_URL')?.replace(/\/+$/, '');
+    const serviceKey = getEnv('SUPABASE_SERVICE_ROLE_KEY');
+    if (supabaseUrl && serviceKey) {
+      try {
+        const fileRes = await fetch(
+          `${supabaseUrl}/storage/v1/object/company-certificates/${opts.certPath}`,
+          {
+            headers: {
+              apikey: serviceKey,
+              Authorization: `Bearer ${serviceKey}`,
+            },
+          },
+        );
+        if (fileRes.ok) {
+          const contentType = fileRes.headers.get('content-type') || '';
+          const isPdf = contentType.includes('pdf') || opts.certPath.toLowerCase().endsWith('.pdf');
+          const blob = await fileRes.blob();
+          const form = new FormData();
+          form.append('chat_id', chatId);
+          form.append('caption', caption.slice(0, 1024));
+          form.append('reply_markup', JSON.stringify({ inline_keyboard: buttons }));
+          const filename = opts.certPath.split('/').pop() || (isPdf ? 'certificate.pdf' : 'certificate.jpg');
+          form.append(isPdf ? 'document' : 'photo', blob, filename);
+          const method = isPdf ? 'sendDocument' : 'sendPhoto';
+          const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+            method: 'POST',
+            body: form,
+          });
+          if (tgRes.ok) return { ok: true };
+          console.error(`Telegram ${method} failed:`, tgRes.status, await tgRes.text());
+        }
+      } catch (err) {
+        console.error('Error sending Telegram company certificate:', err);
+      }
+    }
+  }
+
+  return sendTelegramMessage(caption, buttons);
+}
+
+export async function sendCompanyTrialApprovedEmail(opts: {
+  to: string;
+  companyName: string;
+}): Promise<{ ok: boolean; dryRun?: boolean; error?: string }> {
+  const appUrl = getEnv('APP_PUBLIC_URL') ?? 'https://meetings.vetrojunction.com';
+  const lines = [
+    `Your 30 free minutes are ready.`,
+    ``,
+    `Company verified: ${opts.companyName}`,
+    `Open the app to start your meeting or translate documents: ${appUrl}`,
+    ``,
+    `သင့်ကုမ္ပဏီ (${opts.companyName}) ကို အတည်ပြုပြီးပါပြီ။ မိနစ် ၃၀ အခမဲ့ စတင်အသုံးပြုနိုင်ပါပြီ: ${appUrl}`,
+  ];
+  return sendEmail({
+    to: opts.to,
+    subject: 'Your 30 free minutes are ready — Myanmar Meeting Assistant',
+    text: lines.join('\n'),
+  });
+}
+
+export async function sendCompanyTrialRejectedEmail(opts: {
+  to: string;
+  companyName: string;
+}): Promise<{ ok: boolean; dryRun?: boolean; error?: string }> {
+  const appUrl = getEnv('APP_PUBLIC_URL') ?? 'https://meetings.vetrojunction.com';
+  const lines = [
+    `We could not verify your company (${opts.companyName}). You can still buy hours in the app: ${appUrl}`,
+    ``,
+    `သင့်ကုမ္ပဏီ (${opts.companyName}) ကို အတည်ပြုနိုင်ခြင်း မရှိပါ။ အက်ပ်အတွင်း နာရီများ ဝယ်ယူအသုံးပြုနိုင်ပါသေးသည်: ${appUrl}`,
+    ``,
+    `Need help? Email support@vetrojunction.co.za`,
+  ];
+  return sendEmail({
+    to: opts.to,
+    subject: 'Company verification update — Myanmar Meeting Assistant',
     text: lines.join('\n'),
   });
 }

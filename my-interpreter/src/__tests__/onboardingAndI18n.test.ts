@@ -13,7 +13,7 @@ describe('i18n', () => {
   });
 
   it('interpolates variables cleanly in both languages', () => {
-    expect(t('en', 'heroCta', { minutes: 30 })).toBe('Try 30 minutes free');
+    expect(t('en', 'heroCta', { minutes: 30 })).toBe('Try 30 min free (companies)');
     expect(t('my', 'heroCta', { minutes: 30 })).toContain('30');
   });
 

@@ -36,6 +36,16 @@ export type OwnerStatsResponse = {
     estimated_cost_usd_month: number;
     estimated_cost_per_hour_usd: number;
   };
+  company_trials?: Array<{
+    id: string;
+    company_name: string;
+    reg_no_raw: string;
+    reg_no_norm: string;
+    status: 'pending' | 'approved' | 'rejected';
+    created_at: string;
+    decided_at?: string | null;
+    minutes_used: number;
+  }>;
 };
 
 function formatCurrency(currency: string, value: number): string {
@@ -303,6 +313,64 @@ export function OwnerDashboard({
                 </table>
               )}
             </div>
+          </div>
+
+          {/* Company trials */}
+          <div style={cardStyle}>
+            <h3 style={sectionTitleStyle}>Company Trials</h3>
+            {!stats.company_trials || stats.company_trials.length === 0 ? (
+              <p style={subStyle}>No company trial submissions yet.</p>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid #334155' }}>
+                      <th style={thStyle}>Company</th>
+                      <th style={thStyle}>Number</th>
+                      <th style={thStyle}>Status</th>
+                      <th style={thStyle}>Date</th>
+                      <th style={{ ...thStyle, textAlign: 'right' }}>Minutes used</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stats.company_trials.map((ct) => (
+                      <tr key={ct.id} style={{ borderBottom: '1px solid #1e293b' }}>
+                        <td style={tdStyle}>{ct.company_name}</td>
+                        <td style={{ ...tdStyle, fontVariantNumeric: 'tabular-nums' }}>{ct.reg_no_raw}</td>
+                        <td style={tdStyle}>
+                          <span
+                            style={{
+                              padding: '0.12rem 0.45rem',
+                              borderRadius: '999px',
+                              fontSize: '0.76rem',
+                              fontWeight: 600,
+                              background:
+                                ct.status === 'approved'
+                                  ? 'rgba(16,185,129,0.2)'
+                                  : ct.status === 'pending'
+                                    ? 'rgba(245,158,11,0.2)'
+                                    : 'rgba(239,68,68,0.2)',
+                              color:
+                                ct.status === 'approved'
+                                  ? '#6ee7b7'
+                                  : ct.status === 'pending'
+                                    ? '#fcd34d'
+                                    : '#fca5a5',
+                            }}
+                          >
+                            {ct.status}
+                          </span>
+                        </td>
+                        <td style={tdStyle}>{ct.created_at.slice(0, 10)}</td>
+                        <td style={{ ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          {ct.minutes_used.toFixed(1)} min
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

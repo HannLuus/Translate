@@ -37,6 +37,7 @@ const FAQ_KEYS: { q: TranslationKey; a: TranslationKey }[] = [
   { q: 'faq7Q', a: 'faq7A' },
   { q: 'faq8Q', a: 'faq8A' },
   { q: 'faq9Q', a: 'faq9A' },
+  { q: 'faq12Q', a: 'faq12A' },
   { q: 'faq11Q', a: 'faq11A' },
 ];
 

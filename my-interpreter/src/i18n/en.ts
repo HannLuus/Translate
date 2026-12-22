@@ -20,7 +20,7 @@ export const en = {
   navPricing: 'Pricing',
   navOpenApp: 'Open app',
   navLogin: 'Log in',
-  navTryFree: 'Try 30 min free',
+  navTryFree: '30 min free (companies)',
   footerBuiltBy: 'Built by',
   footerTerms: 'Terms',
   footerPrivacy: 'Privacy',
@@ -31,9 +31,9 @@ export const en = {
   heroTitle: 'Understand Burmese meetings, minute by minute.',
   heroSub:
     'Burmese → English translation of your Zoom, Teams and Google Meet calls, minute by minute — plus full meeting minutes and your English replies spoken in Burmese.',
-  heroCta: 'Try {minutes} minutes free',
+  heroCta: 'Try {minutes} min free (companies)',
   heroHowItWorks: 'See how it works',
-  heroNote: 'No credit card required · {minutes} free minutes on email confirmation',
+  heroNote: 'No credit card required · {minutes} free minutes for registered companies',
   heroPreviewBar: 'Online meeting · Zoom / Teams tab',
   heroPreviewBadge: 'Translating',
   heroPreviewReplyLabel: 'Your reply (spoken aloud in Burmese)',
@@ -85,10 +85,10 @@ export const en = {
   // Pricing Section
   pricingTitle: 'Simple hour packs — no subscription',
   pricingLead:
-    'Start with {minutes} free minutes when you confirm your email. After that, buy hours only when you need them.',
+    'Start with {minutes} free minutes for registered companies. After that, buy hours only when you need them.',
   pricingOffer: 'Launch offer −{pct}%',
   pricingPerHour: '{price}/hour',
-  pricingStartTrial: 'Start free trial',
+  pricingStartTrial: 'Verify company for free trial',
   pricingValidTitle: 'Valid {months} months:',
   pricingValidText: 'purchased hours stay in your balance for a full year.',
   pricingDocsTitle: 'Documents:',
@@ -97,7 +97,7 @@ export const en = {
   pricingMethodsText:
     'PayPal / card (international), PayFast (South Africa), KBZPay & WavePay (Myanmar).',
   pricingBeforeBuy: 'Before you buy',
-  pricingBefore1: 'Try 30 minutes free first — added automatically when you confirm your email.',
+  pricingBefore1: 'Try 30 minutes free for registered companies — verify your DICA certificate once.',
   pricingBefore2:
     'Minutes are only counted while actively recording/interpreting (or 2 minutes per document page).',
   pricingBefore3: 'Unused purchased hours are refundable within 14 days of purchase. See our',
@@ -138,7 +138,10 @@ export const en = {
     'Unused purchased hours are refundable within 14 days of purchase. Time that has already been used is not refundable, and the 30-minute free trial has no charge.',
   faq9Q: 'How do I get the 30 free trial minutes?',
   faq9A:
-    'Sign up with your email and click the confirmation link we send you. Your 30 free minutes are added automatically once your email is confirmed.',
+    'Sign up, confirm your email, and verify your registered company with your DICA Certificate of Incorporation. One free trial per company.',
+  faq12Q: 'Why do you need my company certificate?',
+  faq12A:
+    'Only to stop abuse of the free trial. We do not share it, and the certificate file is deleted after 180 days.',
   faq10Q: 'How fast is the translation?',
   faq10A:
     'About one minute behind the speaker. The app translates in one-minute pieces so nothing is skipped and names come out right. It is made for meetings, not for quick back-and-forth chat.',
@@ -156,7 +159,7 @@ export const en = {
   legalTermsSummary:
     'AI translation helps you follow meetings and documents, but it is not a certified legal or medical translation. One account is for one person. Make sure you have permission from participants before recording. Purchased hours are valid for 12 months.',
   legalRefundSummary:
-    'New accounts get 30 free minutes after email confirmation. Unused purchased hours can be refunded within 14 days of purchase by emailing support@vetrojunction.co.za. Minutes already used cannot be refunded.',
+    'Registered companies get 30 free minutes after verifying their DICA certificate. Unused purchased hours can be refunded within 14 days of purchase by emailing support@vetrojunction.co.za. Minutes already used cannot be refunded.',
 
   // Auth Screen
   authBackTo: '← Back to {brand}',
@@ -555,6 +558,29 @@ export const en = {
   mmProofUnsupported: 'Please attach a JPG, PNG, HEIC, or PDF file.',
   mmStatusChecking: 'Payment received, being checked (sent {ago})',
   mmStatusRejected: 'Payment not found, please contact us',
+  companyTrialTitle: 'Get your 30 free minutes',
+  companyTrialWhy: 'The free trial is for registered companies only. One trial per company.',
+  companyTrialStripBtn: 'Free trial for registered companies: verify your company',
+  companyTrialBannerBtn: 'Verify company',
+  companyTrialStatusPending: 'Company verification pending',
+  companyTrialNameLabel: 'Company name (English)',
+  companyTrialNamePlaceholder: 'e.g. Acme Myanmar Co., Ltd.',
+  companyTrialRegNoLabel: 'Company registration number',
+  companyTrialRegNoPlaceholder: 'e.g. 123456789',
+  companyTrialPhoneLabel: 'Phone number',
+  companyTrialRoleLabel: 'Your role in the company',
+  companyTrialRolePlaceholder: 'e.g. Operations Manager',
+  companyTrialCertLabel: 'DICA Certificate of Incorporation / company registration certificate (photo or PDF, max 10 MB)',
+  companyTrialCertHint: 'JPG, PNG, HEIC, or PDF up to 10 MB',
+  companyTrialConfirmLabel: 'I confirm I work for this company and the certificate is genuine',
+  companyTrialSubmitBtn: 'Submit for verification',
+  companyTrialSubmitting: 'Checking certificate…',
+  companyTrialFileTooBig: 'Certificate file is too large (max 10 MB).',
+  companyTrialSubmitFailed: 'Could not submit company verification.',
+  companyTrialOutcomeApproved: 'Your 30 free minutes are ready!',
+  companyTrialOutcomePending: 'We received your certificate and are reviewing it. We will email you as soon as it is approved.',
+  companyTrialOutcomeRejected: 'We could not verify your company. You can still buy hours.',
+  companyTrialTryAgain: 'Try again',
 } as const;
 
 export type TranslationKey = keyof typeof en;

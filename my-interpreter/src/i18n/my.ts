@@ -227,7 +227,19 @@ export const my: TranslationDict = {
   trialWelcomeText: 'သင့်မှာ မိနစ် ၃၀ အခမဲ့ရှိပါတယ်။ နောက်အစည်းအဝေးမှာ စမ်းသုံးကြည့်ပါ။',
 
   // Capture Modes — REVIEW: Thuzar (task 10)
-  captureModeLabel: 'အသုံးပြုမည့်ပုံစံ',
+  captureModeLabel: 'ဘာလုပ်ချင်ပါသလဲ။',
+  // REVIEW: Thuzar (task 17)
+  modeSelectLabel: 'ဘာလုပ်ချင်ပါသလဲ။',
+  // REVIEW: Thuzar (task 17)
+  modeSelectOnline: 'အွန်လိုင်းအစည်းအဝေး (Teams / Zoom / Google Meet)',
+  // REVIEW: Thuzar (task 17)
+  modeSelectDocument: 'စာရွက်စာတမ်း ဘာသာပြန်ရန်',
+  // REVIEW: Thuzar (task 17)
+  modeSelectUpload: 'အသံဖိုင် တင်ရန်',
+  // REVIEW: Thuzar (task 17)
+  modeSelectMinutes: 'မှတ်တမ်းအတွက်သာ အစည်းအဝေး အသံဖမ်းရန်',
+  // REVIEW: Thuzar (task 17)
+  modeSelectRoom: 'အခန်းထဲက လူနှင့် စကားပြောရန် (ကျွန်ုပ်၏ မိုက်)',
   modeDesktopTitle: 'အွန်လိုင်းအစည်းအဝေး (Tab)',
   modeDesktopRecommended: 'အကြံပြုထားသည်',
   modeDesktopDesc: 'Teams/Zoom မှ မြန်မာ → အင်္ဂလိပ် (၁ မိနစ်ခန့် နောက်ကျ)',
@@ -353,7 +365,7 @@ export const my: TranslationDict = {
   prepTutNowDoYourOwn: 'ကိုယ်တိုင်ထည့်ကြည့်မည်',
   prepTutKeepExample: 'နမူနာကို သိမ်းထားမည်',
   prepTutClearExample: 'နမူနာကို ဖျက်မည်',
-  prepTutReopenBtn: 'အစည်းအဝေးအတွက် ကြိုတင်ပြင်ဆင်နည်း',
+  prepTutReopenBtn: 'ကျွန်ုပ်၏ လုပ်ငန်းနှင့် ဝေါဟာရ',
   prepOwnModeBanner: 'အခု သင့်အစည်းအဝေးအတွက် ကိုယ်တိုင်ဖြည့်ပါ — နံပါတ် (၁–၅) လမ်းညွှန်လေးတွေအတိုင်း ထည့်နိုင်ပါတယ်။',
   prepExampleBanner: 'နမူနာပရိုဖိုင် ("Pathein branch – weekly") ထည့်ထားပါသည်။',
 
@@ -640,4 +652,108 @@ export const my: TranslationDict = {
   companyTrialOutcomeRejected: 'သင့်ကုမ္ပဏီကို အတည်ပြုနိုင်ခြင်း မရှိပါ။ နာရီများ ဝယ်ယူအသုံးပြုနိုင်ပါသေးသည်။',
   // REVIEW: Thuzar (task 16)
   companyTrialTryAgain: 'ထပ်မံကြိုးစားမည်',
+
+  // REVIEW: Thuzar (task 17)
+  uploadChooseFile: 'အသံဖိုင် ရွေးရန်…',
+  // REVIEW: Thuzar (task 17)
+  uploadChangeFile: 'ဖိုင်ပြောင်းရန်…',
+  // REVIEW: Thuzar (task 17)
+  uploadReady: 'အဆင်သင့်',
+  // REVIEW: Thuzar (task 17)
+  uploadNoFile: 'ဖိုင်မရွေးရသေးပါ။',
+  // REVIEW: Thuzar (task 17)
+  uploadMinutesOnly: 'မှတ်တမ်းသာ (မြန်မာဘာသာပြန် မလုပ်ပါ)',
+
+  // REVIEW: Thuzar (task 17)
+  wizardWhyLabel: 'ဘာကြောင့် အရေးကြီးသလဲ',
+  // REVIEW: Thuzar (task 17)
+  wizardStep0Label: 'တစ်ကြိမ်သာ ပြင်ဆင်ရန်',
+  // REVIEW: Thuzar (task 17)
+  wizardStepOf: 'အဆင့် {step} / {total}',
+  // REVIEW: Thuzar (task 17)
+  wizardNext: 'ရှေ့သို့',
+  // REVIEW: Thuzar (task 17)
+  wizardDone: 'ပြီးပါပြီ',
+  // REVIEW: Thuzar (task 17)
+  wizardShowDemo: 'မပြင်မီနှင့် ပြင်ပြီး ဥပမာ ကြည့်ရန်',
+  // REVIEW: Thuzar (task 17)
+  wizardHideDemo: 'ဥပမာ ဖျောက်ရန်',
+  // REVIEW: Thuzar (task 17)
+  wizardWordCount: 'စာလုံး {count} / {max}',
+  // REVIEW: Thuzar (task 17)
+  wizardWordMin: 'အနည်းဆုံး စာလုံး {min}',
+  // REVIEW: Thuzar (task 17)
+  wizardCopyExample: 'ဤဥပမာကို ကူးရန် နှိပ်ပါ',
+  // REVIEW: Thuzar (task 17)
+  wizardSkipForNow: 'ယခု ကျော်မည်',
+  // REVIEW: Thuzar (task 17)
+  wizardSkipWarn: 'ကျော်လိုက်လျှင် အမည်နှင့် ဝေါဟာရများ ပိုမှားနိုင်ပါသည်။',
+  // REVIEW: Thuzar (task 17)
+  wizardSkipAnyway: 'ကျော်မည်',
+  // REVIEW: Thuzar (task 17)
+  wizardPermanentGlossary: 'အမြဲသုံး ဝေါဟာရ',
+  // REVIEW: Thuzar (task 17)
+  wizardPermanentGlossaryHint: 'အစည်းအဝေးတိုင်းတွင် ပါသော လူများနှင့် စကားလုံးများ။ မြန်မာစာလုံးပေါင်း သို့မဟုတ် အဓိပ္ပာယ် ထည့်ပါ။',
+  // REVIEW: Thuzar (task 17)
+  wizardGlossaryTerm: 'အမည် သို့မဟုတ် စကားလုံး',
+  // REVIEW: Thuzar (task 17)
+  wizardGlossaryMeaning: 'မြန်မာစာလုံးပေါင်း သို့မဟုတ် အဓိပ္ပာယ်',
+  // REVIEW: Thuzar (task 17)
+  wizardAdd: 'ထည့်မည်',
+  // REVIEW: Thuzar (task 17)
+  wizardEdit: 'ပြင်မည်',
+  // REVIEW: Thuzar (task 17)
+  wizardRecentSubjects: 'မကြာသေးမီ ခေါင်းစဉ်များ',
+  // REVIEW: Thuzar (task 17)
+  wizardNothingSpecial: 'အထူးထည့်စရာ မရှိပါ',
+  // REVIEW: Thuzar (task 17)
+  wizardJustMe: 'ကျွန်ုပ်တစ်ဦးတည်း / မသေချာသေးပါ',
+  // REVIEW: Thuzar (task 17)
+  wizardWayInvite: 'ဖိတ်စာကို meetings@vetrojunction.com သို့ ပို့ရန်',
+  // REVIEW: Thuzar (task 17)
+  wizardWayCalendar: 'ကျွန်ုပ်၏ ပြက္ခဒိန်မှ တင်သွင်းရန်',
+  // REVIEW: Thuzar (task 17)
+  wizardWayHand: 'ကိုယ်တိုင် ထည့်ရန်',
+  // REVIEW: Thuzar (task 17)
+  wizardAttendeeName: 'အမည် (အင်္ဂလိပ်)',
+  // REVIEW: Thuzar (task 17)
+  wizardAttendeeBurmese: 'မြန်မာစာလုံးပေါင်း',
+  // REVIEW: Thuzar (task 17)
+  wizardAttendeeRole: 'ရာထူး',
+  // REVIEW: Thuzar (task 17)
+  wizardStep0Title: 'သင့်လုပ်ငန်းအကြောင်း ပြောပြပါ',
+  // REVIEW: Thuzar (task 17)
+  wizardStep0Field: 'သင့်လုပ်ငန်းကို စာလုံး ၁၀၀၀ အထိ ရှင်းပြပါ',
+  // REVIEW: Thuzar (task 17)
+  wizardStep0Why: 'ဘာသာပြန်သည် သင့်လုပ်ငန်းကို သိလျှင် inverter၊ ကျပ်ချေးငွေ၊ မြို့နယ်အမည်များ မှန်အောင် ထွက်ပါသည်။',
+  // REVIEW: Thuzar (task 17)
+  wizardStep1Title: 'အစည်းအဝေး ခေါင်းစဉ်',
+  // REVIEW: Thuzar (task 17)
+  wizardStep1Field: 'ဤအစည်းအဝေးသည် ဘာအကြောင်းလဲ။',
+  // REVIEW: Thuzar (task 17)
+  wizardStep1Why: 'ခေါင်းစဉ်က ဘာသာပြန်ကို ဘယ်စကားလုံးများ ကြားရမည်ကို ပြောပြပါသည်။',
+  // REVIEW: Thuzar (task 17)
+  wizardStep2Title: 'အစည်းအဝေး အကျဉ်း',
+  // REVIEW: Thuzar (task 17)
+  wizardStep2Field: 'ဘယ်သူတွေ တွေ့ဆုံမလဲ၊ ဘာဆုံးဖြတ်ရမလဲ၊ ထူးခြားသည့်အချက် ရှိသလား။',
+  // REVIEW: Thuzar (task 17)
+  wizardStep2Hint: 'ဥပမာ- ပုသိမ်ရုံးခွဲ မန်နေဂျာများက AMC ဈေးနှင့် ဆိုက်သွားမည့်သူကို ဆုံးဖြတ်မည်။',
+  // REVIEW: Thuzar (task 17)
+  wizardStep2Why: 'အကျဉ်းတိုသည် ဘာသာပြန်ကို အကြောင်းအရာမှန်အောင် ကူညီပါသည်။',
+  // REVIEW: Thuzar (task 17)
+  wizardStep3Title: 'အစည်းအဝေးတွင် ဘယ်သူပါသလဲ',
+  // REVIEW: Thuzar (task 17)
+  wizardStep3Why: 'မြန်မာအမည်များသည် အခက်ဆုံးဖြစ်သည်။ ဤနေရာတွင် မှန်အောင် စာလုံးပေါင်းခြင်းက မှတ်တမ်းတွင် မှန်စေသည်။',
+  // REVIEW: Thuzar (task 17)
+  editMeetingDetails: 'အစည်းအဝေး အချက်အလက် ပြင်ရန်',
+  // REVIEW: Thuzar (task 17)
+  meetingSetupNeeded: 'အစည်းအဝေး အဆင့် ၃ ဆင့် ပြီးမှ Start နှိပ်ပါ။',
+  // REVIEW: Thuzar (task 17)
+  onlineMeetingHint: 'Start နှိပ်သောအခါ Teams tab ကို ရွေးပြီး Share tab audio ကို အမှန်ခြစ်ပါ။',
+  // REVIEW: Thuzar (task 17)
+  includeMyVoiceLabel: 'ကျွန်ုပ်၏ အသံ ထည့်မည်',
+  // REVIEW: Thuzar (task 17)
+  roomModeTip: 'ဖုန်းကို စပီကာဖွင့်ပါ၊ သို့မဟုတ် စကားပြောသူများအနီး ထိုင်ပါ။ ဘာသာပြန်ချက်သည် ၁ မိနစ်ခန့် နောက်ကျပါသည်။',
+  // REVIEW: Thuzar (task 17)
+  minutesModeHint: 'အသံဖမ်းရန် Start နှိပ်ပါ။ အစည်းအဝေးပြီးလျှင် Stop နှိပ်ပါ။',
 } as const;

@@ -752,6 +752,24 @@ export const my: TranslationDict = {
   onlineMeetingHint: 'Start နှိပ်သောအခါ Teams tab ကို ရွေးပြီး Share tab audio ကို အမှန်ခြစ်ပါ။',
   // REVIEW: Thuzar (task 17)
   includeMyVoiceLabel: 'ကျွန်ုပ်၏ အသံ ထည့်မည်',
+  // REVIEW: Thuzar (task 19)
+  alsoShowMyWordsInBurmese: 'ကျွန်ုပ်၏ စကားကို မြန်မာလိုလည်း ပြမည်',
+  // REVIEW: Thuzar (task 19)
+  myVoiceListening: 'ကျွန်ုပ်၏ အသံ- နားထောင်နေသည်',
+  // REVIEW: Thuzar (task 19)
+  myVoicePaused: 'ကျွန်ုပ်၏ အသံ- ခဏရပ်ထားသည်',
+  // REVIEW: Thuzar (task 19)
+  myVoicePause: 'ကျွန်ုပ်၏ အသံ ခဏရပ်မည်',
+  // REVIEW: Thuzar (task 19)
+  myVoiceResume: 'ပြန်ဖွင့်မည်',
+  // REVIEW: Thuzar (task 19)
+  myVoiceHeadsetTip: 'အကောင်းဆုံးရလဒ်အတွက် နားကြပ် သုံးပါ',
+  // REVIEW: Thuzar (task 19)
+  myVoiceDiag: 'ကျွန်ုပ်၏ အသံ- ကြား {heard} / ပို့ {sent} / ပယ် {dropped}',
+  // REVIEW: Thuzar (task 19)
+  myVoiceDiagDrop: '{reason} × {count}',
+  // REVIEW: Thuzar (task 19)
+  selfMicDenied: 'မိုက်ခွင့်မပြုလျှင် သင့်အသံ စာသားတွင် မပါပါ။ မိုက်ကို ခွင့်ပြုပါ။',
   // REVIEW: Thuzar (task 17)
   roomModeTip: 'ဖုန်းကို စပီကာဖွင့်ပါ၊ သို့မဟုတ် စကားပြောသူများအနီး ထိုင်ပါ။ ဘာသာပြန်ချက်သည် ၁ မိနစ်ခန့် နောက်ကျပါသည်။',
   // REVIEW: Thuzar (task 17)

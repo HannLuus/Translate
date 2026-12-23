@@ -59,6 +59,23 @@ function pcmToWav(pcm16: Uint8Array, sampleRate = 16000): Uint8Array {
   return new Uint8Array(buf);
 }
 
+/**
+ * ElevenLabs rejects the WHOLE request (HTTP 400) if any keyterm is longer than 50 characters or has more than
+ * 5 words. Long glossary lines ("Name (Position, Department)", business text) must never reach it: drop any
+ * bracketed part, squash spaces, and skip what is still too long. One bad term used to stall every meeting.
+ */
+export function sanitizeKeyterms(terms: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of terms) {
+    const t = raw.replace(/\([^)]*\)/g, ' ').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length < 2 || t.length > 50) continue;
+    if (t.split(' ').length > 5) continue;
+    if (!out.includes(t)) out.push(t);
+    if (out.length >= 100) break;
+  }
+  return out;
+}
+
 function buildKeyterms(meetingContext?: string | null): string[] {
   const hints = parseGlossaryHints(meetingContext);
   // ElevenLabs keyterms only accept Latin/ASCII. Prefer English glossary meanings
@@ -69,9 +86,7 @@ function buildKeyterms(meetingContext?: string | null): string[] {
     .map((t) => t.trim())
     .filter(Boolean);
   const latinOnly = (t: string) => /^[\x00-\x7F\s'-.]+$/.test(t) && t.length >= 2;
-  return [...new Set([...fromGlossary, ...envTerms])]
-    .filter(latinOnly)
-    .slice(0, 100);
+  return sanitizeKeyterms([...fromGlossary, ...envTerms].filter(latinOnly));
 }
 
 /**

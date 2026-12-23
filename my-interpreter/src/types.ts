@@ -152,4 +152,6 @@ export interface SegmentJob {
   revision: number;
   /** Session generation that owns this job — workers ignore if session moved on. */
   sessionGen: number;
+  /** Network retries that must not count toward MAX_SEGMENT_ATTEMPTS. */
+  offlineRetries?: number;
 }

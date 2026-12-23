@@ -91,6 +91,70 @@
   filter: brightness(1.08);
 }
 
+.app__network-banner {
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 0.85rem;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, #b45309 40%, var(--border, #444));
+  background: color-mix(in srgb, #b45309 16%, var(--bg, #242424));
+}
+
+.app__network-banner--online {
+  border-color: color-mix(in srgb, #047857 40%, var(--border, #444));
+  background: color-mix(in srgb, #047857 16%, var(--bg, #242424));
+}
+
+.app__reconnect-btn {
+  display: block;
+  width: 100%;
+  margin: 0.75rem 0;
+  padding: 1rem 1.1rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.continue-prompt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.continue-prompt {
+  width: min(28rem, 100%);
+  padding: 1.1rem 1.15rem 1.2rem;
+  border-radius: 10px;
+  background: var(--bg, #1e1e1e);
+  border: 1px solid var(--border, #444);
+}
+
+.continue-prompt__title {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.continue-prompt__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.continue-prompt__btn {
+  min-height: 3.1rem;
+  width: 100%;
+}
+
+.saved-meetings__continue {
+  margin-top: 0.35rem;
+}
+
 .app__backend-status {
   font-size: 0.8rem;
   margin: 0 0 0 0.25rem;

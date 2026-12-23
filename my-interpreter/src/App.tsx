@@ -51,6 +51,7 @@ import { PeopleManager } from './components/PeopleManager';
 import {
   addPeopleToMeeting,
   applySelectedPeopleToProfile,
+  makePerson,
   selectedPeopleFromProfile,
   snapshotPeople,
   touchLastUsed,
@@ -94,11 +95,36 @@ import { OwnerConfirmPanel } from './components/OwnerConfirmPanel';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { PurchasesPanel } from './components/PurchasesPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
+import { ContinueMeetingPrompt } from './components/ContinueMeetingPrompt';
 import { ActionItemsTable } from './components/ActionItemsTable';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { buildMinutesSpeechText, formatMinutesDownload, getActionItemRows } from './lib/meetingFormat';
 import { getRecordingBalanceSeconds, hasActiveTrialGrant } from './lib/supabase';
-import { createSavedMeeting, updateSavedMeeting } from './services/meetingsDb';
+import { createSavedMeeting, getLatestSavedMeeting, getSavedMeeting, updateSavedMeeting, type SavedMeetingRow } from './services/meetingsDb';
+import {
+  isBrowserOffline,
+  isOfflineOrNetworkError,
+  nextRetryDelayMs,
+  shouldCountAttempt,
+  waitForOnlineThenBackoff,
+  waitingMinutes,
+  type NetworkBannerKind,
+} from './lib/networkQueue';
+import {
+  appendDivider,
+  applyMinutesHeader,
+  buildMinutesFromSessions,
+  closeOpenSession,
+  continueIsHighlighted,
+  makeDividerSegment,
+  maxSegmentIndex,
+  openSession,
+  reconnectDividerText,
+  savedRowsToSegments,
+  sessionDividerText,
+  shouldPromptContinue,
+  type MeetingSession,
+} from './lib/meetingSessions';
 import { linkInboxToken } from './services/inviteInboxApi';
 import { readUserPref, writeUserPref } from './lib/userLocalPrefs';
 import { loadWorkspaceForUser, upsertInterpreterWorkspace } from './services/interpreterWorkspaceDb';
@@ -201,6 +227,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [peopleDirectory, setPeopleDirectory] = useState<PersonRecord[]>([]);
   const [permanentGlossary, setPermanentGlossary] = useState<GlossaryEntry[]>([]);
   const [showPeopleManager, setShowPeopleManager] = useState(false);
+  const [networkBanner, setNetworkBanner] = useState<NetworkBannerKind>(null);
+  const [offlineWaitingMin, setOfflineWaitingMin] = useState(0);
+  const offlineSinceRef = useRef<number | null>(null);
+  const [showReconnect, setShowReconnect] = useState(false);
+  const [continuePrompt, setContinuePrompt] = useState<{
+    meeting: SavedMeetingRow;
+    highlightContinue: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -375,6 +409,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const creatingMeetingPromiseRef = useRef<Promise<string | null> | null>(null);
   const recordingSecondsUsedRef = useRef(0);
   const errorLogRef = useRef<ErrorLogEntry[]>([]);
+  const sessionsRef = useRef<MeetingSession[]>([]);
+  const continueMeetingIdRef = useRef<string | null>(null);
+  const continueChoiceRef = useRef<'continue' | 'new' | null>(null);
+  const segmentIndexOffsetRef = useRef(0);
+  const captureStreamRef = useRef<MediaStream | null>(null);
+  const pauseCaptureOnlyRef = useRef<(() => void) | null>(null);
+  const restartLiveCaptureRef = useRef<((stream: MediaStream) => Promise<void>) | null>(null);
+  const networkBannerRef = useRef<NetworkBannerKind>(null);
+  networkBannerRef.current = networkBanner;
 
   const pushErrorLog = useCallback((type: string, message: string) => {
     errorLogRef.current.push({
@@ -393,7 +436,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     const started = sessionStartedAtRef.current ?? new Date();
     const fallbackTitle = `Meeting · ${started.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
     const title = meetingTitleRef.current.trim() || fallbackTitle;
-    const p = createSavedMeeting(title, sessionModeRef.current)
+    const p = createSavedMeeting(title, sessionModeRef.current, peopleSnapshotRef.current ?? undefined, sessionsRef.current)
       .then((id) => {
         savedMeetingIdRef.current = id;
         return id;
@@ -422,6 +465,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         await updateSavedMeeting(id, {
           recording_seconds_used: recordingSecondsUsedRef.current,
           people_snapshot: peopleSnapshotRef.current,
+          sessions: sessionsRef.current,
           ...patch,
         });
       } catch (e) {
@@ -579,6 +623,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const segmentQueueRef = useRef<SegmentJob[]>([]);
   const activeWorkersRef = useRef(0);
   const drainRunningRef = useRef(false);
+  const drainSegmentQueueRef = useRef<(() => Promise<void>) | null>(null);
   /** Next segmentIndex to append to the UI (ordered merge for parallel workers). */
   const nextDisplayIndexRef = useRef(1);
   const pendingDisplayRef = useRef<Map<number, { english: string; burmese: string; empty: boolean }>>(new Map());
@@ -648,6 +693,42 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [active]);
+
+  useEffect(() => {
+    const refreshWaiting = () => {
+      const buffered = waitingMinutes(bufferedUnfinishedMs(segmentQueueRef.current));
+      const elapsed = offlineSinceRef.current
+        ? waitingMinutes(Date.now() - offlineSinceRef.current)
+        : 0;
+      setOfflineWaitingMin(Math.max(buffered, elapsed));
+    };
+    const onOffline = () => {
+      if (!sessionActiveRef.current && segmentQueueRef.current.every((j) => j.status !== 'queued' && j.status !== 'processing')) {
+        return;
+      }
+      if (offlineSinceRef.current == null) offlineSinceRef.current = Date.now();
+      refreshWaiting();
+      setNetworkBanner('offline');
+    };
+    const onOnline = () => {
+      offlineSinceRef.current = null;
+      if (networkBannerRef.current === 'offline' || sessionActiveRef.current) {
+        setNetworkBanner('catching-up');
+      }
+      void drainSegmentQueueRef.current?.();
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    const tick = window.setInterval(() => {
+      if (networkBannerRef.current === 'offline') refreshWaiting();
+    }, 5000);
+    if (isBrowserOffline()) onOffline();
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(tick);
+    };
+  }, []);
 
   useEffect(() => {
     const uid = user?.id;
@@ -970,6 +1051,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     while (job.attempts < MAX_SEGMENT_ATTEMPTS) {
       if (sessionGenRef.current !== owningGen) return;
 
+      if (isBrowserOffline()) {
+        job.status = 'queued';
+        await persistJob(job);
+        bumpQueueUi();
+        setNetworkBanner('offline');
+        setOfflineWaitingMin(waitingMinutes(bufferedUnfinishedMs(segmentQueueRef.current)));
+        return;
+      }
+
       job.attempts += 1;
       await persistJob(job);
       bumpQueueUi();
@@ -1088,6 +1178,23 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           saveTranscriptAndSignOut();
           return;
         }
+        const offlineFail = isOfflineOrNetworkError(e);
+        if (!shouldCountAttempt({ offline: isBrowserOffline(), networkError: offlineFail })) {
+          job.attempts = Math.max(0, job.attempts - 1);
+          job.offlineRetries = (job.offlineRetries ?? 0) + 1;
+          job.status = 'processing';
+          pushErrorLog('warn', `Segment ${job.segmentIndex}: network drop, keeping audio (${msg})`);
+          if (isBrowserOffline()) {
+            setNetworkBanner('offline');
+            setOfflineWaitingMin(waitingMinutes(bufferedUnfinishedMs(segmentQueueRef.current)));
+          }
+          await persistJob(job);
+          await waitForOnlineThenBackoff(nextRetryDelayMs((job.offlineRetries ?? 1) - 1), {
+            shouldStop: () => sessionGenRef.current !== owningGen,
+          });
+          if (sessionGenRef.current !== owningGen) return;
+          continue;
+        }
         if (job.attempts < MAX_SEGMENT_ATTEMPTS) {
           setError(formatUserError(e, 'recording_segment', lang));
           pushErrorLog('error', `Segment ${job.segmentIndex}: ${msg}`);
@@ -1195,9 +1302,12 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     });
     const drainGen = sessionGenRef.current;
 
+    drainSegmentQueueRef.current = drainSegmentQueue;
+
     const workerLoop = async () => {
       for (;;) {
         if (sessionGenRef.current !== drainGen) return;
+        if (isBrowserOffline()) return;
         const job = segmentQueueRef.current.find((j) => j.status === 'queued');
         if (!job) return;
         // Claim synchronously so parallel workers never pick the same job.
@@ -1219,7 +1329,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         sessionGenRef.current === drainGen &&
         segmentQueueRef.current.some((j) => j.status === 'queued')
       ) {
-        void drainSegmentQueue();
+        if (!isBrowserOffline()) void drainSegmentQueue();
         return;
       }
     }
@@ -1230,8 +1340,13 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       (j) => j.status === 'queued' || j.status === 'processing',
     );
     if (stillUnfinished) {
-      void drainSegmentQueue();
+      if (!isBrowserOffline()) void drainSegmentQueue();
       return;
+    }
+
+    if (networkBannerRef.current === 'catching-up') {
+      const stillWaiting = segmentQueueRef.current.some((j) => j.status === 'queued' || j.status === 'processing');
+      if (!stillWaiting) setNetworkBanner(null);
     }
 
     if (sessionActiveRef.current) {
@@ -1317,9 +1432,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   }, [activeProfile, useGlossaryAndBriefing, processOneJob, finishUploadSession, generateMinutesFromRecording]);
 
   const enqueueSegment = useCallback((pcm: ArrayBuffer, segmentIndex: number, durationMs: number) => {
+    const indexed = segmentIndex + segmentIndexOffsetRef.current;
     const job: SegmentJob = {
       localId: ++jobIdRef.current,
-      segmentIndex,
+      segmentIndex: indexed,
       pcm,
       durationMs,
       status: 'queued',
@@ -1442,6 +1558,28 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         return;
       }
     }
+    if (
+      mode !== 'upload_recording' &&
+      !continueChoiceRef.current &&
+      !continueMeetingIdRef.current
+    ) {
+      try {
+        const latest = await getLatestSavedMeeting();
+        if (latest && shouldPromptContinue({ lastUpdatedAt: latest.updated_at })) {
+          setContinuePrompt({
+            meeting: latest,
+            highlightContinue: continueIsHighlighted({
+              lastTitle: latest.title,
+              currentTitle: meetingTitle,
+              lastUpdatedAt: latest.updated_at,
+            }),
+          });
+          return;
+        }
+      } catch {
+        /* no saved meeting to continue */
+      }
+    }
     try {
       // Invalidate any leftover async work from a prior session.
       sessionGenRef.current += 1;
@@ -1450,12 +1588,33 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       englishTranscribeRef.current = minutesOnlyRef.current;
       minutesScriptRef.current = [];
 
-      setTranslationSegments([]);
+      const continuingId = continueMeetingIdRef.current;
+      const continuing = Boolean(continuingId) && continueChoiceRef.current !== 'new';
+      let priorSegments: TranslationSegment[] = [];
+      if (continuing && continuingId) {
+        try {
+          const existing = await getSavedMeeting(continuingId);
+          priorSegments = savedRowsToSegments(existing?.segments ?? []);
+          savedMeetingIdRef.current = continuingId;
+          recordingSecondsUsedRef.current = existing?.recording_seconds_used ?? 0;
+          sessionsRef.current = openSession(existing?.sessions ?? [], 'continued');
+          if (existing?.title) setMeetingTitle(existing.title);
+        } catch {
+          savedMeetingIdRef.current = continuingId;
+          sessionsRef.current = openSession([], 'continued');
+        }
+      } else {
+        setTranslationSegments([]);
+        recordingSecondsUsedRef.current = 0;
+        savedMeetingIdRef.current = null;
+        sessionsRef.current = openSession([], 'normal');
+        segmentIndexOffsetRef.current = 0;
+      }
+
       recentContextRef.current = [];
       termLockRef.current = {};
       segmentQueueRef.current = [];
       jobIdRef.current = 0;
-      nextDisplayIndexRef.current = 1;
       pendingDisplayRef.current.clear();
       flushedIndexesRef.current.clear();
       clearInterpretMetrics();
@@ -1463,12 +1622,28 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       uploadSegmentTotalRef.current = 0;
       uploadSessionGenRef.current = null;
       setUploadOutcome(null);
+      setShowReconnect(false);
 
-      recordingSecondsUsedRef.current = 0;
-      savedMeetingIdRef.current = null;
       creatingMeetingPromiseRef.current = null;
       sessionModeRef.current = mode;
       sessionStartedAtRef.current = new Date();
+
+      if (continuing) {
+        const sessionNum = Math.max(2, sessionsRef.current.length);
+        const divider = makeDividerSegment(sessionDividerText(sessionNum), ++segmentIdRef.current);
+        const withDivider = appendDivider(priorSegments, divider);
+        setTranslationSegments(withDivider);
+        segmentIndexOffsetRef.current = maxSegmentIndex(priorSegments);
+        nextDisplayIndexRef.current = segmentIndexOffsetRef.current + 1;
+        segmentIdRef.current = Math.max(segmentIdRef.current, ...withDivider.map((s) => s.id), 0);
+        for (const s of priorSegments) {
+          if (typeof s.segmentIndex === 'number') flushedIndexesRef.current.add(s.segmentIndex);
+        }
+      } else {
+        nextDisplayIndexRef.current = 1;
+      }
+      continueChoiceRef.current = null;
+      continueMeetingIdRef.current = continuing ? continuingId : null;
 
       const sessionId = `session-${Date.now()}`;
       sessionIdRef.current = sessionId;
@@ -1652,6 +1827,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       }
 
       const stream = await getCaptureStream(mode);
+      captureStreamRef.current = stream;
       setCaptureStream(stream);
       isUploadSessionRef.current = false;
       setSelfMicNotice(null);
@@ -1690,15 +1866,25 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         },
         {
           onStall: (reason) => {
-            const msg =
-              reason === 'track_ended'
-                ? 'Audio share ended (tab/window closed or unshared). Capture stopped — tap Start and share again.'
-                : 'Audio engine suspended (tab backgrounded or system pause). Capture stopped — return to this tab and Start again.';
-            setError(msg);
-            pushErrorLog('error', msg);
-            setSessionStatusLine('Capture stalled');
-            stopCaptureRef.current?.();
-            stopCaptureRef.current = null;
+            void (async () => {
+              if (reason === 'audio_context_suspended') {
+                const live = stream.getAudioTracks().some((tr) => tr.readyState === 'live');
+                if (live && restartLiveCaptureRef.current) {
+                  try {
+                    pauseCaptureOnlyRef.current?.();
+                    await restartLiveCaptureRef.current(stream);
+                    return;
+                  } catch {
+                    /* fall through to the Reconnect button */
+                  }
+                }
+              }
+              pauseCaptureOnlyRef.current?.();
+              setShowReconnect(true);
+              setInterpretStatus('idle');
+              setSessionStatusLine('Capture paused');
+              pushErrorLog('warn', reason === 'track_ended' ? 'Tab share ended — waiting for Reconnect' : 'Audio engine paused — waiting for Reconnect');
+            })();
           },
         },
       );
@@ -1787,6 +1973,50 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               },
               onStall: () => {
                 pushErrorLog('warn', 'Microphone capture for your voice stopped.');
+                if (!sessionActiveRef.current || !includeMyVoice) return;
+                void (async () => {
+                  try {
+                    stopSelf?.();
+                    if (selfMicStreamRef.current) {
+                      selfMicStreamRef.current.getTracks().forEach((tr) => tr.stop());
+                    }
+                    const micStream = await getSelfMicStream();
+                    selfMicStreamRef.current = micStream;
+                    setSelfMicActive(true);
+                    stopSelf = await captureSpeechUtterances(
+                      micStream,
+                      (pcm, meta) => {
+                        if (!sessionActiveRef.current) return;
+                        setSelfHeard((n) => n + 1);
+                        if (!myVoiceOnRef.current) {
+                          bumpDrop('paused');
+                          return;
+                        }
+                        const tabSlice = tabReferenceRef.current?.sliceLastMs(meta.durationMs, 400) ?? new Int16Array(0);
+                        if (tabSlice.length > 0 && isSpeakerBleedPcm(pcm, tabSlice)) {
+                          bumpDrop('speaker_bleed');
+                          return;
+                        }
+                        if (meta.droppedAsEcho) {
+                          bumpDrop('echo');
+                          return;
+                        }
+                        setSelfSent((n) => n + 1);
+                        selfPendingQueueRef.current.push({
+                          pcm,
+                          capturedAt: meta.capturedAt,
+                          owningGen: sessionGenRef.current,
+                          context: selfContext,
+                          translateToBurmese: alsoShowMyWordsInBurmese,
+                        });
+                        void drainSelfQueue();
+                      },
+                      { themStream: stream },
+                    );
+                  } catch {
+                    setSelfMicNotice(t('selfMicDenied'));
+                  }
+                })();
               },
             },
           );
@@ -1795,8 +2025,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         }
       }
 
-      stopCaptureRef.current = () => {
-        // Flush final partial segment while session is still marked active
+      const haltCaptureHardware = (stopTracks: boolean) => {
         stop();
         stopSelf?.();
         tabReferenceRef.current?.stop();
@@ -1808,6 +2037,68 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         setSelfMicActive(false);
         setSelfSpeaking(false);
         setSelfMicLevel(0);
+        if (stopTracks) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          captureStreamRef.current = null;
+          setCaptureStream(null);
+        }
+      };
+
+      pauseCaptureOnlyRef.current = () => {
+        haltCaptureHardware(false);
+        sessionActiveRef.current = true;
+        setActive(true);
+      };
+
+      restartLiveCaptureRef.current = async (nextStream: MediaStream) => {
+        captureStreamRef.current = nextStream;
+        setCaptureStream(nextStream);
+        setShowReconnect(false);
+        sessionActiveRef.current = true;
+        setActive(true);
+        setInterpretStatus('listening');
+        segmentIndexOffsetRef.current = Math.max(
+          segmentIndexOffsetRef.current,
+          maxSegmentIndex(translationSegmentsRef.current),
+        );
+        const stopNext = await captureAudioSegments(
+          nextStream,
+          (pcm, meta) => {
+            if (!sessionActiveRef.current) return;
+            enqueueSegment(pcm, meta.segmentIndex, meta.durationMs);
+          },
+          {
+            onStall: (reason) => {
+              pauseCaptureOnlyRef.current?.();
+              setShowReconnect(true);
+              setInterpretStatus('idle');
+              setSessionStatusLine('Capture paused');
+              pushErrorLog('warn', `Capture paused (${reason})`);
+            },
+          },
+        );
+        stopCaptureRef.current = () => {
+          stopNext();
+          haltCaptureHardware(true);
+          sessionActiveRef.current = false;
+          void drainSegmentQueue();
+          setInterpretStatus('idle');
+          releaseWakeLock();
+          setActive(false);
+          setShowReconnect(false);
+          setSessionStatusLine('Finishing any segments still translating…');
+        };
+        pauseCaptureOnlyRef.current = () => {
+          stopNext();
+          haltCaptureHardware(false);
+          sessionActiveRef.current = true;
+          setActive(true);
+        };
+      };
+
+      stopCaptureRef.current = () => {
+        // Flush final partial segment while session is still marked active
+        haltCaptureHardware(true);
         sessionActiveRef.current = false;
         void drainSegmentQueue();
         if (currentTtsRef.current) {
@@ -1815,11 +2106,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           currentTtsRef.current = null;
           setIsPlayingTts(false);
         }
-        stream.getTracks().forEach((t) => t.stop());
-        setCaptureStream(null);
         setInterpretStatus('idle');
         releaseWakeLock();
         setActive(false);
+        setShowReconnect(false);
         setSessionStatusLine('Finishing any segments still translating…');
       };
     } catch (e) {
@@ -1833,12 +2123,117 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     }
   }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText, bumpDrop, t]);
 
+  const reconnectCapture = useCallback(async () => {
+    setError(null);
+    try {
+      pauseCaptureOnlyRef.current?.();
+      captureStreamRef.current?.getTracks().forEach((tr) => tr.stop());
+      const stream = await getCaptureStream(sessionModeRef.current);
+      const divider = makeDividerSegment(reconnectDividerText(), ++segmentIdRef.current);
+      setTranslationSegments((prev) => appendDivider(prev, divider));
+      sessionsRef.current = openSession(sessionsRef.current, 'reconnected');
+      void persistSavedMeeting({ sessions: sessionsRef.current });
+      if (restartLiveCaptureRef.current) {
+        await restartLiveCaptureRef.current(stream);
+      }
+      if (sessionModeRef.current === 'desktop' && includeMyVoice) {
+        try {
+          try {
+            tabReferenceRef.current = await startTabReferenceCapture(stream);
+          } catch {
+            tabReferenceRef.current = null;
+          }
+          const micStream = await getSelfMicStream();
+          selfMicStreamRef.current = micStream;
+          setSelfMicActive(true);
+          const selfContext = buildMeetingContext({
+            useGlossaryAndBriefing,
+            glossary: activeProfile.glossary,
+            permanentGlossary,
+            directory: activeProfile.directory,
+            selectedPeople: selectedPeopleFromProfile(activeProfile, peopleDirectory),
+            briefing: activeProfile.briefing,
+            businessBackground: businessText,
+            glossaryToText: glossaryEntriesToText,
+            directoryToText: directoryEntriesToText,
+          });
+          await captureSpeechUtterances(
+            micStream,
+            (pcm, meta) => {
+              if (!sessionActiveRef.current) return;
+              setSelfHeard((n) => n + 1);
+              if (!myVoiceOnRef.current) {
+                bumpDrop('paused');
+                return;
+              }
+              const tabSlice = tabReferenceRef.current?.sliceLastMs(meta.durationMs, 400) ?? new Int16Array(0);
+              if (tabSlice.length > 0 && isSpeakerBleedPcm(pcm, tabSlice)) {
+                bumpDrop('speaker_bleed');
+                return;
+              }
+              if (meta.droppedAsEcho) {
+                bumpDrop('echo');
+                return;
+              }
+              setSelfSent((n) => n + 1);
+              selfPendingQueueRef.current.push({
+                pcm,
+                capturedAt: meta.capturedAt,
+                owningGen: sessionGenRef.current,
+                context: selfContext,
+                translateToBurmese: alsoShowMyWordsInBurmese,
+              });
+              void drainSelfQueue();
+            },
+            { themStream: stream },
+          );
+        } catch {
+          setSelfMicNotice(t('selfMicDenied'));
+        }
+      }
+      setShowReconnect(false);
+      setInterpretStatus('listening');
+      setSessionStatusLine(`Recording next ~${Math.round(SEGMENT_MS / 60000)}-minute segment…`);
+    } catch (e) {
+      setShowReconnect(true);
+      setError(formatUserError(e, 'general', lang));
+    }
+  }, [includeMyVoice, persistSavedMeeting, lang, t, activeProfile, peopleDirectory, permanentGlossary, businessText, useGlossaryAndBriefing, alsoShowMyWordsInBurmese, drainSelfQueue, bumpDrop]);
+
+  const beginContinueMeeting = useCallback((meeting: SavedMeetingRow) => {
+    setShowSavedMeetings(false);
+    continueMeetingIdRef.current = meeting.id;
+    continueChoiceRef.current = 'continue';
+    setMeetingTitle(meeting.title);
+    meetingTitleRef.current = meeting.title;
+    const snapPeople = meeting.people_snapshot?.people ?? [];
+    if (snapPeople.length > 0) {
+      const selected = snapPeople.map((p) => {
+        const found = peopleDirectory.find((d) => d.id === p.id);
+        return found ?? makePerson({ id: p.id, name: p.name, position: p.position, department: p.department });
+      });
+      setProfiles((prev) =>
+        prev.map((pr) => (pr.id === activeProfileId ? applySelectedPeopleToProfile(pr, selected) : pr)),
+      );
+    }
+    setMeetingSetupComplete(false);
+    writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
+    openMeetingWizard({ step: 1 });
+  }, [peopleDirectory, activeProfileId, user?.id, openMeetingWizard]);
+
   const stopInterpretation = useCallback(() => {
     stopCaptureRef.current?.();
     stopCaptureRef.current = null;
+    sessionsRef.current = closeOpenSession(sessionsRef.current);
+    void persistSavedMeeting({
+      segments: translationSegmentsRef.current,
+      sessions: sessionsRef.current,
+    });
+    continueMeetingIdRef.current = null;
+    setShowReconnect(false);
     setMeetingSetupComplete(false);
     writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
-  }, [user?.id]);
+  }, [user?.id, persistSavedMeeting]);
 
   const handleResponseResult = useCallback((result: { burmeseText: string }) => {
     const text = result.burmeseText?.trim();
@@ -1966,6 +2361,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           </button>
         </div>
       ) : null}
+      {networkBanner && (
+        <div
+          className={`app__network-banner${networkBanner === 'catching-up' ? ' app__network-banner--online' : ''}`}
+          role="status"
+          data-testid="network-banner"
+        >
+          {networkBanner === 'offline'
+            ? t('offlineBanner', { min: offlineWaitingMin })
+            : t('onlineCatchingUp')}
+        </div>
+      )}
 
       <header className="app__header">
         <div className="app__header-top">
@@ -2261,6 +2667,16 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   >
                     Stop
                   </motion.button>
+                  {showReconnect && (
+                    <button
+                      type="button"
+                      className="app__btn app__btn--start app__reconnect-btn"
+                      data-testid="reconnect-btn"
+                      onClick={() => void reconnectCapture()}
+                    >
+                      {t('reconnectTeams')}
+                    </button>
+                  )}
                   {selfMicActive && (
                     <div
                       className={`app__my-voice-pill ${myVoiceOn ? 'app__my-voice-pill--listening' : 'app__my-voice-pill--paused'}`}
@@ -2518,18 +2934,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 onClick={async () => {
                   setMinutesError(null);
                   setMinutesStatus('loading');
-                  const fullScript = translationSegments
-                    .map((s) => s.text)
-                    .join('\n')
-                    .trim();
-                  const segmentPayload = translationSegments
-                    .filter((s) => s.text.trim())
-                    .map((s) => ({
-                      english: s.text,
-                      burmese: s.burmeseText,
-                      segmentIndex: s.segmentIndex,
-                      speaker: s.speaker,
-                    }));
+                  const built = buildMinutesFromSessions(translationSegments, sessionsRef.current);
+                  const fullScript = built.transcript;
+                  const segmentPayload = built.payload;
                   const combinedContext = buildMeetingContext({
                     useGlossaryAndBriefing,
                     glossary: activeProfile.glossary,
@@ -2542,14 +2949,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     directoryToText: directoryEntriesToText,
                   });
                   try {
-                    const result = await generateMeetingMinutes(
-                      fullScript || '',
-                      combinedContext || undefined,
-                      segmentPayload,
+                    const result = applyMinutesHeader(
+                      await generateMeetingMinutes(
+                        fullScript || '',
+                        combinedContext || undefined,
+                        segmentPayload,
+                      ),
+                      built.header,
                     );
                     setMinutesResult(result);
                     setMinutesStatus('success');
-                    void persistSavedMeeting({ minutes: result });
+                    void persistSavedMeeting({ minutes: result, sessions: sessionsRef.current });
                   } catch (e) {
                     if (isNoBalanceError(e)) {
                       setServerBalanceOverride(0);
@@ -2782,8 +3192,28 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             attendeeContacts={selectedPeopleFromProfile(activeProfile, peopleDirectory)
               .filter((d) => d.email?.trim())
               .map((d) => ({ name: d.name, email: d.email!.trim() }))}
+            onContinue={beginContinueMeeting}
           />
         </div>
+      )}
+      {continuePrompt && (
+        <ContinueMeetingPrompt
+          subject={continuePrompt.meeting.title}
+          highlightContinue={continuePrompt.highlightContinue}
+          onContinue={() => {
+            continueMeetingIdRef.current = continuePrompt.meeting.id;
+            continueChoiceRef.current = 'continue';
+            setMeetingTitle(continuePrompt.meeting.title);
+            setContinuePrompt(null);
+            void startInterpretation();
+          }}
+          onStartNew={() => {
+            continueMeetingIdRef.current = null;
+            continueChoiceRef.current = 'new';
+            setContinuePrompt(null);
+            void startInterpretation();
+          }}
+        />
       )}
 
       {showPurchases && (

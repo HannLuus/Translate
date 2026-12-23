@@ -1,6 +1,7 @@
 import type { MeetingMinutesResult, SelectedPersonSnapshot, TranslationSegment } from '../types';
 import { supabase } from '../lib/supabase';
 import type { SavedSegmentRow } from '../lib/meetingFormat';
+import type { MeetingSession } from '../lib/meetingSessions';
 
 export type SavedMeetingRow = {
   id: string;
@@ -15,12 +16,20 @@ export type SavedMeetingRow = {
     ids: string[];
     people: SelectedPersonSnapshot[];
   } | null;
+  sessions?: MeetingSession[] | null;
 };
 
 export type PeopleSnapshot = {
   ids: string[];
   people: SelectedPersonSnapshot[];
 };
+
+const SELECT_FULL =
+  'id,title,capture_mode,segments,minutes,recording_seconds_used,created_at,updated_at,people_snapshot,sessions';
+const SELECT_PEOPLE =
+  'id,title,capture_mode,segments,minutes,recording_seconds_used,created_at,updated_at,people_snapshot';
+const SELECT_BASE =
+  'id,title,capture_mode,segments,minutes,recording_seconds_used,created_at,updated_at';
 
 function segmentsToRows(segments: TranslationSegment[]): SavedSegmentRow[] {
   return segments
@@ -33,10 +42,16 @@ function segmentsToRows(segments: TranslationSegment[]): SavedSegmentRow[] {
     }));
 }
 
+function isMissingColumn(error: { message?: string } | null, column: string): boolean {
+  const msg = error?.message ?? '';
+  return new RegExp(column, 'i').test(msg);
+}
+
 export async function createSavedMeeting(
   title: string,
   captureMode: string,
   peopleSnapshot?: PeopleSnapshot,
+  sessions?: MeetingSession[],
 ): Promise<string> {
   const { data: user } = await supabase.auth.getUser();
   if (!user.user) throw new Error('Not signed in');
@@ -47,8 +62,21 @@ export async function createSavedMeeting(
     segments: [],
   };
   if (peopleSnapshot) row.people_snapshot = peopleSnapshot;
+  if (sessions) row.sessions = sessions;
   const first = await supabase.from('saved_meetings').insert(row).select('id').single();
   if (!first.error) return first.data.id as string;
+  if (sessions && isMissingColumn(first.error, 'sessions')) {
+    delete row.sessions;
+    const retrySessions = await supabase.from('saved_meetings').insert(row).select('id').single();
+    if (!retrySessions.error) return retrySessions.data.id as string;
+    if (peopleSnapshot) {
+      delete row.people_snapshot;
+      const retry = await supabase.from('saved_meetings').insert(row).select('id').single();
+      if (retry.error) throw retry.error;
+      return retry.data.id as string;
+    }
+    throw retrySessions.error;
+  }
   if (peopleSnapshot) {
     const retry = await supabase
       .from('saved_meetings')
@@ -74,6 +102,7 @@ export async function updateSavedMeeting(
     recording_seconds_used?: number;
     title?: string;
     people_snapshot?: PeopleSnapshot | null;
+    sessions?: MeetingSession[] | null;
   },
 ): Promise<void> {
   const body: Record<string, unknown> = {};
@@ -82,8 +111,21 @@ export async function updateSavedMeeting(
   if (patch.recording_seconds_used !== undefined) body.recording_seconds_used = patch.recording_seconds_used;
   if (patch.title) body.title = patch.title;
   if (patch.people_snapshot !== undefined) body.people_snapshot = patch.people_snapshot;
+  if (patch.sessions !== undefined) body.sessions = patch.sessions;
   const { error } = await supabase.from('saved_meetings').update(body).eq('id', id);
   if (!error) return;
+  if (patch.sessions !== undefined && isMissingColumn(error, 'sessions')) {
+    delete body.sessions;
+    const retrySessions = await supabase.from('saved_meetings').update(body).eq('id', id);
+    if (!retrySessions.error) return;
+    if (patch.people_snapshot !== undefined) {
+      delete body.people_snapshot;
+      const retry = await supabase.from('saved_meetings').update(body).eq('id', id);
+      if (retry.error) throw retry.error;
+      return;
+    }
+    throw retrySessions.error;
+  }
   if (patch.people_snapshot !== undefined) {
     delete body.people_snapshot;
     const retry = await supabase.from('saved_meetings').update(body).eq('id', id);
@@ -93,21 +135,45 @@ export async function updateSavedMeeting(
   throw error;
 }
 
-export async function listSavedMeetings(): Promise<SavedMeetingRow[]> {
-  const first = await supabase
-    .from('saved_meetings')
-    .select('id,title,capture_mode,segments,minutes,recording_seconds_used,created_at,updated_at,people_snapshot')
-    .order('created_at', { ascending: false });
-  const fallback = first.error
-    ? await supabase
-        .from('saved_meetings')
-        .select('id,title,capture_mode,segments,minutes,recording_seconds_used,created_at,updated_at')
-        .order('created_at', { ascending: false })
+async function selectMeetings(orderCol: 'created_at' | 'updated_at'): Promise<SavedMeetingRow[]> {
+  const first = await supabase.from('saved_meetings').select(SELECT_FULL).order(orderCol, { ascending: false });
+  if (!first.error) return (first.data ?? []) as SavedMeetingRow[];
+  const second = isMissingColumn(first.error, 'sessions')
+    ? await supabase.from('saved_meetings').select(SELECT_PEOPLE).order(orderCol, { ascending: false })
     : first;
+  const fallback = second.error
+    ? await supabase.from('saved_meetings').select(SELECT_BASE).order(orderCol, { ascending: false })
+    : second;
   if (fallback.error) throw fallback.error;
-  return ((fallback.data ?? []) as SavedMeetingRow[]).filter(
+  return (fallback.data ?? []) as SavedMeetingRow[];
+}
+
+export async function listSavedMeetings(): Promise<SavedMeetingRow[]> {
+  const rows = await selectMeetings('created_at');
+  return rows.filter(
     (m) => (m.segments?.length ?? 0) > 0 || m.minutes != null || (m.recording_seconds_used ?? 0) > 0,
   );
+}
+
+export async function getSavedMeeting(id: string): Promise<SavedMeetingRow | null> {
+  const first = await supabase.from('saved_meetings').select(SELECT_FULL).eq('id', id).maybeSingle();
+  if (!first.error) return (first.data as SavedMeetingRow | null) ?? null;
+  const second = isMissingColumn(first.error, 'sessions')
+    ? await supabase.from('saved_meetings').select(SELECT_PEOPLE).eq('id', id).maybeSingle()
+    : first;
+  const fallback = second.error
+    ? await supabase.from('saved_meetings').select(SELECT_BASE).eq('id', id).maybeSingle()
+    : second;
+  if (fallback.error) throw fallback.error;
+  return (fallback.data as SavedMeetingRow | null) ?? null;
+}
+
+export async function getLatestSavedMeeting(): Promise<SavedMeetingRow | null> {
+  const rows = await selectMeetings('updated_at');
+  const usable = rows.filter(
+    (m) => (m.segments?.length ?? 0) > 0 || m.minutes != null || (m.recording_seconds_used ?? 0) > 0,
+  );
+  return usable[0] ?? null;
 }
 
 export async function searchSavedMeetings(query: string): Promise<SavedMeetingRow[]> {

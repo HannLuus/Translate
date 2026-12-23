@@ -92,12 +92,14 @@ type Props = {
   onClose: () => void;
   userEmail?: string | null;
   attendeeContacts?: AttendeeContact[];
+  onContinue?: (meeting: SavedMeetingRow) => void;
 };
 
 export function SavedMeetingsPanel({
   onClose,
   userEmail,
   attendeeContacts = [],
+  onContinue,
 }: Props) {
   const { lang, t } = useI18n();
   const [meetings, setMeetings] = useState<SavedMeetingRow[]>([]);
@@ -265,6 +267,16 @@ export function SavedMeetingsPanel({
                         </span>
                       )}
                     </button>
+                    {onContinue && (
+                      <button
+                        type="button"
+                        className="app__btn app__btn--secondary app__btn--compact saved-meetings__continue"
+                        data-testid={`continue-meeting-${m.id}`}
+                        onClick={() => onContinue(m)}
+                      >
+                        {t('continueThisMeeting')}
+                      </button>
+                    )}
                   </li>
                 );
               })}
@@ -329,6 +341,16 @@ export function SavedMeetingsPanel({
             )}
 
             <div className="saved-meetings__actions">
+              {onContinue && (
+                <button
+                  type="button"
+                  className="app__btn app__btn--start app__btn--compact"
+                  data-testid="continue-meeting-detail"
+                  onClick={() => onContinue(selected)}
+                >
+                  {t('continueThisMeeting')}
+                </button>
+              )}
               {minutes && (
                 <>
                   <button

@@ -6,6 +6,8 @@ export const EXAMPLE_MEETING_SUBJECT = 'Pathein branch AMC contract review';
 export const EXAMPLE_BRIEFING =
   'Weekly ops review with Pathein branch on the generator AMC contract and field inspection report.';
 
+export { EXAMPLE_BUSINESS_TEXT } from './meetingSetup';
+
 export function buildExampleProfile(): ScenarioProfile {
   return {
     id: EXAMPLE_PROFILE_ID,

@@ -41,8 +41,27 @@ import { detectDevice, isTabAudioMode } from './lib/deviceDetect';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { InviteAddressesModal } from './components/InviteAddressesModal';
 import { InviteHelpModal } from './components/InviteHelpModal';
-import { PrepCoach, PrepStatusLine } from './components/PrepCoach';
-import { shouldShowPrepCoach } from './lib/exampleProfile';
+import { MeetingSetupWizard, applyCalendarToProfile, type WizardKind } from './components/MeetingSetupWizard';
+import {
+  ATTENDEES_JUST_ME_PREF,
+  BRIEFING_NOTHING_PREF,
+  BUSINESS_DESC_PREF,
+  BUSINESS_SETUP_PREF,
+  BUSINESS_SKIP_WARNED_PREF,
+  DEFAULT_CAPTURE_MODE,
+  MEETING_SETUP_DONE_PREF,
+  MODE_STORAGE_KEY as MEETING_MODE_STORAGE_KEY,
+  RECENT_SUBJECTS_PREF,
+  buildMeetingContext,
+  clampBusinessText,
+  modeShowsMeetingDetails,
+  normalizeStoredMode,
+  parseRecentSubjects,
+  pushRecentSubject,
+  readBusinessBackground,
+  withBusinessBackground,
+} from './lib/meetingSetup';
+import type { CalendarImportResult } from './components/CalendarImport';
 import { DeviceCheckModal } from './components/DeviceCheckModal';
 import { SetNewPasswordScreen } from './components/SetNewPasswordScreen';
 import { BookingPanel, completePaypalReturnIfNeeded } from './components/BookingPanel';
@@ -103,7 +122,7 @@ function mergeSegmentText(candidate: string, lastLine: string): string | null {
   return extractNewSuffix(trimmed, lastLine);
 }
 
-const MODE_STORAGE_KEY = 'interpreter-capture-mode';
+const MODE_STORAGE_KEY = MEETING_MODE_STORAGE_KEY;
 const TESTING_MODE_STORAGE_KEY = 'interpreter-testing-mode';
 const UPLOAD_MINUTES_ONLY_KEY = 'interpreter-upload-minutes-only';
 
@@ -115,20 +134,6 @@ function isMinutesOnlyMode(mode: CaptureMode, uploadMinutesOnly: boolean): boole
   return mode === 'record_meeting' || (mode === 'upload_recording' && uploadMinutesOnly);
 }
 
-function normalizeStoredMode(stored: string | null): CaptureMode {
-  if (stored === 'english_meeting') return 'record_meeting';
-  if (stored === 'rooted_android') return 'face_to_face';
-  if (
-    stored === 'desktop' ||
-    stored === 'record_meeting' ||
-    stored === 'face_to_face' ||
-    stored === 'upload_recording' ||
-    stored === 'translate_document'
-  ) {
-    return stored;
-  }
-  return 'face_to_face';
-}
 
 type ErrorLogEntry = { timestamp: string; type: string; message: string };
 
@@ -170,10 +175,23 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [inviteLinkBanner, setInviteLinkBanner] = useState<string | null>(null);
   const [inviteLinkError, setInviteLinkError] = useState<string | null>(null);
   const [prepModalOpen, setPrepModalOpen] = useState(false);
+  const [wizardKind, setWizardKind] = useState<WizardKind>('meeting');
+  const [wizardStartStep, setWizardStartStep] = useState<1 | 2 | 3>(1);
+  const [includeBusinessStep, setIncludeBusinessStep] = useState(false);
+  const [businessText, setBusinessText] = useState('');
+  const [businessSkipped, setBusinessSkipped] = useState(false);
+  const [skipWarned, setSkipWarned] = useState(false);
+  const [recentSubjects, setRecentSubjects] = useState<string[]>([]);
+  const [nothingSpecial, setNothingSpecial] = useState(false);
+  const [justMe, setJustMe] = useState(false);
+  const [meetingSetupComplete, setMeetingSetupComplete] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('cal')) {
+      setWizardKind('meeting');
+      setWizardStartStep(3);
+      setIncludeBusinessStep(readUserPref(user?.id, BUSINESS_SETUP_PREF) !== '1');
       setPrepModalOpen(true);
       params.delete('cal');
       const nextSearch = params.toString();
@@ -214,20 +232,6 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         setInviteLinkError(err instanceof Error ? err.message : String(err));
       });
   }, [user?.id, t]);
-  const [prepTutorialSeq, setPrepTutorialSeq] = useState(0);
-  const [showPrepCoach, setShowPrepCoach] = useState(false);
-  const [prepCoachDismissedIds, setPrepCoachDismissedIds] = useState<string[]>([]);
-  const bypassPrepCoachRef = useRef(false);
-
-  useEffect(() => {
-    try {
-      const raw = readUserPref(user?.id, 'mma-prep-coach-dismissed');
-      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-      setPrepCoachDismissedIds(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []);
-    } catch {
-      setPrepCoachDismissedIds([]);
-    }
-  }, [user?.id]);
   const [outOfMinutes, setOutOfMinutes] = useState(false);
   const [isTrialActive, setIsTrialActive] = useState(false);
   const [trialWelcomeDismissed, setTrialWelcomeDismissed] = useState(true);
@@ -449,7 +453,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   const [useGlossaryAndBriefing, setUseGlossaryAndBriefing] = useState(true);
 
-  const [mode, setMode] = useState<CaptureMode>('face_to_face');
+  const [mode, setMode] = useState<CaptureMode>(DEFAULT_CAPTURE_MODE);
   const [uploadMinutesOnly, setUploadMinutesOnly] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [testingMode, setTestingMode] = useState(true);
@@ -641,6 +645,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     }
     const testingPref = readUserPref(uid, TESTING_MODE_STORAGE_KEY);
     setTestingMode(testingPref !== '0');
+    setBusinessSkipped(readUserPref(uid, BUSINESS_SETUP_PREF) === '1');
+    setSkipWarned(readUserPref(uid, BUSINESS_SKIP_WARNED_PREF) === '1');
+    setRecentSubjects(parseRecentSubjects(readUserPref(uid, RECENT_SUBJECTS_PREF)));
+    setNothingSpecial(readUserPref(uid, BRIEFING_NOTHING_PREF) === '1');
+    setJustMe(readUserPref(uid, ATTENDEES_JUST_ME_PREF) === '1');
+    setMeetingSetupComplete(readUserPref(uid, MEETING_SETUP_DONE_PREF) === '1');
+    const storedBusiness = readUserPref(uid, BUSINESS_DESC_PREF);
+    if (storedBusiness) setBusinessText(storedBusiness);
   }, [user?.id]);
 
   useEffect(() => {
@@ -654,6 +666,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         setProfiles(ws.scenario_profiles);
         setActiveProfileId(ws.active_scenario_id ?? ws.scenario_profiles[0]?.id ?? 'profile-default');
         setUseGlossaryAndBriefing(ws.use_glossary_briefing);
+        const fromProfile = readBusinessBackground(ws.scenario_profiles[0]);
+        const fromPref = readUserPref(uid, BUSINESS_DESC_PREF) ?? '';
+        setBusinessText(fromProfile || fromPref);
         setWorkspaceReady(true);
       })
       .catch((e) => {
@@ -671,7 +686,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     if (!uid || !workspaceReady) return;
     const t = window.setTimeout(() => {
       void upsertInterpreterWorkspace(uid, {
-        scenario_profiles: profiles,
+        scenario_profiles: withBusinessBackground(profiles, businessText),
         active_scenario_id: activeProfileId,
         use_glossary_briefing: useGlossaryAndBriefing,
       }).catch((e) => {
@@ -679,7 +694,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       });
     }, 800);
     return () => clearTimeout(t);
-  }, [user?.id, workspaceReady, profiles, activeProfileId, useGlossaryAndBriefing, pushErrorLog]);
+  }, [user?.id, workspaceReady, profiles, activeProfileId, useGlossaryAndBriefing, businessText, pushErrorLog]);
 
   const minutesOnlySession = isMinutesOnlyMode(mode, uploadMinutesOnly);
 
@@ -1134,15 +1149,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     if (drainRunningRef.current) return;
     drainRunningRef.current = true;
 
-    const combinedContext = useGlossaryAndBriefing
-      ? [
-          glossaryEntriesToText(activeProfile.glossary),
-          directoryEntriesToText(activeProfile.directory),
-          activeProfile.briefing.trim(),
-        ]
-          .filter(Boolean)
-          .join('\n\n')
-      : '';
+    const combinedContext = buildMeetingContext({
+      useGlossaryAndBriefing,
+      glossary: activeProfile.glossary,
+      directory: activeProfile.directory,
+      briefing: activeProfile.briefing,
+      businessBackground: businessText,
+      glossaryToText: glossaryEntriesToText,
+      directoryToText: directoryEntriesToText,
+    });
     const drainGen = sessionGenRef.current;
 
     const workerLoop = async () => {
@@ -1335,9 +1350,21 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     void drainSegmentQueue();
   }, [failedSegmentLocalId, bumpQueueUi, drainSegmentQueue, persistJob]);
 
+  const openMeetingWizard = useCallback((opts?: { businessOnly?: boolean; step?: 1 | 2 | 3 }) => {
+    const businessDone = readUserPref(user?.id, BUSINESS_SETUP_PREF) === '1' || businessSkipped;
+    if (opts?.businessOnly) {
+      setWizardKind('business');
+      setIncludeBusinessStep(true);
+      setWizardStartStep(1);
+    } else {
+      setWizardKind('meeting');
+      setIncludeBusinessStep(!businessDone);
+      setWizardStartStep(opts?.step ?? 1);
+    }
+    setPrepModalOpen(true);
+  }, [user?.id, businessSkipped]);
+
   const startInterpretation = useCallback(async () => {
-    const bypassCoach = bypassPrepCoachRef.current;
-    bypassPrepCoachRef.current = false;
     setError(null);
     setMinutesResult(null);
     setMinutesStatus('idle');
@@ -1353,15 +1380,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setError('Still finishing the previous session’s translations. Wait a moment, then Start again.');
       return;
     }
-    if (
-      !bypassCoach &&
-      !(mode === 'upload_recording' && uploadMinutesOnly) &&
-      shouldShowPrepCoach(activeProfile, meetingTitle, prepCoachDismissedIds)
-    ) {
-      setShowPrepCoach(true);
+    if (mode === 'desktop' && !meetingSetupComplete) {
+      openMeetingWizard();
       return;
     }
-    setShowPrepCoach(false);
     if (mode !== 'upload_recording' && mode !== 'translate_document') {
       const dev = detectDevice();
       const tabBlocked = isTabAudioMode(mode) && !dev.supportsTabAudio;
@@ -1703,15 +1725,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             }
           }
 
-          const selfContext = useGlossaryAndBriefing
-            ? [
-                glossaryEntriesToText(activeProfile.glossary),
-                directoryEntriesToText(activeProfile.directory),
-                activeProfile.briefing.trim(),
-              ]
-                .filter(Boolean)
-                .join('\n\n')
-            : '';
+          const selfContext = buildMeetingContext({
+            useGlossaryAndBriefing,
+            glossary: activeProfile.glossary,
+            directory: activeProfile.directory,
+            briefing: activeProfile.briefing,
+            businessBackground: businessText,
+            glossaryToText: glossaryEntriesToText,
+            directoryToText: directoryEntriesToText,
+          });
           const owningGen = sessionGenRef.current;
 
           stopSelf = await captureAudioSegments(
@@ -1774,12 +1796,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setError(formatUserError(e, 'general', lang));
       pushErrorLog('error', `Start capture: ${rawMsg}`);
     }
-  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, prepCoachDismissedIds, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, selfMuteMode, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang]);
+  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, selfMuteMode, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText]);
 
   const stopInterpretation = useCallback(() => {
     stopCaptureRef.current?.();
     stopCaptureRef.current = null;
-  }, []);
+    setMeetingSetupComplete(false);
+    writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
+  }, [user?.id]);
 
   const handleResponseResult = useCallback((result: { burmeseText: string }) => {
     const text = result.burmeseText?.trim();
@@ -1951,8 +1975,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               onSavedMeetings={() => setShowSavedMeetings(true)}
               onPrepareMeeting={() => {
                 if (mode === 'translate_document') setMode('desktop');
-                setPrepModalOpen(true);
-                setPrepTutorialSeq((n) => n + 1);
+                openMeetingWizard({ businessOnly: true });
               }}
               onHelp={() => setShowFirstRunGuide(true)}
               onDeviceCheck={() => setShowDeviceCheck(true)}
@@ -2059,7 +2082,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </button>
           </div>
         )}
-        {mode !== 'upload_recording' && mode !== 'translate_document' && (
+        {(mode === 'desktop' || mode === 'record_meeting') && (
           <PermissionChecker
             permissionState={permissionState}
             onDismiss={() => {}}
@@ -2085,7 +2108,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               onUploadMinutesOnlyChange={setUploadMinutesOnly}
             />
 
-            {!active && mode !== 'translate_document' && (
+            {!active && modeShowsMeetingDetails(mode) && (
               <ScenarioProfilePanel
                 userId={user?.id}
                 userEmail={user?.email}
@@ -2098,22 +2121,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 onActiveProfileIdChange={setActiveProfileId}
                 meetingTitle={meetingTitle}
                 onMeetingTitleChange={setMeetingTitle}
-                onMeetingTitleBlur={() => {
-                  if (savedMeetingIdRef.current && meetingTitle.trim()) {
-                    void persistSavedMeeting({ title: meetingTitle.trim() });
-                  }
-                }}
                 modalOpen={prepModalOpen}
                 onModalOpenChange={setPrepModalOpen}
-                tutorialRequestSeq={prepTutorialSeq}
+                setupComplete={mode !== 'desktop' || meetingSetupComplete}
+                onEditMeetingDetails={() => openMeetingWizard({ step: 1 })}
               />
             )}
 
             {mode === 'desktop' && !active && (
               <>
                 <p className="app__desktop-hint" role="status">
-                  When you click Start, choose the Teams tab (or window) and check <strong>Share tab audio</strong> so the app can hear the meeting.
-                  Translation arrives in ~{Math.round(SEGMENT_MS / 60000)}-minute segments (not live).
+                  {t('onlineMeetingHint')}
                 </p>
                 <div className="app__self-voice-box">
                   <label className="app__tts-toggle app__tts-toggle--interpret">
@@ -2126,7 +2144,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                         writeUserPref(user?.id, 'mma-include-my-voice', v ? '1' : '0');
                       }}
                     />
-                    <span>Include my voice (English)</span>
+                    <span>{t('includeMyVoiceLabel')}</span>
                   </label>
                   {includeMyVoice && (
                     <div className="app__self-voice-opts">
@@ -2177,28 +2195,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </>
             )}
 
-            {mode === 'upload_recording' && !active && uploadMinutesOnly && (
+            {mode === 'record_meeting' && !active && (
               <p className="app__desktop-hint" role="status">
-                Upload an English meeting recording — the app will generate meeting minutes when processing finishes.
+                {t('minutesModeHint')}
               </p>
             )}
 
-            {mode === 'upload_recording' && !active && !uploadMinutesOnly && (
+            {mode === 'face_to_face' && !active && (
               <p className="app__desktop-hint" role="status">
-                <strong>From file</strong> mode: choose your recording above, then click{' '}
-                <strong>Start processing</strong>. Fill in the scenario profile for better results.
-              </p>
-            )}
-
-            {mode !== 'upload_recording' && mode !== 'record_meeting' && mode !== 'translate_document' && !active && (
-              <p className="app__desktop-hint" role="status">
-                Mode: batch segments (~1 min each, overlapping). You will be a few minutes behind — by design, for clearer Burmese→English.
-              </p>
-            )}
-
-            {mode === 'translate_document' && (
-              <p className="app__desktop-hint" role="status">
-                <strong>Document mode</strong>: upload a scanned Burmese PDF or photos on the right to get a plain-English summary and downloadable Word file.
+                {t('roomModeTip')}
               </p>
             )}
 
@@ -2211,12 +2216,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     className="app__btn app__btn--start"
                     data-prep-target="start-button"
                     onClick={startInterpretation}
-                    disabled={mode === 'upload_recording' && !uploadFile}
+                    disabled={
+                      (mode === 'upload_recording' && !uploadFile) ||
+                      (mode === 'desktop' && !meetingSetupComplete)
+                    }
                     whileTap={{ scale: 0.98 }}
                     title={
                       mode === 'upload_recording' && !uploadFile
                         ? 'Choose a recording file first'
-                        : undefined
+                        : mode === 'desktop' && !meetingSetupComplete
+                          ? t('meetingSetupNeeded')
+                          : undefined
                     }
                   >
                     {mode === 'upload_recording'
@@ -2227,24 +2237,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                         ? 'Start recording'
                         : 'Start interpretation'}
                   </motion.button>
-                  <PrepStatusLine profile={activeProfile} meetingTitle={meetingTitle} />
-                  {showPrepCoach && (
-                    <PrepCoach
-                      onPrepareNow={() => {
-                        setShowPrepCoach(false);
-                        setPrepModalOpen(true);
-                      }}
-                      onStartAnyway={() => {
-                        const next = prepCoachDismissedIds.includes(activeProfile.id)
-                          ? prepCoachDismissedIds
-                          : [...prepCoachDismissedIds, activeProfile.id];
-                        setPrepCoachDismissedIds(next);
-                        writeUserPref(user?.id, 'mma-prep-coach-dismissed', JSON.stringify(next));
-                        setShowPrepCoach(false);
-                        bypassPrepCoachRef.current = true;
-                        void startInterpretation();
-                      }}
-                    />
+                  {mode === 'desktop' && !meetingSetupComplete && (
+                    <p className="app__desktop-hint" role="status">
+                      {t('meetingSetupNeeded')}
+                    </p>
                   )}
                 </>
               ) : (
@@ -2286,7 +2282,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </p>
             )}
 
-            {mode !== 'upload_recording' && mode !== 'record_meeting' && mode !== 'translate_document' && (
+            {mode === 'desktop' && (
               <label className="app__tts-toggle app__tts-toggle--interpret">
                 <input
                   type="checkbox"
@@ -2297,7 +2293,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </label>
             )}
 
-            {mode !== 'upload_recording' && mode !== 'translate_document' && (
+            {(mode === 'desktop' || mode === 'face_to_face') && active && (
               <WavizVisualizer
                 stream={captureStream}
                 active={active}
@@ -2346,13 +2342,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </div>
             )}
 
-            {!active && mode !== 'translate_document' && (
-              <p className="app__script-hint" role="status">
-                Starting a new session clears the script.
-              </p>
-            )}
-
-            {!minutesOnlySession && mode !== 'translate_document' && (
+            {!minutesOnlySession && mode === 'desktop' && (
               <div className="app__response">
                 <p className="app__response-hint" aria-hidden="true">
                   Speak in English — translation appears in Burmese for the other person.
@@ -2385,20 +2375,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </div>
             )}
 
-            {mode !== 'translate_document' && (
+            {mode === 'desktop' && (
             <details className="app__advanced">
               <summary className="app__advanced-summary">Advanced &amp; diagnostics</summary>
               <div className="app__advanced-body">
-                {mode !== 'record_meeting' && (
-                  <label className="app__tts-toggle app__tts-toggle--testing" title="Keep full script on screen for the whole session so you can compare and give feedback.">
-                    <input
-                      type="checkbox"
-                      checked={testingMode}
-                      onChange={(e) => setTestingMode(e.target.checked)}
-                    />
-                    <span>Show Burmese + English side-by-side (full script)</span>
-                  </label>
-                )}
+                <label className="app__tts-toggle app__tts-toggle--testing" title="Keep full script on screen for the whole session so you can compare and give feedback.">
+                  <input
+                    type="checkbox"
+                    checked={testingMode}
+                    onChange={(e) => setTestingMode(e.target.checked)}
+                  />
+                  <span>Show Burmese + English side-by-side (full script)</span>
+                </label>
                 <div className="app__error-log">
                   <motion.button
                     type="button"
@@ -2470,36 +2458,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </div>
           )}
 
-          {!minutesOnlySession && translationSegments.length === 0 && !active && !uploadOutcome && (
-            <div className="app__quickstart" role="region" aria-label="How to start">
-              <h2 className="app__quickstart-title">Quick start</h2>
-              <ol className="app__quickstart-steps">
-                {mode === 'desktop' && (
-                  <>
-                    <li>Click <strong>Start interpretation</strong> on the left.</li>
-                    <li>Pick your Teams/Zoom browser tab and check <strong>Share tab audio</strong>.</li>
-                    <li>English translations appear here every ~{Math.round(SEGMENT_MS / 60000)} minute. Use <strong>Speak in English</strong> on the left to reply in Burmese.</li>
-                  </>
-                )}
-                {mode === 'face_to_face' && (
-                  <>
-                    <li>Click <strong>Start interpretation</strong> and allow microphone access.</li>
-                    <li>Let the Burmese speaker talk — English translations appear here automatically.</li>
-                    <li>Use <strong>Speak in English</strong> on the left whenever you want to reply in Burmese.</li>
-                  </>
-                )}
-                {mode === 'upload_recording' && (
-                  <>
-                    <li>Click <strong>Choose recording file…</strong> on the left (MP3, WAV, M4A, or WebM).</li>
-                    <li>Optional: add names or terms in <strong>Meeting context / glossary</strong> for sharper accuracy.</li>
-                    <li>Click <strong>Start processing</strong> — segments appear here as they finish, then generate AI minutes.</li>
-                  </>
-                )}
-              </ol>
-            </div>
-          )}
-
-          {!minutesOnlySession && (
+          {!minutesOnlySession && (active || translationSegments.length > 0 || Boolean(uploadOutcome)) && (
           <ConversationView
             translationText={visibleSegments.map((s) => s.text).join('\n')}
             isPlayingTts={isPlayingTts}
@@ -2507,12 +2466,6 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             segments={visibleSegments}
             onRemoveSegment={removeSegment}
           />
-          )}
-
-          {minutesOnlySession && !active && minutesStatus === 'idle' && !minutesResult && (
-            <div className="app__upload-progress" role="status">
-              <p className="app__upload-progress-title">Meeting minutes will appear here after you stop recording.</p>
-            </div>
           )}
 
           {translationSegments.length > 0 && !active && !minutesOnlySession && (() => {
@@ -2565,15 +2518,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                       segmentIndex: s.segmentIndex,
                       speaker: s.speaker,
                     }));
-                  const combinedContext = useGlossaryAndBriefing
-                    ? [
-                        glossaryEntriesToText(activeProfile.glossary),
-                        directoryEntriesToText(activeProfile.directory),
-                        activeProfile.briefing.trim(),
-                      ]
-                        .filter(Boolean)
-                        .join('\n\n')
-                    : '';
+                  const combinedContext = buildMeetingContext({
+                    useGlossaryAndBriefing,
+                    glossary: activeProfile.glossary,
+                    directory: activeProfile.directory,
+                    briefing: activeProfile.briefing,
+                    businessBackground: businessText,
+                    glossaryToText: glossaryEntriesToText,
+                    directoryToText: directoryEntriesToText,
+                  });
                   try {
                     const result = await generateMeetingMinutes(
                       fullScript || '',
@@ -2843,8 +2796,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           onSelectMode={(nextMode) => setMode(nextMode)}
           onStartPrepTutorial={() => {
             if (mode === 'translate_document') setMode('desktop');
-            setPrepModalOpen(true);
-            setPrepTutorialSeq((n) => n + 1);
+            openMeetingWizard();
           }}
           onClose={closeFirstRunGuide}
         />
@@ -2894,6 +2846,79 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             ×
           </button>
         </motion.p>
+      )}
+      {prepModalOpen && (
+        <MeetingSetupWizard
+          open={prepModalOpen}
+          kind={wizardKind}
+          startAtMeetingStep={wizardStartStep}
+          includeBusinessStep={includeBusinessStep}
+          userId={user?.id}
+          userEmail={user?.email}
+          disabled={active}
+          profile={activeProfile}
+          meetingTitle={meetingTitle}
+          businessText={businessText}
+          recentSubjects={recentSubjects}
+          nothingSpecial={nothingSpecial}
+          justMe={justMe}
+          skipWarned={skipWarned}
+          onBusinessTextChange={(value) => {
+            const next = clampBusinessText(value);
+            setBusinessText(next);
+            writeUserPref(user?.id, BUSINESS_DESC_PREF, next);
+          }}
+          onMeetingTitleChange={setMeetingTitle}
+          onBriefingChange={(value) => {
+            setProfiles((prev) =>
+              prev.map((p) => (p.id === activeProfile.id ? { ...p, briefing: value } : p)),
+            );
+          }}
+          onGlossaryChange={(glossary) => {
+            setProfiles((prev) =>
+              prev.map((p) => (p.id === activeProfile.id ? { ...p, glossary } : p)),
+            );
+          }}
+          onDirectoryChange={(directory) => {
+            setProfiles((prev) =>
+              prev.map((p) => (p.id === activeProfile.id ? { ...p, directory } : p)),
+            );
+          }}
+          onNothingSpecialChange={(value) => {
+            setNothingSpecial(value);
+            writeUserPref(user?.id, BRIEFING_NOTHING_PREF, value ? '1' : '0');
+          }}
+          onJustMeChange={(value) => {
+            setJustMe(value);
+            writeUserPref(user?.id, ATTENDEES_JUST_ME_PREF, value ? '1' : '0');
+          }}
+          onSkipBusiness={() => {
+            setBusinessSkipped(true);
+            setSkipWarned(true);
+            writeUserPref(user?.id, BUSINESS_SETUP_PREF, '1');
+            writeUserPref(user?.id, BUSINESS_SKIP_WARNED_PREF, '1');
+          }}
+          onBusinessDone={() => {
+            setBusinessSkipped(true);
+            writeUserPref(user?.id, BUSINESS_SETUP_PREF, '1');
+            writeUserPref(user?.id, BUSINESS_DESC_PREF, businessText);
+          }}
+          onMeetingDone={() => {
+            const nextSubjects = pushRecentSubject(recentSubjects, meetingTitle);
+            setRecentSubjects(nextSubjects);
+            writeUserPref(user?.id, RECENT_SUBJECTS_PREF, JSON.stringify(nextSubjects));
+            setMeetingSetupComplete(true);
+            writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '1');
+          }}
+          onClose={() => setPrepModalOpen(false)}
+          onCalendarApply={(res: CalendarImportResult) => {
+            const applied = applyCalendarToProfile(activeProfile, res);
+            setProfiles((prev) => prev.map((p) => (p.id === activeProfile.id ? applied.profile : p)));
+            if (applied.title) setMeetingTitle(applied.title);
+            if (applied.profile.briefing.trim()) setNothingSpecial(false);
+            setJustMe(false);
+          }}
+        />
       )}
       <footer className="app__brand-footer">
         <span>

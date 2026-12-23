@@ -21,6 +21,7 @@ interface Props {
   tutorialRequestSeq?: number;
   onEditMeetingDetails?: () => void;
   setupComplete?: boolean;
+  glossaryCount?: number;
 }
 
 export function ScenarioProfilePanel({
@@ -30,6 +31,7 @@ export function ScenarioProfilePanel({
   meetingTitle,
   onEditMeetingDetails,
   setupComplete = false,
+  glossaryCount,
   userId: _userId,
   userEmail: _userEmail,
   useGlossaryAndBriefing: _useGlossaryAndBriefing,
@@ -65,7 +67,7 @@ export function ScenarioProfilePanel({
           {meetingTitle.trim() || t('wizardStep1Title')}
         </span>
         <span className="app__context-card-stats">
-          {activeDirCount} · {activeProfile?.glossary.length ?? 0}
+          {activeDirCount} · {glossaryCount ?? activeProfile?.glossary.length ?? 0}
         </span>
       </div>
       {!setupComplete && (

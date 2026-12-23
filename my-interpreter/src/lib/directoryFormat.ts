@@ -1,4 +1,23 @@
-import type { DirectoryEntry } from '../types';
+import type { DirectoryEntry, PersonRecord, SelectedPersonSnapshot } from '../types';
+
+export function formatPersonForContext(
+  person: Pick<PersonRecord, 'name' | 'position' | 'department'> | SelectedPersonSnapshot,
+): string {
+  const name = person.name.trim();
+  const position = (person.position ?? '').trim() || 'Please add';
+  const department = (person.department ?? '').trim() || 'Other';
+  return `${name} (${position}, ${department})`;
+}
+
+export function peopleToContextText(
+  people: Array<Pick<PersonRecord, 'name' | 'position' | 'department'> | SelectedPersonSnapshot> | undefined,
+): string {
+  const list = (people ?? []).filter((p) => p.name.trim());
+  if (list.length === 0) return '';
+  const lines = ['Confirmed attendees (use exact spellings):'];
+  lines.push(`- People: ${list.map(formatPersonForContext).join(', ')}`);
+  return lines.join('\n');
+}
 
 export function directoryEntriesToText(entries: DirectoryEntry[] | undefined): string {
   const active = (entries ?? []).filter((e) => e.active && e.name.trim());

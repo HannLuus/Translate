@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
-import { EXAMPLE_BUSINESS_TEXT, countWords, isStep0Complete, isStep1Complete, isStep2Complete, isStep3Complete, BUSINESS_MAX_WORDS, BUSINESS_MIN_WORDS } from '../lib/meetingSetup';
-import type { DirectoryEntry, GlossaryEntry, ScenarioProfile } from '../types';
+import { EXAMPLE_BUSINESS_TEXT, countWords, isStep0Complete, isStep1Complete, isStep2Complete, isStep3PeopleComplete, BUSINESS_MAX_WORDS, BUSINESS_MIN_WORDS } from '../lib/meetingSetup';
+import {
+  PLACEHOLDER_POSITION,
+  applySelectedPeopleToProfile,
+  makePerson,
+  selectedPeopleFromProfile,
+  upsertPersonInDirectory,
+} from '../lib/peopleDirectory';
+import type { DirectoryEntry, GlossaryEntry, PersonRecord, ScenarioProfile } from '../types';
 import { CalendarImport, type CalendarImportResult } from './CalendarImport';
 import { InviteHelpContent } from './InviteHelpModal';
+import { PeopleCombo } from './PeopleCombo';
 import { WhyPrepareCard } from './PrepTutorial';
 import { WizardShell } from './WizardShell';
 import { dedupeAndMergeDirectory } from '../lib/burmeseNames';
@@ -25,11 +33,14 @@ export interface MeetingSetupWizardProps {
   nothingSpecial: boolean;
   justMe: boolean;
   skipWarned: boolean;
+  peopleDirectory: PersonRecord[];
+  permanentGlossary: GlossaryEntry[];
   onBusinessTextChange: (value: string) => void;
   onMeetingTitleChange: (value: string) => void;
   onBriefingChange: (value: string) => void;
   onGlossaryChange: (glossary: GlossaryEntry[]) => void;
-  onDirectoryChange: (directory: DirectoryEntry[]) => void;
+  onPeopleDirectoryChange: (people: PersonRecord[]) => void;
+  onSelectedPeopleChange: (people: PersonRecord[]) => void;
   onNothingSpecialChange: (value: boolean) => void;
   onJustMeChange: (value: boolean) => void;
   onSkipBusiness: () => void;
@@ -54,11 +65,14 @@ export function MeetingSetupWizard({
   nothingSpecial,
   justMe,
   skipWarned,
+  peopleDirectory,
+  permanentGlossary,
   onBusinessTextChange,
   onMeetingTitleChange,
   onBriefingChange,
   onGlossaryChange,
-  onDirectoryChange,
+  onPeopleDirectoryChange,
+  onSelectedPeopleChange,
   onNothingSpecialChange,
   onJustMeChange,
   onSkipBusiness,
@@ -86,13 +100,10 @@ export function MeetingSetupWizard({
   const [showSkipWarn, setShowSkipWarn] = useState(false);
   const [newTerm, setNewTerm] = useState('');
   const [newMeaning, setNewMeaning] = useState('');
-  const [newName, setNewName] = useState('');
-  const [newBurmese, setNewBurmese] = useState('');
-  const [newRole, setNewRole] = useState('');
   const [editingGlossaryId, setEditingGlossaryId] = useState<number | null>(null);
 
-  const directory = profile.directory ?? [];
-  const glossary = profile.glossary ?? [];
+  const glossary = permanentGlossary ?? [];
+  const selected = selectedPeopleFromProfile(profile, peopleDirectory);
   const wordCount = countWords(businessText);
   const briefingWords = countWords(profile.briefing);
 
@@ -110,24 +121,6 @@ export function MeetingSetupWizard({
     onGlossaryChange([...glossary, { id: Date.now(), term, meaning }]);
     setNewTerm('');
     setNewMeaning('');
-  };
-
-  const addPerson = () => {
-    const name = newName.trim();
-    if (!name) return;
-    const entry: DirectoryEntry = {
-      id: Date.now(),
-      name,
-      category: 'person',
-      notes: newRole.trim() || undefined,
-      burmeseName: newBurmese.trim() || undefined,
-      active: true,
-    };
-    onDirectoryChange([...directory, entry]);
-    setNewName('');
-    setNewBurmese('');
-    setNewRole('');
-    onJustMeChange(false);
   };
 
   const goNext = () => {
@@ -169,7 +162,7 @@ export function MeetingSetupWizard({
     (phase === 'business' && !isStep0Complete(businessText, false)) ||
     (phase === 1 && !isStep1Complete(meetingTitle)) ||
     (phase === 2 && !isStep2Complete(profile.briefing, nothingSpecial)) ||
-    (phase === 3 && !isStep3Complete(directory, justMe));
+    (phase === 3 && !isStep3PeopleComplete(selected, justMe));
 
   const nextLabel = phase === 3 || (phase === 'business' && kind === 'business') ? t('wizardDone') : t('wizardNext');
   const backDisabled = phase === 'business' || (phase === 1 && !includeBusinessStep);
@@ -409,9 +402,6 @@ export function MeetingSetupWizard({
             <button type="button" className="app__btn app__btn--secondary" onClick={() => setShowCalendar((v) => !v)}>
               {t('wizardWayCalendar')}
             </button>
-            <button type="button" className="app__btn app__btn--secondary" onClick={() => setShowCalendar(false)}>
-              {t('wizardWayHand')}
-            </button>
           </div>
           {showInvite && <InviteHelpContent />}
           {showCalendar && (
@@ -426,57 +416,16 @@ export function MeetingSetupWizard({
               }}
             />
           )}
-          <div className="wizard-step__row">
-            <input
-              className="app__glossary-input"
-              data-testid="wizard-attendee-name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder={t('wizardAttendeeName')}
-              disabled={disabled}
-            />
-            <input
-              className="app__glossary-input"
-              value={newBurmese}
-              onChange={(e) => setNewBurmese(e.target.value)}
-              placeholder={t('wizardAttendeeBurmese')}
-              disabled={disabled}
-            />
-            <input
-              className="app__glossary-input"
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
-              placeholder={t('wizardAttendeeRole')}
-              disabled={disabled}
-            />
-            <button type="button" className="app__glossary-btn app__glossary-btn--add" onClick={addPerson} disabled={disabled || !newName.trim()}>
-              {t('wizardAdd')}
-            </button>
-          </div>
-          {directory.length > 0 && (
-            <ul className="wizard-step__list" data-testid="wizard-attendee-list">
-              {directory.map((entry) => (
-                <li key={entry.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={entry.active}
-                      onChange={(e) =>
-                        onDirectoryChange(
-                          directory.map((d) => (d.id === entry.id ? { ...d, active: e.target.checked } : d)),
-                        )
-                      }
-                    />
-                    <span>
-                      {entry.name}
-                      {entry.burmeseName ? ` (${entry.burmeseName})` : ''}
-                      {entry.notes ? ` · ${entry.notes}` : ''}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
+          <PeopleCombo
+            directory={peopleDirectory}
+            selected={selected}
+            disabled={disabled}
+            onDirectoryChange={onPeopleDirectoryChange}
+            onSelectedChange={(people) => {
+              onSelectedPeopleChange(people);
+              onJustMeChange(false);
+            }}
+          />
           <label className="wizard-step__tick">
             <input
               type="checkbox"
@@ -512,3 +461,37 @@ export function applyCalendarToProfile(
     },
   };
 }
+
+export function saveImportedPeopleToDirectory(
+  directory: PersonRecord[],
+  incoming: DirectoryEntry[],
+): { directory: PersonRecord[]; selected: PersonRecord[] } {
+  let next = [...directory];
+  const selected: PersonRecord[] = [];
+  for (const entry of incoming) {
+    if (entry.category !== 'person' || !entry.name.trim()) continue;
+    const existing = next.find(
+      (p) =>
+        (entry.email && p.email && p.email.toLowerCase() === entry.email.toLowerCase()) ||
+        p.name.trim().toLowerCase() === entry.name.trim().toLowerCase(),
+    );
+    const person = existing
+      ? makePerson({
+          ...existing,
+          burmeseName: existing.burmeseName || entry.burmeseName,
+          email: existing.email || entry.email,
+          position: existing.position,
+        })
+      : makePerson({
+          name: entry.name,
+          position: (entry.notes ?? '').trim() || PLACEHOLDER_POSITION,
+          burmeseName: entry.burmeseName,
+          email: entry.email,
+        });
+    next = upsertPersonInDirectory(next, person);
+    selected.push(person);
+  }
+  return { directory: next, selected };
+}
+
+export { applySelectedPeopleToProfile };

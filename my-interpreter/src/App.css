@@ -3554,21 +3554,10 @@
   font-size: 0.82rem;
 }
 
-.conversation-view__segment--you {
-  margin-left: auto;
-  max-width: 85%;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 12px;
-  padding: 0.55rem 0.75rem;
-  text-align: left;
-  color: #1e3a8a;
-}
-
 .conversation-view__segment-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.5rem;
   margin-bottom: 0.2rem;
 }

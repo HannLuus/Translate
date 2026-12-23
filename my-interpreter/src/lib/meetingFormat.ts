@@ -79,9 +79,8 @@ export function formatConversationDownload(segments: TranslationSegment[]): stri
     const eng = s.text?.trim();
     const bur = s.burmeseText?.trim();
     if (!eng && !bur) continue;
-    const speakerPrefix = s.speaker === 'you' ? 'You: ' : '';
-    lines.push(`--- Segment ${s.segmentIndex ?? s.id}${s.speaker === 'you' ? ' (You)' : ''} ---`);
-    if (eng) lines.push(`${speakerPrefix}${eng}`);
+    lines.push(`--- Segment ${s.segmentIndex ?? s.id} ---`);
+    if (eng) lines.push(eng);
     if (bur) lines.push(`[Burmese] ${bur}`);
     lines.push('');
   }

@@ -9,6 +9,12 @@ import { ResponseButton } from './components/ResponseButton';
 import { ScenarioProfilePanel } from './components/ScenarioProfilePanel';
 import { directoryEntriesToText } from './lib/directoryFormat';
 import { getCaptureStream, getRecordMeetingCapture, getSelfMicStream, captureAudioSegments, captureSpeechUtterances, SEGMENT_MS } from './audioCapture';
+import { startTabReferenceCapture, type TabReferenceCapture } from './tabReferenceCapture';
+import {
+  isNearDuplicateMicLine,
+  isSpeakerBleedPcm,
+  type RecentMeetingLine,
+} from './lib/speakerBleed';
 import { startMeetingRecording } from './meetingRecorder';
 import { decodeAudioFileToSegments, LONG_UPLOAD_WARN_MS } from './audioFileSegments';
 import {
@@ -508,6 +514,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const selfMicStreamRef = useRef<MediaStream | null>(null);
   const selfQueueBusyRef = useRef(false);
   const selfPendingQueueRef = useRef<Array<{ pcm: ArrayBuffer; capturedAt: number; owningGen: number; context: string; translateToBurmese: boolean }>>([]);
+  const themEnglishHistoryRef = useRef<RecentMeetingLine[]>([]);
+  const tabReferenceRef = useRef<TabReferenceCapture | null>(null);
   const [active, setActive] = useState(false);
 
   const bumpDrop = useCallback((reason: string) => {
@@ -788,7 +796,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           const eng = res.englishText?.trim() ?? '';
           const bur = res.burmeseText?.trim() ?? '';
           if (eng) {
-            appendSelfSegment(eng, bur, item.capturedAt);
+            if (isNearDuplicateMicLine(eng, themEnglishHistoryRef.current, Date.now())) {
+              bumpDrop('duplicate_text');
+            } else {
+              appendSelfSegment(eng, bur, item.capturedAt);
+            }
           } else {
             bumpDrop(res.diagnostics?.fallbackReason || 'empty');
           }
@@ -842,6 +854,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           ...recentContextRef.current,
           { burmese: my, english: displayEnglish },
         ].slice(-4);
+        themEnglishHistoryRef.current = [
+          ...themEnglishHistoryRef.current,
+          { english: displayEnglish, shownAt: Date.now() },
+        ].filter((line) => Date.now() - line.shownAt <= 90_000);
       }
 
       const next: TranslationSegment[] = [
@@ -1650,6 +1666,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       echoDropCountRef.current = 0;
       echoTipShownRef.current = false;
       selfPendingQueueRef.current = [];
+      themEnglishHistoryRef.current = [];
+      tabReferenceRef.current?.stop();
+      tabReferenceRef.current = null;
       setMyVoiceOn(true);
       myVoiceOnRef.current = true;
       setActive(true);
@@ -1687,6 +1706,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       let stopSelf: (() => void) | null = null;
       if (mode === 'desktop' && includeMyVoice) {
         try {
+          try {
+            tabReferenceRef.current = await startTabReferenceCapture(stream);
+          } catch {
+            tabReferenceRef.current = null;
+          }
           const micStream = await getSelfMicStream();
           selfMicStreamRef.current = micStream;
           setSelfMicActive(true);
@@ -1717,6 +1741,16 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               (window as Window & { __mmaSelfVoice?: Record<string, unknown> }).__mmaSelfVoice = debug;
               if (!myVoiceOnRef.current) {
                 bumpDrop('paused');
+                return;
+              }
+              const tabSlice = tabReferenceRef.current?.sliceLastMs(meta.durationMs, 400) ?? new Int16Array(0);
+              if (tabSlice.length > 0 && isSpeakerBleedPcm(pcm, tabSlice)) {
+                bumpDrop('speaker_bleed');
+                echoDropCountRef.current += 1;
+                if (echoDropCountRef.current >= 3 && !echoTipShownRef.current) {
+                  echoTipShownRef.current = true;
+                  setEchoHeadsetTip(true);
+                }
                 return;
               }
               if (meta.droppedAsEcho) {
@@ -1765,6 +1799,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         // Flush final partial segment while session is still marked active
         stop();
         stopSelf?.();
+        tabReferenceRef.current?.stop();
+        tabReferenceRef.current = null;
         if (selfMicStreamRef.current) {
           selfMicStreamRef.current.getTracks().forEach((tr) => tr.stop());
           selfMicStreamRef.current = null;
@@ -2469,33 +2505,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           />
           )}
 
-          {translationSegments.length > 0 && !active && !minutesOnlySession && (() => {
-            const youLines = translationSegments.filter((s) => s.speaker === 'you' && s.text.trim());
-            return (
+          {translationSegments.length > 0 && !active && !minutesOnlySession && (
             <div className="app__minutes-precheck-wrap">
-              {youLines.length > 0 && (
-                <div className="app__you-check">
-                  <p className="app__you-check-title">
-                    Check your own lines ({youLines.length}) before making minutes
-                  </p>
-                  <ul className="app__you-check-list">
-                    {youLines.map((s) => (
-                      <li key={s.id} className="app__you-check-item">
-                        <span className="app__you-check-text">{s.text}</span>
-                        <button
-                          type="button"
-                          className="app__you-check-remove"
-                          onClick={() => removeSegment(s.id)}
-                          aria-label="Remove this line"
-                          title="Remove this line"
-                        >
-                          ✕
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             <div className="app__testing-actions">
               <motion.button
                 type="button"
@@ -2508,13 +2519,13 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   setMinutesError(null);
                   setMinutesStatus('loading');
                   const fullScript = translationSegments
-                    .map((s) => (s.speaker === 'you' ? `You (English): ${s.text}` : s.text))
+                    .map((s) => s.text)
                     .join('\n')
                     .trim();
                   const segmentPayload = translationSegments
                     .filter((s) => s.text.trim())
                     .map((s) => ({
-                      english: s.speaker === 'you' ? `You (English): ${s.text}` : s.text,
+                      english: s.text,
                       burmese: s.burmeseText,
                       segmentIndex: s.segmentIndex,
                       speaker: s.speaker,
@@ -2602,8 +2613,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </motion.button>
             </div>
             </div>
-            );
-          })()}
+          )}
 
           {minutesStatus === 'error' && minutesError && (
             <div className="app__clean-error">

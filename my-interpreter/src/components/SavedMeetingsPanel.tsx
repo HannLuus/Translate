@@ -451,7 +451,6 @@ export function SavedMeetingsPanel({
                         className={`saved-meetings__segment${isHit ? ' saved-meetings__segment--highlight' : ''}`}
                       >
                         <div className="saved-meetings__segment-en">
-                          {seg.speaker === 'you' ? 'You: ' : ''}
                           {seg.text}
                         </div>
                         {seg.burmeseText && (

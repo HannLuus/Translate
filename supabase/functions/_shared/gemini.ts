@@ -197,6 +197,19 @@ interface GenerateOptions {
   thinkingBudget?: number;
 }
 
+/**
+ * Cap on Gemini 2.5 "thinking" tokens. Thinking is billed as output and was ~85% of the translation bill
+ * (Dec 2026 test: same quality on 10 real meeting segments, 84% cheaper, 3x faster). GEMINI_THINKING_BUDGET=-1
+ * restores the model's own dynamic thinking; any other number is the cap (default 1024).
+ */
+export function defaultThinkingBudget(): number | undefined {
+  const raw = Deno.env.get('GEMINI_THINKING_BUDGET');
+  if (raw === undefined || raw.trim() === '') return 1024;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return undefined;
+  return Math.floor(n);
+}
+
 async function vertexGenerateContent(
   contents: VertexContent[],
   systemInstruction?: string | null,
@@ -218,8 +231,9 @@ async function vertexGenerateContent(
   }
 
   const generationConfig: Record<string, unknown> = { ...GENERATION_CONFIG };
-  if (opts.thinkingBudget !== undefined) {
-    generationConfig.thinkingConfig = { thinkingBudget: opts.thinkingBudget };
+  const thinkingBudget = opts.thinkingBudget ?? defaultThinkingBudget();
+  if (thinkingBudget !== undefined) {
+    generationConfig.thinkingConfig = { thinkingBudget };
   }
   const body = {
     contents,

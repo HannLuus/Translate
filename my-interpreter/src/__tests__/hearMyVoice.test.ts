@@ -21,15 +21,16 @@ describe('Task 13 — Hear My Voice', () => {
     expect(isSilentPcm16(speech)).toBe(false);
   });
 
-  it('formats conversation download with speaker labels and handles old meetings without speaker', () => {
+  it('formats conversation download as one timeline without speaker labels', () => {
     const segments: TranslationSegment[] = [
       { id: 1, segmentIndex: 1, text: 'The generator is ready.', burmeseText: 'မီးစက်အဆင်သင့်ဖြစ်ပါပြီ။', shownAt: 1000 },
       { id: 2, segmentIndex: 1, text: 'Great, please send it tomorrow.', shownAt: 2000, speaker: 'you' },
     ];
     const out = formatConversationDownload(segments);
     expect(out).toContain('The generator is ready.');
-    expect(out).toContain('(You)');
-    expect(out).toContain('You: Great, please send it tomorrow.');
+    expect(out).toContain('Great, please send it tomorrow.');
+    expect(out).not.toContain('(You)');
+    expect(out).not.toContain('You: Great, please send it tomorrow.');
   });
 
   it('SavedSegmentRow supports optional speaker for backwards compatibility', () => {

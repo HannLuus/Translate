@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Mic, MicOff } from 'lucide-react';
 import { PlatformSelector } from './components/PlatformSelector';
 import { DocumentTranslator } from './components/DocumentTranslator';
 import { PermissionChecker, checkPermissions } from './components/PermissionChecker';
@@ -9,7 +8,7 @@ import { WavizVisualizer } from './components/WavizVisualizer';
 import { ResponseButton } from './components/ResponseButton';
 import { ScenarioProfilePanel } from './components/ScenarioProfilePanel';
 import { directoryEntriesToText } from './lib/directoryFormat';
-import { getCaptureStream, getRecordMeetingCapture, getSelfMicStream, captureAudioSegments, SEGMENT_MS } from './audioCapture';
+import { getCaptureStream, getRecordMeetingCapture, getSelfMicStream, captureAudioSegments, captureSpeechUtterances, SEGMENT_MS } from './audioCapture';
 import { startMeetingRecording } from './meetingRecorder';
 import { decodeAudioFileToSegments, LONG_UPLOAD_WARN_MS } from './audioFileSegments';
 import {
@@ -112,7 +111,6 @@ import type {
   CaptureMode,
   PermissionState,
   RecentContextPair,
-  SelfMuteMode,
   TermLockMap,
   TranslationSegment,
   MeetingMinutesResult,
@@ -492,26 +490,36 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [playResponseTtsEnabled, setPlayResponseTtsEnabled] = useState(false);
   const [includeMyVoice, setIncludeMyVoice] = useState(true);
   const [alsoShowMyWordsInBurmese, setAlsoShowMyWordsInBurmese] = useState(false);
-  const [selfMuteMode, setSelfMuteMode] = useState<SelfMuteMode>('teams_only');
   const [myVoiceOn, setMyVoiceOn] = useState(true);
   const myVoiceOnRef = useRef(myVoiceOn);
   myVoiceOnRef.current = myVoiceOn;
   const [selfMicActive, setSelfMicActive] = useState(false);
   const [selfMicNotice, setSelfMicNotice] = useState<string | null>(null);
-  const [selfVoiceHint, setSelfVoiceHint] = useState(false);
+  const [selfMicLevel, setSelfMicLevel] = useState(0);
+  const [selfSpeaking, setSelfSpeaking] = useState(false);
+  const [selfHeard, setSelfHeard] = useState(0);
+  const [selfSent, setSelfSent] = useState(0);
+  const [selfDropped, setSelfDropped] = useState(0);
+  const [selfDropReasons, setSelfDropReasons] = useState<Record<string, number>>({});
+  const [echoHeadsetTip, setEchoHeadsetTip] = useState(false);
+  const echoDropCountRef = useRef(0);
+  const echoTipShownRef = useRef(false);
+  const lastLevelUiAtRef = useRef(0);
   const selfMicStreamRef = useRef<MediaStream | null>(null);
-  const selfMonitorCleanupRef = useRef<(() => void) | null>(null);
   const selfQueueBusyRef = useRef(false);
   const selfPendingQueueRef = useRef<Array<{ pcm: ArrayBuffer; capturedAt: number; owningGen: number; context: string; translateToBurmese: boolean }>>([]);
   const [active, setActive] = useState(false);
+
+  const bumpDrop = useCallback((reason: string) => {
+    setSelfDropped((n) => n + 1);
+    setSelfDropReasons((prev) => ({ ...prev, [reason]: (prev[reason] ?? 0) + 1 }));
+  }, []);
 
   useEffect(() => {
     const inc = readUserPref(user?.id, 'mma-include-my-voice');
     setIncludeMyVoice(inc !== '0');
     const bur = readUserPref(user?.id, 'mma-my-voice-burmese');
     setAlsoShowMyWordsInBurmese(bur === '1');
-    const mm = readUserPref(user?.id, 'mma-self-mute-mode');
-    setSelfMuteMode(mm === 'app_button' ? 'app_button' : 'teams_only');
   }, [user?.id]);
   const [error, setError] = useState<string | null>(null);
 
@@ -781,6 +789,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           const bur = res.burmeseText?.trim() ?? '';
           if (eng) {
             appendSelfSegment(eng, bur, item.capturedAt);
+          } else {
+            bumpDrop(res.diagnostics?.fallbackReason || 'empty');
           }
         } catch (err) {
           if (sessionGenRef.current !== item.owningGen) continue;
@@ -794,7 +804,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     } finally {
       selfQueueBusyRef.current = false;
     }
-  }, [appendSelfSegment, pushErrorLog, saveTranscriptAndSignOut]);
+  }, [appendSelfSegment, bumpDrop, pushErrorLog, saveTranscriptAndSignOut]);
 
   const removeSegment = useCallback((segmentId: number) => {
     setTranslationSegments((prev) => {
@@ -810,28 +820,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     setMyVoiceOn((prev) => {
       const next = !prev;
       myVoiceOnRef.current = next;
-      const micStream = selfMicStreamRef.current;
-      if (micStream) {
-        micStream.getAudioTracks().forEach((tr) => {
-          tr.enabled = next;
-        });
-      }
-      if (next) setSelfVoiceHint(false);
       return next;
     });
   }, []);
-
-  useEffect(() => {
-    if (!active || !selfMicActive) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === 'm') {
-        e.preventDefault();
-        toggleMyVoice();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [active, selfMicActive, toggleMyVoice]);
 
   const appendTranslation = useCallback((english: string, burmese: string, segmentIndex: number) => {
     const eng = english.trim();
@@ -1649,8 +1640,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       isUploadSessionRef.current = false;
       setSelfMicNotice(null);
       setSelfMicActive(false);
-      setSelfVoiceHint(false);
+      setSelfMicLevel(0);
+      setSelfSpeaking(false);
+      setSelfHeard(0);
+      setSelfSent(0);
+      setSelfDropped(0);
+      setSelfDropReasons({});
+      setEchoHeadsetTip(false);
+      echoDropCountRef.current = 0;
+      echoTipShownRef.current = false;
       selfPendingQueueRef.current = [];
+      setMyVoiceOn(true);
+      myVoiceOnRef.current = true;
       setActive(true);
       sessionActiveRef.current = true;
       setInterpretStatus('listening');
@@ -1689,69 +1690,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           const micStream = await getSelfMicStream();
           selfMicStreamRef.current = micStream;
           setSelfMicActive(true);
-          const initialOn = selfMuteMode === 'teams_only';
-          setMyVoiceOn(initialOn);
-          myVoiceOnRef.current = initialOn;
-          micStream.getAudioTracks().forEach((tr) => {
-            tr.enabled = initialOn;
-          });
-
-          if (selfMuteMode === 'app_button') {
-            const rawTrack = micStream.getAudioTracks()[0];
-            const monitorTrack = rawTrack?.clone();
-            if (monitorTrack) {
-              monitorTrack.enabled = true;
-              const monCtx = new AudioContext();
-              const monStream = new MediaStream([monitorTrack]);
-              const monSrc = monCtx.createMediaStreamSource(monStream);
-              const analyser = monCtx.createAnalyser();
-              analyser.fftSize = 1024;
-              monSrc.connect(analyser);
-              const buf = new Uint8Array(analyser.fftSize);
-              let speechMs = 0;
-              let lastHintAt = 0;
-              let hintHideTimer: number | null = null;
-
-              const poll = window.setInterval(() => {
-                if (!sessionActiveRef.current || myVoiceOnRef.current) {
-                  speechMs = 0;
-                  return;
-                }
-                analyser.getByteTimeDomainData(buf);
-                let sumSq = 0;
-                for (let i = 0; i < buf.length; i++) {
-                  const v = (buf[i] - 128) / 128;
-                  sumSq += v * v;
-                }
-                const rms = Math.sqrt(sumSq / buf.length);
-                if (rms > 0.025) {
-                  speechMs += 200;
-                } else {
-                  speechMs = Math.max(0, speechMs - 100);
-                }
-                const now = Date.now();
-                if (speechMs > 5000 && now - lastHintAt > 30_000) {
-                  lastHintAt = now;
-                  speechMs = 0;
-                  setSelfVoiceHint(true);
-                  if (hintHideTimer) window.clearTimeout(hintHideTimer);
-                  hintHideTimer = window.setTimeout(() => setSelfVoiceHint(false), 5000);
-                }
-              }, 200);
-
-              selfMonitorCleanupRef.current = () => {
-                window.clearInterval(poll);
-                if (hintHideTimer) window.clearTimeout(hintHideTimer);
-                monitorTrack.stop();
-                try {
-                  monSrc.disconnect();
-                  void monCtx.close();
-                } catch {
-                  /* ignore */
-                }
-              };
-            }
-          }
+          setMyVoiceOn(true);
+          myVoiceOnRef.current = true;
 
           const selfContext = buildMeetingContext({
             useGlossaryAndBriefing,
@@ -1766,13 +1706,33 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           });
           const owningGen = sessionGenRef.current;
 
-          stopSelf = await captureAudioSegments(
+          stopSelf = await captureSpeechUtterances(
             micStream,
-            (pcm) => {
-              if (!sessionActiveRef.current || !myVoiceOnRef.current) return;
+            (pcm, meta) => {
+              if (!sessionActiveRef.current) return;
+              setSelfHeard((n) => n + 1);
+              const debug = (window as Window & { __mmaSelfVoice?: Record<string, unknown> }).__mmaSelfVoice ?? {};
+              debug.lastHeardAt = meta.capturedAt;
+              debug.heard = Number(debug.heard ?? 0) + 1;
+              (window as Window & { __mmaSelfVoice?: Record<string, unknown> }).__mmaSelfVoice = debug;
+              if (!myVoiceOnRef.current) {
+                bumpDrop('paused');
+                return;
+              }
+              if (meta.droppedAsEcho) {
+                bumpDrop('echo');
+                echoDropCountRef.current += 1;
+                if (echoDropCountRef.current >= 3 && !echoTipShownRef.current) {
+                  echoTipShownRef.current = true;
+                  setEchoHeadsetTip(true);
+                }
+                return;
+              }
+              setSelfSent((n) => n + 1);
+              debug.sent = Number(debug.sent ?? 0) + 1;
               selfPendingQueueRef.current.push({
                 pcm,
-                capturedAt: Date.now(),
+                capturedAt: meta.capturedAt,
                 owningGen,
                 context: selfContext,
                 translateToBurmese: alsoShowMyWordsInBurmese,
@@ -1780,14 +1740,24 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               void drainSelfQueue();
             },
             {
-              skipSilent: true,
+              themStream: stream,
+              onLevel: ({ micRms, speaking }) => {
+                const now = Date.now();
+                if (now - lastLevelUiAtRef.current < 80) return;
+                lastLevelUiAtRef.current = now;
+                setSelfMicLevel(micRms);
+                setSelfSpeaking(speaking);
+              },
+              onShortDrop: () => {
+                bumpDrop('too_short');
+              },
               onStall: () => {
                 pushErrorLog('warn', 'Microphone capture for your voice stopped.');
               },
             },
           );
         } catch {
-          setSelfMicNotice("Your own voice won't be in the transcript — allow the microphone to include it.");
+          setSelfMicNotice(t('selfMicDenied'));
         }
       }
 
@@ -1795,14 +1765,13 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         // Flush final partial segment while session is still marked active
         stop();
         stopSelf?.();
-        selfMonitorCleanupRef.current?.();
-        selfMonitorCleanupRef.current = null;
         if (selfMicStreamRef.current) {
           selfMicStreamRef.current.getTracks().forEach((tr) => tr.stop());
           selfMicStreamRef.current = null;
         }
         setSelfMicActive(false);
-        setSelfVoiceHint(false);
+        setSelfSpeaking(false);
+        setSelfMicLevel(0);
         sessionActiveRef.current = false;
         void drainSegmentQueue();
         if (currentTtsRef.current) {
@@ -1826,7 +1795,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setError(formatUserError(e, 'general', lang));
       pushErrorLog('error', `Start capture: ${rawMsg}`);
     }
-  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, selfMuteMode, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText]);
+  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText, bumpDrop, t]);
 
   const stopInterpretation = useCallback(() => {
     stopCaptureRef.current?.();
@@ -2190,37 +2159,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                             writeUserPref(user?.id, 'mma-my-voice-burmese', v ? '1' : '0');
                           }}
                         />
-                        <span>Also show my words in Burmese</span>
+                        <span>{t('alsoShowMyWordsInBurmese')}</span>
                       </label>
-                      <fieldset className="app__mute-mode">
-                        <legend className="app__mute-mode-legend">How do you want to mute?</legend>
-                        <label className="app__mute-mode-opt">
-                          <input
-                            type="radio"
-                            name="self-mute-mode"
-                            value="teams_only"
-                            checked={selfMuteMode === 'teams_only'}
-                            onChange={() => {
-                              setSelfMuteMode('teams_only');
-                              writeUserPref(user?.id, 'mma-self-mute-mode', 'teams_only');
-                            }}
-                          />
-                          <span>I only use the Teams/Zoom mute button</span>
-                        </label>
-                        <label className="app__mute-mode-opt">
-                          <input
-                            type="radio"
-                            name="self-mute-mode"
-                            value="app_button"
-                            checked={selfMuteMode === 'app_button'}
-                            onChange={() => {
-                              setSelfMuteMode('app_button');
-                              writeUserPref(user?.id, 'mma-self-mute-mode', 'app_button');
-                            }}
-                          />
-                          <span>I use this app's 🎤 button</span>
-                        </label>
-                      </fieldset>
                     </div>
                   )}
                 </div>
@@ -2286,26 +2226,44 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     Stop
                   </motion.button>
                   {selfMicActive && (
-                    <button
-                      type="button"
-                      className={`app__btn app__btn--my-voice ${myVoiceOn ? 'app__btn--my-voice-on' : 'app__btn--my-voice-off'}`}
-                      onClick={toggleMyVoice}
-                      aria-pressed={myVoiceOn}
-                      title="Toggle your voice (Alt+M)"
+                    <div
+                      className={`app__my-voice-pill ${myVoiceOn ? 'app__my-voice-pill--listening' : 'app__my-voice-pill--paused'}`}
+                      data-testid="my-voice-pill"
+                      data-listening={myVoiceOn ? '1' : '0'}
+                      data-speaking={selfSpeaking && myVoiceOn ? '1' : '0'}
                     >
-                      {myVoiceOn ? <Mic size={18} aria-hidden /> : <MicOff size={18} aria-hidden />}
-                      <span>{myVoiceOn ? 'My voice: ON' : 'My voice: OFF'}</span>
-                    </button>
+                      <span
+                        className={`app__my-voice-dot ${selfSpeaking && myVoiceOn ? 'app__my-voice-dot--on' : ''}`}
+                        aria-hidden
+                      />
+                      <span className="app__my-voice-label">
+                        {myVoiceOn ? t('myVoiceListening') : t('myVoicePaused')}
+                      </span>
+                      <span className="app__my-voice-bar" aria-hidden>
+                        <span
+                          className="app__my-voice-bar-fill"
+                          style={{ width: `${Math.min(100, Math.round(selfMicLevel * 500))}%` }}
+                        />
+                      </span>
+                      <button
+                        type="button"
+                        className="app__my-voice-pause"
+                        data-testid="my-voice-pause"
+                        onClick={toggleMyVoice}
+                      >
+                        {myVoiceOn ? t('myVoicePause') : t('myVoiceResume')}
+                      </button>
+                    </div>
                   )}
                 </>
               )}
             </div>
             )}
 
-            {active && selfVoiceHint && selfMuteMode === 'app_button' && !myVoiceOn && (
-              <div className="app__self-voice-hint" role="status">
-                Talking? Tap 🎤 to include your words
-              </div>
+            {echoHeadsetTip && (
+              <p className="app__self-voice-hint" role="status" data-testid="my-voice-headset-tip">
+                {t('myVoiceHeadsetTip')}
+              </p>
             )}
 
             {selfMicNotice && (
@@ -2419,6 +2377,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   />
                   <span>Show Burmese + English side-by-side (full script)</span>
                 </label>
+                <p className="app__my-voice-diag" data-testid="my-voice-diag">
+                  {t('myVoiceDiag', { heard: selfHeard, sent: selfSent, dropped: selfDropped })}
+                  {Object.keys(selfDropReasons).length > 0 && (
+                    <span className="app__my-voice-diag-drops">
+                      {' '}
+                      {Object.entries(selfDropReasons)
+                        .map(([reason, count]) => t('myVoiceDiagDrop', { reason, count }))
+                        .join(', ')}
+                    </span>
+                  )}
+                </p>
                 <div className="app__error-log">
                   <motion.button
                     type="button"

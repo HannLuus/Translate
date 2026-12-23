@@ -124,8 +124,6 @@ export interface ScenarioProfile {
 
 export type SpeakerRole = 'them' | 'you';
 
-export type SelfMuteMode = 'teams_only' | 'app_button';
-
 /** One translation segment shown in the conversation view. */
 export interface TranslationSegment {
   id: number;

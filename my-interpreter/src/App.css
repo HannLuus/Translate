@@ -3460,25 +3460,78 @@
   cursor: pointer;
 }
 
-.app__btn--my-voice {
+.app__my-voice-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 0.45rem;
-  font-weight: 600;
   min-height: 44px;
+  padding: 0.25rem 0.55rem 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #99f6e4;
+  background: #f0fdfa;
+  color: #115e59;
+  font-weight: 600;
+  font-size: 0.86rem;
 }
 
-.app__btn--my-voice-on {
+.app__my-voice-pill--paused {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.app__my-voice-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex: 0 0 auto;
+}
+
+.app__my-voice-dot--on {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+}
+
+.app__my-voice-label {
+  white-space: nowrap;
+}
+
+.app__my-voice-bar {
+  width: 52px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ccfbf1;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.app__my-voice-pill--paused .app__my-voice-bar {
+  background: #e2e8f0;
+}
+
+.app__my-voice-bar-fill {
+  display: block;
+  height: 100%;
   background: #0f766e;
-  color: #ffffff;
-  border: 1px solid #0d9488;
+  width: 0;
 }
 
-.app__btn--my-voice-off {
-  background: #dc2626;
-  color: #ffffff;
-  border: 1px solid #b91c1c;
+.app__my-voice-pause {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.2rem 0.35rem;
+  min-height: 36px;
+}
+
+.app__my-voice-diag {
+  margin: 0 0 0.55rem;
+  font-size: 0.82rem;
+  color: #334155;
 }
 
 .app__self-voice-hint {

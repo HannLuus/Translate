@@ -676,6 +676,15 @@ export const en = {
   peopleMerge: 'Merge duplicates',
   peopleMergeKeep: 'Keep this person',
   peopleMergeDrop: 'Merge this person in',
+
+  offlineBanner: 'Connection lost. Your audio is being kept safe and will be translated when the internet is back. {min} min waiting.',
+  onlineCatchingUp: 'Back online — catching up…',
+  reconnectTeams: 'Reconnect — choose the Teams tab again',
+  continueMeetingAsk: 'Continue "{subject}"?',
+  continueMeetingYes: 'Continue it',
+  continueMeetingNew: 'Start a new meeting',
+  continueThisMeeting: 'Continue',
+  helpInternetDrop: 'If the internet drops: your audio is kept. If Teams ends, rejoin with the same link, then tap Reconnect here.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

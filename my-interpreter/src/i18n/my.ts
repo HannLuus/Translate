@@ -827,4 +827,21 @@ export const my: TranslationDict = {
   peopleMergeKeep: 'ဤသူကို ထားမည်',
   // REVIEW: Thuzar (task 18)
   peopleMergeDrop: 'ဤသူကို ပေါင်းထည့်မည်',
+
+  // REVIEW: Thuzar (task 21)
+  offlineBanner: 'အင်တာနက် ပြတ်သွားသည်။ အသံကို သိမ်းထားသည်။ အင်တာနက် ပြန်ရရင် ဘာသာပြန်မည်။ {min} မိနစ် စောင့်နေသည်။',
+  // REVIEW: Thuzar (task 21)
+  onlineCatchingUp: 'အင်တာနက် ပြန်ရပြီ — လိုက်လုပ်နေသည်…',
+  // REVIEW: Thuzar (task 21)
+  reconnectTeams: 'ပြန်ချိတ်မည် — Teams tab ကို ထပ်ရွေးပါ',
+  // REVIEW: Thuzar (task 21)
+  continueMeetingAsk: '"{subject}" ကို ဆက်မလား။',
+  // REVIEW: Thuzar (task 21)
+  continueMeetingYes: 'ဆက်မည်',
+  // REVIEW: Thuzar (task 21)
+  continueMeetingNew: 'အစည်းအဝေး အသစ် စမည်',
+  // REVIEW: Thuzar (task 21)
+  continueThisMeeting: 'ဆက်မည်',
+  // REVIEW: Thuzar (task 21)
+  helpInternetDrop: 'အင်တာနက် ပြတ်ရင် အသံကို သိမ်းထားသည်။ Teams ပိတ်ရင် လင့်ခ်အဟောင်းနဲ့ ပြန်ဝင်ပြီး ဤနေရာတွင် ပြန်ချိတ်မည် ကို နှိပ်ပါ။',
 } as const;

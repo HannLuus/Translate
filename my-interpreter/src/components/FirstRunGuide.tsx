@@ -191,6 +191,9 @@ export function FirstRunGuide({ onSelectMode, onStartPrepTutorial, onClose }: Fi
                 🎧 {t('headphoneRecommendation')}
               </p>
             )}
+            <p className="guide-headphone-tip" role="note" data-testid="help-internet-drop">
+              {t('helpInternetDrop')}
+            </p>
 
             <div className="guide-modal__footer">
               <button

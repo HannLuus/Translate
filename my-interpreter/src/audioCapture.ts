@@ -112,7 +112,18 @@ export async function getCaptureStream(mode: CaptureMode): Promise<MediaStream> 
     throw new Error('Upload recording mode does not use live capture. Choose a file and Start.');
   }
   if (mode === 'desktop') {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    // A web page may not tick "Share tab audio" itself (browser security rule), so steer Chrome instead:
+    // open the picker on the Tab list, ask for audio (the Teams desktop app still works via Entire screen + system audio),
+    // and keep this app's own tab out of the list. Unknown keys are ignored by browsers that lack them.
+    const constraints = {
+      video: { displaySurface: 'browser' },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      systemAudio: 'include',
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'include',
+      preferCurrentTab: false,
+    } as unknown as DisplayMediaStreamOptions;
+    const stream = await navigator.mediaDevices.getDisplayMedia(constraints);
     if (stream.getAudioTracks().length === 0) {
       stream.getTracks().forEach((t) => t.stop());
       throw new Error(DESKTOP_NO_AUDIO_MESSAGE);

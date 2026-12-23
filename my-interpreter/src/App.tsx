@@ -41,7 +41,15 @@ import { detectDevice, isTabAudioMode } from './lib/deviceDetect';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { InviteAddressesModal } from './components/InviteAddressesModal';
 import { InviteHelpModal } from './components/InviteHelpModal';
-import { MeetingSetupWizard, applyCalendarToProfile, type WizardKind } from './components/MeetingSetupWizard';
+import { MeetingSetupWizard, applyCalendarToProfile, saveImportedPeopleToDirectory, type WizardKind } from './components/MeetingSetupWizard';
+import { PeopleManager } from './components/PeopleManager';
+import {
+  addPeopleToMeeting,
+  applySelectedPeopleToProfile,
+  selectedPeopleFromProfile,
+  snapshotPeople,
+  touchLastUsed,
+} from './lib/peopleDirectory';
 import {
   ATTENDEES_JUST_ME_PREF,
   BRIEFING_NOTHING_PREF,
@@ -109,6 +117,7 @@ import type {
   TranslationSegment,
   MeetingMinutesResult,
   GlossaryEntry,
+  PersonRecord,
   ScenarioProfile,
   SegmentJob,
 } from './types';
@@ -185,6 +194,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [nothingSpecial, setNothingSpecial] = useState(false);
   const [justMe, setJustMe] = useState(false);
   const [meetingSetupComplete, setMeetingSetupComplete] = useState(false);
+  const [peopleDirectory, setPeopleDirectory] = useState<PersonRecord[]>([]);
+  const [permanentGlossary, setPermanentGlossary] = useState<GlossaryEntry[]>([]);
+  const [showPeopleManager, setShowPeopleManager] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -396,6 +408,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     return p;
   }, [pushErrorLog]);
 
+  const peopleSnapshotRef = useRef<{ ids: string[]; people: ReturnType<typeof snapshotPeople> } | null>(null);
+
   const persistSavedMeeting = useCallback(
     async (patch: Parameters<typeof updateSavedMeeting>[1]) => {
       const id = await ensureSavedMeetingId();
@@ -403,6 +417,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       try {
         await updateSavedMeeting(id, {
           recording_seconds_used: recordingSecondsUsedRef.current,
+          people_snapshot: peopleSnapshotRef.current,
           ...patch,
         });
       } catch (e) {
@@ -441,6 +456,13 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [activeProfileId, setActiveProfileId] = useState<string>('profile-default');
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
+  useEffect(() => {
+    const selected = selectedPeopleFromProfile(activeProfile, peopleDirectory);
+    peopleSnapshotRef.current = {
+      ids: selected.map((p) => p.id),
+      people: snapshotPeople(selected),
+    };
+  }, [activeProfile, peopleDirectory]);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const appVersionLabel = getAppVersionLabel();
   const appBuildTime = getAppBuildTime();
@@ -666,6 +688,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         setProfiles(ws.scenario_profiles);
         setActiveProfileId(ws.active_scenario_id ?? ws.scenario_profiles[0]?.id ?? 'profile-default');
         setUseGlossaryAndBriefing(ws.use_glossary_briefing);
+        setPeopleDirectory(ws.people_directory ?? []);
+        setPermanentGlossary(ws.permanent_glossary ?? []);
         const fromProfile = readBusinessBackground(ws.scenario_profiles[0]);
         const fromPref = readUserPref(uid, BUSINESS_DESC_PREF) ?? '';
         setBusinessText(fromProfile || fromPref);
@@ -689,12 +713,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         scenario_profiles: withBusinessBackground(profiles, businessText),
         active_scenario_id: activeProfileId,
         use_glossary_briefing: useGlossaryAndBriefing,
+        people_directory: peopleDirectory,
+        permanent_glossary: permanentGlossary,
       }).catch((e) => {
         pushErrorLog('warn', `Could not save scenario profiles: ${e instanceof Error ? e.message : String(e)}`);
       });
     }, 800);
     return () => clearTimeout(t);
-  }, [user?.id, workspaceReady, profiles, activeProfileId, useGlossaryAndBriefing, businessText, pushErrorLog]);
+  }, [user?.id, workspaceReady, profiles, activeProfileId, useGlossaryAndBriefing, businessText, peopleDirectory, permanentGlossary, pushErrorLog]);
 
   const minutesOnlySession = isMinutesOnlyMode(mode, uploadMinutesOnly);
 
@@ -1152,7 +1178,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     const combinedContext = buildMeetingContext({
       useGlossaryAndBriefing,
       glossary: activeProfile.glossary,
+      permanentGlossary,
       directory: activeProfile.directory,
+      selectedPeople: selectedPeopleFromProfile(activeProfile, peopleDirectory),
       briefing: activeProfile.briefing,
       businessBackground: businessText,
       glossaryToText: glossaryEntriesToText,
@@ -1728,7 +1756,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           const selfContext = buildMeetingContext({
             useGlossaryAndBriefing,
             glossary: activeProfile.glossary,
+            permanentGlossary,
             directory: activeProfile.directory,
+            selectedPeople: selectedPeopleFromProfile(activeProfile, peopleDirectory),
             briefing: activeProfile.briefing,
             businessBackground: businessText,
             glossaryToText: glossaryEntriesToText,
@@ -1977,6 +2007,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 if (mode === 'translate_document') setMode('desktop');
                 openMeetingWizard({ businessOnly: true });
               }}
+              onPeople={() => setShowPeopleManager(true)}
               onHelp={() => setShowFirstRunGuide(true)}
               onDeviceCheck={() => setShowDeviceCheck(true)}
               onChangePassword={() => setShowChangePassword(true)}
@@ -2124,6 +2155,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 modalOpen={prepModalOpen}
                 onModalOpenChange={setPrepModalOpen}
                 setupComplete={mode !== 'desktop' || meetingSetupComplete}
+                glossaryCount={permanentGlossary.length + (activeProfile.glossary?.length ?? 0)}
                 onEditMeetingDetails={() => openMeetingWizard({ step: 1 })}
               />
             )}
@@ -2521,7 +2553,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   const combinedContext = buildMeetingContext({
                     useGlossaryAndBriefing,
                     glossary: activeProfile.glossary,
+                    permanentGlossary,
                     directory: activeProfile.directory,
+                    selectedPeople: selectedPeopleFromProfile(activeProfile, peopleDirectory),
                     briefing: activeProfile.briefing,
                     businessBackground: businessText,
                     glossaryToText: glossaryEntriesToText,
@@ -2766,8 +2800,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           <SavedMeetingsPanel
             onClose={() => setShowSavedMeetings(false)}
             userEmail={user?.email ?? null}
-            attendeeContacts={(activeProfile.directory ?? [])
-              .filter((d) => d.category === 'person' && d.email?.trim())
+            attendeeContacts={selectedPeopleFromProfile(activeProfile, peopleDirectory)
+              .filter((d) => d.email?.trim())
               .map((d) => ({ name: d.name, email: d.email!.trim() }))}
           />
         </div>
@@ -2863,6 +2897,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           nothingSpecial={nothingSpecial}
           justMe={justMe}
           skipWarned={skipWarned}
+          peopleDirectory={peopleDirectory}
+          permanentGlossary={permanentGlossary}
           onBusinessTextChange={(value) => {
             const next = clampBusinessText(value);
             setBusinessText(next);
@@ -2875,13 +2911,13 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             );
           }}
           onGlossaryChange={(glossary) => {
-            setProfiles((prev) =>
-              prev.map((p) => (p.id === activeProfile.id ? { ...p, glossary } : p)),
-            );
+            setPermanentGlossary(glossary);
           }}
-          onDirectoryChange={(directory) => {
+          onPeopleDirectoryChange={setPeopleDirectory}
+          onSelectedPeopleChange={(people) => {
+            setPeopleDirectory((prev) => touchLastUsed(prev, people.map((p) => p.id)));
             setProfiles((prev) =>
-              prev.map((p) => (p.id === activeProfile.id ? { ...p, directory } : p)),
+              prev.map((p) => (p.id === activeProfile.id ? applySelectedPeopleToProfile(p, people) : p)),
             );
           }}
           onNothingSpecialChange={(value) => {
@@ -2909,15 +2945,34 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             writeUserPref(user?.id, RECENT_SUBJECTS_PREF, JSON.stringify(nextSubjects));
             setMeetingSetupComplete(true);
             writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '1');
+            const selected = selectedPeopleFromProfile(activeProfile, peopleDirectory);
+            setPeopleDirectory((prev) => touchLastUsed(prev, selected.map((p) => p.id)));
           }}
           onClose={() => setPrepModalOpen(false)}
           onCalendarApply={(res: CalendarImportResult) => {
             const applied = applyCalendarToProfile(activeProfile, res);
-            setProfiles((prev) => prev.map((p) => (p.id === activeProfile.id ? applied.profile : p)));
+            const imported = saveImportedPeopleToDirectory(peopleDirectory, res.people);
+            const selected = addPeopleToMeeting(
+              selectedPeopleFromProfile(applied.profile, imported.directory),
+              imported.selected,
+            );
+            setPeopleDirectory(touchLastUsed(imported.directory, selected.map((p) => p.id)));
+            setProfiles((prev) =>
+              prev.map((p) =>
+                p.id === activeProfile.id ? applySelectedPeopleToProfile(applied.profile, selected) : p,
+              ),
+            );
             if (applied.title) setMeetingTitle(applied.title);
             if (applied.profile.briefing.trim()) setNothingSpecial(false);
             setJustMe(false);
           }}
+        />
+      )}
+      {showPeopleManager && (
+        <PeopleManager
+          people={peopleDirectory}
+          onChange={setPeopleDirectory}
+          onClose={() => setShowPeopleManager(false)}
         />
       )}
       <footer className="app__brand-footer">

@@ -221,6 +221,25 @@ export function dedupeAndMergeDirectory(
       continue;
     }
 
+    const nameKey = inc.name.trim().toLowerCase();
+    if (nameKey && inc.category === 'person') {
+      const nameIdx = result.findIndex(
+        (r) => r.category === 'person' && r.name.trim().toLowerCase() === nameKey,
+      );
+      if (nameIdx >= 0) {
+        const prev = result[nameIdx];
+        result[nameIdx] = {
+          ...prev,
+          name: prev.name.trim() ? prev.name : inc.name,
+          notes: prev.notes?.trim() ? prev.notes : inc.notes,
+          burmeseName: prev.burmeseName?.trim() ? prev.burmeseName : inc.burmeseName,
+          email: prev.email || inc.email,
+        };
+        if (em) byEmail.set(em, nameIdx);
+        continue;
+      }
+    }
+
     // Also avoid duplicate "Companies in this meeting: ..." place lines
     if (
       inc.category === 'place' &&

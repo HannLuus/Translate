@@ -756,4 +756,57 @@ export const my: TranslationDict = {
   roomModeTip: 'ဖုန်းကို စပီကာဖွင့်ပါ၊ သို့မဟုတ် စကားပြောသူများအနီး ထိုင်ပါ။ ဘာသာပြန်ချက်သည် ၁ မိနစ်ခန့် နောက်ကျပါသည်။',
   // REVIEW: Thuzar (task 17)
   minutesModeHint: 'အသံဖမ်းရန် Start နှိပ်ပါ။ အစည်းအဝေးပြီးလျှင် Stop နှိပ်ပါ။',
+
+  // REVIEW: Thuzar (task 18)
+  peopleMenu: 'လူများ',
+  // REVIEW: Thuzar (task 18)
+  peopleComboLabel: 'လူတစ်ဦး ရှာရန်',
+  // REVIEW: Thuzar (task 18)
+  peopleComboPlaceholder: 'အမည်၊ ရာထူး သို့မဟုတ် ဌာန စရိုက်ပါ',
+  // REVIEW: Thuzar (task 18)
+  peopleAddAsNew: "'{name}' ကို လူသစ်အဖြစ် ထည့်မည်",
+  // REVIEW: Thuzar (task 18)
+  peopleAddGroup: 'အုပ်စု ထည့်ရန်',
+  // REVIEW: Thuzar (task 18)
+  peopleAddGroupPick: 'အုပ်စု ရွေးပါ',
+  // REVIEW: Thuzar (task 18)
+  peopleGroupCount: '{group} ({count})',
+  // REVIEW: Thuzar (task 18)
+  peopleNewPerson: 'လူသစ်',
+  // REVIEW: Thuzar (task 18)
+  peopleName: 'အမည်',
+  // REVIEW: Thuzar (task 18)
+  peoplePosition: 'ရာထူး',
+  // REVIEW: Thuzar (task 18)
+  peopleBurmeseOptional: 'မြန်မာစာလုံးပေါင်း (မထည့်လည်း ရသည်)',
+  // REVIEW: Thuzar (task 18)
+  peopleDepartment: 'ဌာန',
+  // REVIEW: Thuzar (task 18)
+  peopleNameRequired: 'အမည် လိုအပ်ပါသည်။',
+  // REVIEW: Thuzar (task 18)
+  peoplePositionRequired: 'ရာထူး လိုအပ်ပါသည်။',
+  // REVIEW: Thuzar (task 18)
+  peopleNeedsPosition: 'ရာထူး ထည့်ရန် လိုသည်',
+  // REVIEW: Thuzar (task 18)
+  peoplePleaseAddPosition: 'ရာထူး ထည့်ပေးပါ',
+  // REVIEW: Thuzar (task 18)
+  peopleAddPosition: 'ရာထူး ထည့်မည်',
+  // REVIEW: Thuzar (task 18)
+  peopleRemoveFromMeeting: 'ဤအစည်းအဝေးမှ ဖယ်မည်',
+  // REVIEW: Thuzar (task 18)
+  peopleSearch: 'လူများ ရှာရန်',
+  // REVIEW: Thuzar (task 18)
+  peopleLastUsed: 'နောက်ဆုံး သုံးခဲ့သည်: {date}',
+  // REVIEW: Thuzar (task 18)
+  peopleNeverUsed: 'မသုံးရသေး',
+  // REVIEW: Thuzar (task 18)
+  peopleOutOfDate: 'ဟောင်းနေပြီလား။',
+  // REVIEW: Thuzar (task 18)
+  peopleDeleteConfirm: '{name} ကို လူစာရင်းမှ ဖျက်မလား။',
+  // REVIEW: Thuzar (task 18)
+  peopleMerge: 'ထပ်နေသူများ ပေါင်းမည်',
+  // REVIEW: Thuzar (task 18)
+  peopleMergeKeep: 'ဤသူကို ထားမည်',
+  // REVIEW: Thuzar (task 18)
+  peopleMergeDrop: 'ဤသူကို ပေါင်းထည့်မည်',
 } as const;

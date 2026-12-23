@@ -12,6 +12,7 @@ import {
   Mic,
   MoreHorizontal,
   ShieldCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { LanguageSwitch, useI18n } from '../i18n';
@@ -27,6 +28,7 @@ export interface AppMenuProps {
   onPurchases: () => void;
   onSavedMeetings: () => void;
   onPrepareMeeting: () => void;
+  onPeople: () => void;
   onHelp: () => void;
   onDeviceCheck: () => void;
   onChangePassword: () => void;
@@ -47,6 +49,7 @@ export function AppMenu({
   onPurchases,
   onSavedMeetings,
   onPrepareMeeting,
+  onPeople,
   onHelp,
   onDeviceCheck,
   onChangePassword,
@@ -291,6 +294,15 @@ export function AppMenu({
                 >
                   <BookOpen size={18} aria-hidden />
                   <span>{t('prepTutReopenBtn')}</span>
+                </button>
+                <button
+                  type="button"
+                  className="app-menu__item"
+                  data-testid="menu-people"
+                  onClick={() => closeAndRun(onPeople)}
+                >
+                  <Users size={18} aria-hidden />
+                  <span>{t('peopleMenu')}</span>
                 </button>
               </div>
 

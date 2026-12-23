@@ -5080,6 +5080,100 @@
   font-size: 1rem;
 }
 
+.people-combo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.people-combo__suggest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.people-combo__suggest button {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: #fff;
+  padding: 0.5rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.people-combo__suggest button:hover {
+  background: #eef2ff;
+}
+
+.people-combo__error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+
+.people-combo__new,
+.people-combo__needs,
+.people-manager__merge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.people-chip {
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font: inherit;
+  font-size: 0.8rem;
+  max-width: 9rem;
+}
+
+.people-combo__selected,
+.people-manager__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.people-manager {
+  width: min(560px, 94vw);
+  max-height: min(640px, 88vh);
+  overflow: auto;
+  background: #fff;
+  color: #111827;
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.people-manager__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.people-manager__head h2,
+.people-manager__group h3,
+.people-manager__merge h3 {
+  margin: 0;
+}
+
+.people-manager__actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
 @media (max-width: 400px) {
   .app {
     padding-left: 0.6rem;

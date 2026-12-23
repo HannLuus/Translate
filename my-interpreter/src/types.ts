@@ -85,6 +85,29 @@ export type DirectoryEntry = {
   active: boolean;
 };
 
+/** Account-level person, reused across meetings. */
+export type PersonRecord = {
+  id: string;
+  name: string;
+  position: string;
+  department: string;
+  departmentManual?: boolean;
+  group?: string;
+  burmeseName?: string;
+  email?: string;
+  company?: string;
+  active?: boolean;
+  lastUsedAt: number;
+  createdAt: number;
+};
+
+export type SelectedPersonSnapshot = {
+  id: string;
+  name: string;
+  position: string;
+  department: string;
+};
+
 export interface ScenarioProfile {
   id: string;
   name: string;
@@ -93,6 +116,10 @@ export interface ScenarioProfile {
   directory?: DirectoryEntry[];
   joinUrl?: string;
   createdAt: number;
+  /** People chosen for this meeting (account directory ids). */
+  selectedPersonIds?: string[];
+  /** Name/position/department snapshot so old meetings still open if a person later changes. */
+  selectedPeople?: SelectedPersonSnapshot[];
 }
 
 export type SpeakerRole = 'them' | 'you';

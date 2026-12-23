@@ -1,4 +1,13 @@
-import type { CaptureMode, DirectoryEntry, GlossaryEntry, ScenarioProfile } from '../types';
+import type {
+  CaptureMode,
+  DirectoryEntry,
+  GlossaryEntry,
+  PersonRecord,
+  ScenarioProfile,
+  SelectedPersonSnapshot,
+} from '../types';
+import { mergeGlossaryByTerm } from './peopleDirectory';
+import { peopleToContextText } from './directoryFormat';
 
 export const DEFAULT_CAPTURE_MODE: CaptureMode = 'desktop';
 export const MODE_STORAGE_KEY = 'interpreter-capture-mode';
@@ -71,6 +80,14 @@ export function isStep3Complete(directory: DirectoryEntry[] | undefined, justMe:
   return (directory ?? []).some((d) => d.active && d.name.trim());
 }
 
+export function isStep3PeopleComplete(
+  selected: Array<PersonRecord | SelectedPersonSnapshot> | undefined,
+  justMe: boolean,
+): boolean {
+  if (justMe) return true;
+  return (selected ?? []).some((p) => p.name.trim());
+}
+
 export function parseRecentSubjects(raw: string | null): string[] {
   if (!raw) return [];
   try {
@@ -101,22 +118,36 @@ export function withBusinessBackground(
   return profiles.map((p) => ({ ...p, businessBackground }) as ScenarioProfile);
 }
 
+export function mergeMeetingGlossaries(
+  permanent: GlossaryEntry[] | undefined,
+  perMeeting: GlossaryEntry[] | undefined,
+): GlossaryEntry[] {
+  return mergeGlossaryByTerm(permanent ?? [], perMeeting ?? []);
+}
+
 export function buildMeetingContext(opts: {
   useGlossaryAndBriefing: boolean;
   glossary: GlossaryEntry[];
+  permanentGlossary?: GlossaryEntry[];
   directory?: DirectoryEntry[];
+  selectedPeople?: Array<PersonRecord | SelectedPersonSnapshot>;
   briefing: string;
   businessBackground: string;
   glossaryToText: (entries: GlossaryEntry[]) => string;
   directoryToText: (entries: DirectoryEntry[] | undefined) => string;
 }): string {
   if (!opts.useGlossaryAndBriefing) return '';
+  const glossary = mergeMeetingGlossaries(opts.permanentGlossary, opts.glossary);
+  const peopleText =
+    opts.selectedPeople && opts.selectedPeople.length > 0
+      ? peopleToContextText(opts.selectedPeople)
+      : opts.directoryToText(opts.directory);
   return [
     opts.businessBackground.trim()
       ? `Business background:\n${opts.businessBackground.trim()}`
       : '',
-    opts.glossaryToText(opts.glossary),
-    opts.directoryToText(opts.directory),
+    opts.glossaryToText(glossary),
+    peopleText,
     opts.briefing.trim(),
   ]
     .filter(Boolean)

@@ -1199,7 +1199,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
       try {
         const wantTts =
-          playTtsEnabledRef.current && job.sessionGen !== uploadSessionGenRef.current;
+          playTtsEnabledRef.current && listenModeRef.current !== 'bot' && job.sessionGen !== uploadSessionGenRef.current;
         const result = await interpretSegment(
           job.pcm,
           combinedContext || undefined,
@@ -3088,7 +3088,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </p>
             )}
 
-            {mode === 'desktop' && (
+            {mode === 'desktop' && listenMode !== 'bot' && (
               <label className="app__tts-toggle app__tts-toggle--interpret">
                 <input
                   type="checkbox"

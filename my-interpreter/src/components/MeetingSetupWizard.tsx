@@ -14,9 +14,8 @@ import { InviteHelpContent } from './InviteHelpModal';
 import { PeopleCombo } from './PeopleCombo';
 import { WhyPrepareCard } from './PrepTutorial';
 import { WizardShell } from './WizardShell';
-import { ListenChoice } from './ListenChoice';
 import { dedupeAndMergeDirectory } from '../lib/burmeseNames';
-import { isAllowedMeetingUrl, type ListenMode } from '../lib/botMeeting';
+import type { ListenMode } from '../lib/botMeeting';
 
 export type WizardKind = 'business' | 'meeting';
 
@@ -87,11 +86,6 @@ export function MeetingSetupWizard({
   onMeetingDone,
   onClose,
   onCalendarApply,
-  listenMode = 'bot',
-  isOwner = false,
-  meetingLink = '',
-  onListenModeChange,
-  onMeetingLinkChange,
 }: MeetingSetupWizardProps) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<'business' | 1 | 2 | 3>(
@@ -173,7 +167,6 @@ export function MeetingSetupWizard({
     disabled ||
     (phase === 'business' && !isStep0Complete(businessText, false)) ||
     (phase === 1 && !isStep1Complete(meetingTitle)) ||
-    (phase === 1 && listenMode === 'bot' && !isAllowedMeetingUrl(meetingLink)) ||
     (phase === 2 && !isStep2Complete(profile.briefing, nothingSpecial)) ||
     (phase === 3 && !isStep3PeopleComplete(selected, justMe));
 
@@ -374,16 +367,6 @@ export function MeetingSetupWizard({
                 </button>
               ))}
             </div>
-          )}
-          {onListenModeChange && onMeetingLinkChange && (
-            <ListenChoice
-              allowShare={isOwner}
-              mode={listenMode}
-              link={meetingLink}
-              disabled={disabled}
-              onModeChange={onListenModeChange}
-              onLinkChange={onMeetingLinkChange}
-            />
           )}
         </div>
       )}

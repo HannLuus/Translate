@@ -59,10 +59,10 @@ describe('Task 22 — meeting bot', () => {
     expect(en.botLobby).toContain('Myanmar Meeting Assistant');
   });
 
-  it('puts the listen choice on the first online-meeting wizard step', () => {
-    const src = readFileSync(new URL('../components/MeetingSetupWizard.tsx', import.meta.url), 'utf8');
-    const step1 = src.slice(src.indexOf('data-testid="wizard-step-1"'), src.indexOf('data-testid="wizard-step-2"'));
-    expect(step1).toContain('<ListenChoice');
-    expect(step1).toContain('onListenModeChange');
+  it('the meeting link field is in ONE place only (next to Start), never in the setup steps', () => {
+    const wizard = readFileSync(new URL('../components/MeetingSetupWizard.tsx', import.meta.url), 'utf8');
+    expect(wizard).not.toContain('<ListenChoice');
+    const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+    expect(app.match(/<ListenChoice/g)?.length).toBe(1);
   });
 });

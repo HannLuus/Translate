@@ -22,6 +22,7 @@ export function getActionItemRows(result: MeetingMinutesResult | null | undefine
 export function buildMinutesSpeechText(result: MeetingMinutesResult): string {
   const numbered = (items: string[]) => items.map((p, i) => `${i + 1}. ${p}`).join(' ');
   const parts: string[] = ['Meeting minutes.'];
+  if (result.attendanceBlock?.trim()) parts.push(result.attendanceBlock.trim());
   if (result.executiveSummary.trim()) parts.push(`Executive summary. ${result.executiveSummary.trim()}`);
   if (result.keyPoints?.length) parts.push(`Key points. ${numbered(result.keyPoints)}`);
   if (result.decisions.length) parts.push(`Decisions. ${numbered(result.decisions)}`);
@@ -37,6 +38,7 @@ export function formatMinutesDownload(result: MeetingMinutesResult): string {
     'MEETING MINUTES',
     `Generated: ${new Date().toISOString()}`,
     '',
+    ...(result.attendanceBlock?.trim() ? [result.attendanceBlock.trim(), ''] : []),
     '## Executive summary',
     result.executiveSummary || '(none)',
     '',

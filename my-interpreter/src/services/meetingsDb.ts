@@ -15,6 +15,7 @@ export type SavedMeetingRow = {
   people_snapshot?: {
     ids: string[];
     people: SelectedPersonSnapshot[];
+    attendanceBlock?: string;
   } | null;
   sessions?: MeetingSession[] | null;
 };
@@ -22,6 +23,7 @@ export type SavedMeetingRow = {
 export type PeopleSnapshot = {
   ids: string[];
   people: SelectedPersonSnapshot[];
+  attendanceBlock?: string;
 };
 
 const SELECT_FULL =

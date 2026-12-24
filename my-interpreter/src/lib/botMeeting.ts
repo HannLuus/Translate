@@ -28,9 +28,21 @@ export function botFailureNeedsShare(detail: string): boolean {
   return /does not allow bots/i.test(detail);
 }
 
+export type BotAttendeePayload = {
+  participantId: number;
+  name: string;
+  isHost: boolean;
+  joinedAt: string | null;
+  leftAt: string | null;
+  matchedPersonId: string | null;
+  position: string | null;
+  displayName?: string;
+};
+
 export type BotStatusPayload = {
   status: string;
   statusDetail: string;
   segments: Array<{ idx: number; speaker: string; burmese: string; english: string }>;
+  attendees?: BotAttendeePayload[];
   secondsBilled: number;
 };

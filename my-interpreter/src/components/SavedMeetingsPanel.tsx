@@ -423,6 +423,11 @@ export function SavedMeetingsPanel({
 
             {minutes && (
               <div className="saved-meetings__minutes">
+                {(minutes.attendanceBlock || selected?.people_snapshot?.attendanceBlock) && (
+                  <p className="app__clean-summary" data-testid="saved-minutes-attendance">
+                    {minutes.attendanceBlock || selected?.people_snapshot?.attendanceBlock}
+                  </p>
+                )}
                 <div className="app__clean-summary-wrap">
                   <label className="app__clean-label">Summary</label>
                   <p className="app__clean-summary">{minutes.executiveSummary || '(No summary)'}</p>

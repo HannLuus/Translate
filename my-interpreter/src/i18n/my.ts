@@ -877,4 +877,12 @@ export const my: TranslationDict = {
   botUseShareInstead: 'မျက်နှာပြင် မျှဝေခြင်းကို သုံးမည်',
   // REVIEW: Thuzar (task 22)
   botStop: 'ရပ်မည်',
+  // REVIEW: Thuzar (task 23)
+  botInMeeting: 'အစည်းအဝေးတွင် ({count})',
+  // REVIEW: Thuzar (task 23)
+  botNewPerson: 'လူသစ်: {name} — အမည်နှင့် ရာထူး ထည့်မလား။',
+  // REVIEW: Thuzar (task 23)
+  botDismissPerson: 'ပယ်မည်',
+  // REVIEW: Thuzar (task 23)
+  botTwoOnOneDevice: 'စက်တစ်လုံးတွင် လူနှစ်ဦးရှိလျှင် အမည်တစ်ခုသာ ပေါ်သည်။',
 } as const;

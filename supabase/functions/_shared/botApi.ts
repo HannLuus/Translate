@@ -15,6 +15,7 @@ import {
   type BotMeetingStatus,
   type BotSegmentRow,
 } from './botMeetings.ts';
+import { matchAttendees, type DirectoryPerson } from './botAttendees.ts';
 
 const JSON_HEADERS = { ...corsHeaders, 'Content-Type': 'application/json' };
 
@@ -174,7 +175,12 @@ export async function handleBotStart(req: Request, deps: BotApiDeps = defaultBot
           {
             type: 'websocket',
             url: relayWebsocketUrl(wsBase, token),
-            events: ['audio_separate_raw.data'],
+            events: [
+              'audio_separate_raw.data',
+              'participant_events.join',
+              'participant_events.leave',
+              'participant_events.update',
+            ],
           },
         ],
       },
@@ -323,13 +329,41 @@ export async function handleBotStatus(req: Request, deps: BotApiDeps = defaultBo
   );
   const segments = segRes.ok ? ((await segRes.json()) as BotSegmentRow[]) : [];
 
+  let attendees: ReturnType<typeof matchAttendees> = [];
+  try {
+    const attRes = await deps.rest(
+      `bot_attendees?bot_meeting_id=eq.${encodeURIComponent(row.id)}&select=participant_id,name,is_host,joined_at,left_at&order=joined_at.asc`,
+    );
+    const attRows = attRes.ok ? ((await attRes.json()) as Array<Record<string, unknown>>) : [];
+    let directory: DirectoryPerson[] = [];
+    try {
+      const dirRes = await deps.rest(
+        `interpreter_workspace?user_id=eq.${encodeURIComponent(auth.user.id)}&select=people_directory&limit=1`,
+      );
+      if (dirRes.ok) {
+        const dirRows = (await dirRes.json()) as Array<{ people_directory?: DirectoryPerson[] }>;
+        directory = Array.isArray(dirRows[0]?.people_directory) ? dirRows[0]!.people_directory! : [];
+      }
+    } catch {
+      directory = [];
+    }
+    attendees = matchAttendees(attRows, directory);
+  } catch {
+    attendees = [];
+  }
+
   const status = (row.status ?? 'joining') as BotMeetingStatus;
   let statusDetail = row.status_detail ?? '';
   if (status === 'lobby') {
     statusDetail = 'The bot is waiting in the lobby — please admit "Myanmar Meeting Assistant" in Teams';
   } else if (status === 'recording') {
+    const present = attendees.filter((a) => !a.leftAt).length;
     const n = Number(row.status_detail);
-    const people = Number.isFinite(n) && n > 0 ? n : Math.max(1, new Set(segments.map((s) => s.speaker).filter(Boolean)).size);
+    const people = present > 0
+      ? present
+      : Number.isFinite(n) && n > 0
+        ? n
+        : Math.max(1, new Set(segments.map((s) => s.speaker).filter(Boolean)).size);
     statusDetail = `Listening — ${people} ${people === 1 ? 'person' : 'people'}`;
   } else if (status === 'joining' || status === 'creating') {
     statusDetail = 'Sending the bot…';
@@ -343,6 +377,16 @@ export async function handleBotStatus(req: Request, deps: BotApiDeps = defaultBo
       speaker: s.speaker || 'Participant',
       burmese: s.burmese ?? '',
       english: s.english ?? '',
+    })),
+    attendees: attendees.map((a) => ({
+      participantId: a.participantId,
+      name: a.name,
+      isHost: a.isHost,
+      joinedAt: a.joinedAt,
+      leftAt: a.leftAt,
+      matchedPersonId: a.matchedPersonId,
+      position: a.position,
+      displayName: a.displayName,
     })),
     secondsBilled: row.billed_seconds ?? 0,
   });

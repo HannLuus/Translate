@@ -399,6 +399,7 @@ export async function generateMeetingMinutes(
   transcript: string,
   meetingContext?: string | null,
   segments?: TranscriptSegmentInput[],
+  attendanceBlock?: string,
 ): Promise<MeetingMinutesResult> {
   const headers = await authHeaders({ 'Content-Type': 'application/json' });
   const res = await fetchWithTimeout(
@@ -410,6 +411,7 @@ export async function generateMeetingMinutes(
         transcript,
         meetingContext: meetingContext ?? null,
         segments: segments ?? null,
+        attendanceBlock: attendanceBlock ?? null,
       }),
     },
     FETCH_TIMEOUT_MS.meetingMinutes,
@@ -483,6 +485,7 @@ export function normalizeMinutes(data: Partial<MeetingMinutesResult>): MeetingMi
     cleanedTranscript: chronologicalRecord,
     summary: executiveSummary,
     keyPoints,
+    attendanceBlock: typeof data.attendanceBlock === 'string' ? data.attendanceBlock.trim() : undefined,
   };
 }
 

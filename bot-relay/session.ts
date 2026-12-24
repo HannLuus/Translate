@@ -7,6 +7,14 @@ import {
 } from '../supabase/functions/_shared/botMeetings.ts';
 import { rest } from '../supabase/functions/_shared/supabaseAuth.ts';
 import {
+  applyParticipantEvent,
+  attendeeRowFromRecord,
+  attendeesStillInCall,
+  isBotParticipant,
+  type AttendeeRecord,
+  type ParticipantInfo,
+} from '../supabase/functions/_shared/botAttendees.ts';
+import {
   createBillingState,
   finishBilling,
   markInCall,
@@ -42,6 +50,7 @@ export type RelayDeps = {
     burmese: string;
     english: string;
   }) => Promise<void>;
+  upsertAttendee: (row: Record<string, unknown>) => Promise<void>;
   interpret: InterpretFn;
   leaveCall: (recallBotId: string) => Promise<void>;
   getBot: (recallBotId: string) => Promise<{ status_changes?: Array<{ code?: string; sub_code?: string | null }> }>;
@@ -68,6 +77,7 @@ type QueuedUtterance = {
 export type MeetingRuntime = {
   meeting: BotMeetingRow;
   participants: Map<number, ParticipantState>;
+  attendees: Map<number, AttendeeRecord>;
   nextIdx: number;
   inFlight: number;
   queue: QueuedUtterance[];
@@ -87,6 +97,7 @@ export function createMeetingRuntime(meeting: BotMeetingRow): MeetingRuntime {
   return {
     meeting,
     participants: new Map(),
+    attendees: new Map(),
     nextIdx: 1,
     inFlight: 0,
     queue: [],
@@ -134,6 +145,13 @@ export async function defaultRelayDeps(): Promise<RelayDeps> {
       await rest('bot_segments', {
         method: 'POST',
         prefer: 'return=minimal',
+        body: JSON.stringify(row),
+      });
+    },
+    async upsertAttendee(row) {
+      await rest('bot_attendees', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
         body: JSON.stringify(row),
       });
     },
@@ -292,6 +310,81 @@ function enqueueUtterance(
   void drainQueue(runtime, deps);
 }
 
+function persistAttendee(runtime: MeetingRuntime, deps: RelayDeps, row: AttendeeRecord) {
+  void deps.upsertAttendee(attendeeRowFromRecord(runtime.meeting.id, row)).catch(() => {
+    runtime.counts.errors += 1;
+  });
+}
+
+function refreshPeopleCount(runtime: MeetingRuntime, deps: RelayDeps) {
+  const people = attendeesStillInCall(runtime.attendees) || runtime.participants.size;
+  if (runtime.meeting.status !== 'ended' && runtime.meeting.status !== 'failed') {
+    const prevPeople = Number(runtime.meeting.status_detail);
+    runtime.meeting.status = 'recording';
+    if (prevPeople !== people) {
+      runtime.meeting.status_detail = String(people);
+      void deps.patchMeeting(runtime.meeting.id, { status: 'recording', status_detail: String(people) });
+    }
+  }
+}
+
+export function handleParticipantEvent(
+  runtime: MeetingRuntime,
+  deps: RelayDeps,
+  payload: {
+    event?: string;
+    data?: {
+      data?: {
+        timestamp?: { absolute?: string; relative?: number };
+        participant?: ParticipantInfo;
+      };
+    };
+  },
+) {
+  const event = payload.event ?? '';
+  if (
+    event !== 'participant_events.join' &&
+    event !== 'participant_events.leave' &&
+    event !== 'participant_events.update'
+  ) {
+    return;
+  }
+  const inner = payload.data?.data;
+  const row = applyParticipantEvent(
+    runtime.attendees,
+    event,
+    inner?.participant,
+    inner?.timestamp,
+    new Date(deps.now()).toISOString(),
+  );
+  if (!row) return;
+  persistAttendee(runtime, deps, row);
+  refreshPeopleCount(runtime, deps);
+  markInCall(runtime.billing, deps.now());
+}
+
+export function handleRelayEvent(
+  runtime: MeetingRuntime,
+  deps: RelayDeps,
+  payload: {
+    event?: string;
+    data?: {
+      data?: {
+        buffer?: string;
+        timestamp?: { absolute?: string; relative?: number };
+        participant?: ParticipantInfo;
+      };
+    };
+  },
+) {
+  const event = payload.event ?? '';
+  if (event.startsWith('participant_events.')) {
+    handleParticipantEvent(runtime, deps, payload);
+    return;
+  }
+  handleAudioEvent(runtime, deps, payload);
+}
+
 export function handleAudioEvent(
   runtime: MeetingRuntime,
   deps: RelayDeps,
@@ -300,8 +393,8 @@ export function handleAudioEvent(
     data?: {
       data?: {
         buffer?: string;
-        timestamp?: { relative?: number };
-        participant?: { id?: number; name?: string | null };
+        timestamp?: { absolute?: string; relative?: number };
+        participant?: ParticipantInfo;
       };
     };
   },
@@ -310,6 +403,7 @@ export function handleAudioEvent(
   const inner = payload.data?.data;
   const participantId = inner?.participant?.id;
   if (typeof participantId !== 'number') return;
+  if (isBotParticipant(inner?.participant)) return;
   const now = deps.now();
   let part = runtime.participants.get(participantId);
   if (!part) {
@@ -324,15 +418,18 @@ export function handleAudioEvent(
     if (inner?.participant?.name?.trim()) part.name = inner.participant.name.trim();
   }
 
-  const people = runtime.participants.size;
-  if (runtime.meeting.status !== 'ended' && runtime.meeting.status !== 'failed') {
-    const prevPeople = Number(runtime.meeting.status_detail);
-    runtime.meeting.status = 'recording';
-    if (prevPeople !== people) {
-      runtime.meeting.status_detail = String(people);
-      void deps.patchMeeting(runtime.meeting.id, { status: 'recording', status_detail: String(people) });
-    }
+  if (!runtime.attendees.has(participantId) && inner?.participant) {
+    const joined = applyParticipantEvent(
+      runtime.attendees,
+      'participant_events.join',
+      inner.participant,
+      inner.timestamp,
+      new Date(now).toISOString(),
+    );
+    if (joined) persistAttendee(runtime, deps, joined);
   }
+
+  refreshPeopleCount(runtime, deps);
   markInCall(runtime.billing, now);
 
   let pcm: Int16Array;

@@ -69,6 +69,7 @@ Deno.test('relay integration: two participants become two named bot_segments in 
     insertSegment: async (row) => {
       segments.push({ idx: row.idx, speaker: row.speaker, english: row.english });
     },
+    upsertAttendee: async () => {},
     interpret: async (input) => {
       const speakerLine = input.meetingContext.includes('Aye')
         ? 'Aye said the generator is ready.'
@@ -115,6 +116,112 @@ Deno.test('relay integration: two participants become two named bot_segments in 
     assertEquals(segments[0]?.idx, 1);
     assertEquals(segments[1]?.idx, 2);
     void createMeetingRuntime;
+  } finally {
+    await server.close();
+  }
+});
+
+function participantEvent(
+  event: string,
+  participantId: number,
+  name: string,
+  absolute: string,
+  extra: Record<string, unknown> = {},
+) {
+  return JSON.stringify({
+    event,
+    data: {
+      data: {
+        participant: { id: participantId, name, is_host: participantId === 1, platform: 'teams', ...extra },
+        timestamp: { absolute, relative: 0 },
+      },
+      bot: { id: 'bot-1' },
+      recording: { id: 'rec-1' },
+    },
+  });
+}
+
+Deno.test('relay integration: join, speak, leave, rejoin writes one bot_attendees row', async () => {
+  const secret = 'integration-secret-att';
+  const meeting: BotMeetingRow = {
+    id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    user_id: 'user-1',
+    meeting_url: 'https://teams.microsoft.com/l/meetup-join/abc',
+    recall_bot_id: 'bot-1',
+    status: 'recording',
+    status_detail: '0',
+    saved_meeting_id: null,
+    subject: 'Fuel',
+    meeting_context: 'Branch meeting',
+    glossary: null,
+    started_at: new Date().toISOString(),
+    ended_at: null,
+    billed_seconds: 0,
+    created_at: new Date().toISOString(),
+  };
+  const attendees = new Map<string, Record<string, unknown>>();
+  const segments: Array<{ idx: number; speaker: string }> = [];
+  const deps: RelayDeps = {
+    loadMeeting: async (id) => (id === meeting.id ? meeting : null),
+    patchMeeting: async (_id, patch) => {
+      Object.assign(meeting, patch);
+    },
+    insertSegment: async (row) => {
+      segments.push({ idx: row.idx, speaker: row.speaker });
+    },
+    upsertAttendee: async (row) => {
+      const key = `${row.bot_meeting_id}:${row.participant_id}`;
+      attendees.set(key, { ...(attendees.get(key) ?? {}), ...row });
+    },
+    interpret: async () => ({ englishText: 'Aye said the generator is ready.', burmeseText: 'မြန်မာ', fallbackReason: null }),
+    leaveCall: async () => {},
+    getBot: async () => ({ status_changes: [{ code: 'in_call_recording' }] }),
+    charge: async () => ({ remaining: 1000, insufficient: false }),
+    isOwner: async () => true,
+    balance: async () => 1000,
+    now: () => Date.now(),
+  };
+
+  const port = 18792;
+  const server = await startRelay({ hostname: '127.0.0.1', port, secret, deps });
+  try {
+    const token = await signBotRelayToken(secret, meeting.id);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/?t=${encodeURIComponent(token)}`);
+    await new Promise<void>((resolve, reject) => {
+      ws.onopen = () => resolve();
+      ws.onerror = () => reject(new Error('ws failed'));
+    });
+
+    ws.send(participantEvent('participant_events.join', 99, 'Myanmar Meeting Assistant', '2026-12-24T04:00:00.000Z'));
+    ws.send(participantEvent('participant_events.join', 1, 'Aye Chan', '2026-12-24T04:00:00.000Z'));
+    const aye = concat([silence(300), tone(900), silence(1400)]);
+    const frame = 320;
+    for (let i = 0; i < aye.length; i += frame) {
+      ws.send(recallEvent(1, 'Aye Chan', aye.subarray(i, Math.min(aye.length, i + frame)), i / 16000));
+    }
+    await new Promise((r) => setTimeout(r, 80));
+    ws.send(participantEvent('participant_events.leave', 1, 'Aye Chan', '2026-12-24T04:40:00.000Z'));
+    ws.send(participantEvent('participant_events.join', 1, 'Aye Chan', '2026-12-24T04:50:00.000Z'));
+
+    const started = Date.now();
+    while ((segments.length < 1 || attendees.size < 1) && Date.now() - started < 8000) {
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    await new Promise((r) => setTimeout(r, 80));
+    ws.close();
+
+    assertEquals(attendees.size, 1);
+    const row = [...attendees.values()][0]!;
+    assertEquals(row.participant_id, 1);
+    assertEquals(row.name, 'Aye Chan');
+    assertEquals(row.joined_at, '2026-12-24T04:00:00.000Z');
+    assertEquals(row.left_at, null);
+    const visits = row.visits as Array<{ joinedAt: string; leftAt: string | null }>;
+    assertEquals(visits.length, 2);
+    assertEquals(visits[0]?.leftAt, '2026-12-24T04:40:00.000Z');
+    assertEquals(visits[1]?.leftAt, null);
+    assertEquals(segments.length >= 1, true);
+    assertEquals(segments[0]?.speaker, 'Aye Chan');
   } finally {
     await server.close();
   }

@@ -15,12 +15,14 @@ Deno.serve(async (req) => {
       transcript?: unknown;
       meetingContext?: unknown;
       segments?: unknown;
+      attendanceBlock?: unknown;
     };
     try {
       body = (await req.json()) as {
         transcript?: unknown;
         meetingContext?: unknown;
         segments?: unknown;
+        attendanceBlock?: unknown;
       };
     } catch {
       return new Response(
@@ -64,6 +66,15 @@ Deno.serve(async (req) => {
     }
 
     const result = await generateMeetingMinutes(transcript, meetingContext, segments);
+    const attendanceBlock = typeof body.attendanceBlock === 'string' ? body.attendanceBlock.trim() : '';
+    if (attendanceBlock) {
+      const chrono = (result.chronologicalRecord ?? '').trim();
+      if (!chrono.startsWith(attendanceBlock)) {
+        result.chronologicalRecord = chrono ? `${attendanceBlock}\n\n${chrono}` : attendanceBlock;
+      }
+      result.cleanedTranscript = result.chronologicalRecord;
+      (result as { attendanceBlock?: string }).attendanceBlock = attendanceBlock;
+    }
 
     return new Response(JSON.stringify({ ...result, seconds_remaining: billing.secondsRemaining }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

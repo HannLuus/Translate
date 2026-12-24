@@ -3,7 +3,7 @@ import {
   createMeetingRuntime,
   defaultRelayDeps,
   endMeeting,
-  handleAudioEvent,
+  handleRelayEvent,
   onSocketClose,
   onSocketOpen,
   tickMeeting,
@@ -65,7 +65,7 @@ export async function startRelay(options: RelayServerOptions = {}) {
     socket.onmessage = (ev) => {
       try {
         const payload = JSON.parse(String(ev.data));
-        handleAudioEvent(held, deps, payload);
+        handleRelayEvent(held, deps, payload);
       } catch {
         held.counts.errors += 1;
       }

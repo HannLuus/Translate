@@ -68,7 +68,13 @@ export function ConversationView({
                       </div>
                     )}
                     {s.speakerName ? (
-                      <span className="conversation-view__speaker-name">{s.speakerName}: </span>
+                      <span className="conversation-view__speaker-name" title={s.speakerPosition || undefined}>
+                        {s.speakerName}
+                        {s.speakerPosition ? (
+                          <span className="conversation-view__speaker-position"> · {s.speakerPosition}</span>
+                        ) : null}
+                        {': '}
+                      </span>
                     ) : null}
                     {showBurmeseArrow ? (
                       <>

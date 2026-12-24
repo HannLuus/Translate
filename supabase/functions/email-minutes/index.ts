@@ -9,9 +9,14 @@ import {
 const defaultDeps: EmailMinutesDeps = {
   requireUser,
   async fetchMeeting(meetingId: string) {
-    const res = await rest(
-      `saved_meetings?id=eq.${encodeURIComponent(meetingId)}&select=id,user_id,title,created_at,minutes,segments&limit=1`,
+    let res = await rest(
+      `saved_meetings?id=eq.${encodeURIComponent(meetingId)}&select=id,user_id,title,created_at,minutes,segments,people_snapshot&limit=1`,
     );
+    if (!res.ok) {
+      res = await rest(
+        `saved_meetings?id=eq.${encodeURIComponent(meetingId)}&select=id,user_id,title,created_at,minutes,segments&limit=1`,
+      );
+    }
     if (!res.ok) throw new Error(`Failed to load meeting (${res.status})`);
     const rows = (await res.json()) as SavedMeetingForEmail[];
     return rows?.[0] ?? null;

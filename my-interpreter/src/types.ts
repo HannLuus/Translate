@@ -61,6 +61,8 @@ export interface MeetingMinutesResult {
   /** @deprecated alias of executiveSummary */
   summary: string;
   keyPoints?: string[];
+  /** First minutes block for a bot meeting: who was present, late, or left early. */
+  attendanceBlock?: string;
 }
 
 /** @deprecated Use MeetingMinutesResult */
@@ -106,6 +108,9 @@ export type SelectedPersonSnapshot = {
   name: string;
   position: string;
   department: string;
+  joinedAt?: string | null;
+  leftAt?: string | null;
+  teamsName?: string;
 };
 
 export interface ScenarioProfile {
@@ -137,6 +142,8 @@ export interface TranslationSegment {
   speaker?: SpeakerRole | string;
   /** Real participant name from the meeting bot, when known. */
   speakerName?: string;
+  /** Directory position for a matched bot speaker, shown as a second line. */
+  speakerPosition?: string;
 }
 
 export type SegmentJobStatus = 'queued' | 'processing' | 'done' | 'failed' | 'empty';

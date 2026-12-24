@@ -11,6 +11,8 @@ export type MeetingMinutesPayload = {
   actionItems?: Array<string | ActionItem>;
   actionItemsDetailed?: ActionItem[];
   openQuestions?: string[];
+  attendanceBlock?: string;
+  chronologicalRecord?: string;
 };
 
 export type SavedMeetingForEmail = {
@@ -20,6 +22,10 @@ export type SavedMeetingForEmail = {
   created_at: string;
   minutes: MeetingMinutesPayload | null;
   segments?: Array<{ segmentIndex?: number; english?: string; burmese?: string; speaker?: string }> | null;
+  people_snapshot?: {
+    people?: Array<{ name?: string; position?: string }>;
+    attendanceBlock?: string;
+  } | null;
 };
 
 export type EmailLanguage = 'en' | 'en_my';
@@ -118,6 +124,11 @@ export function renderMinutesEmail(opts: {
   const subject = `Minutes: ${title} — ${dateStr}`;
   const minutes = meeting.minutes ?? {};
   const summary = (minutes.executiveSummary || minutes.summary || '').trim() || 'No summary recorded.';
+  const attendanceBlock = (
+    minutes.attendanceBlock ||
+    meeting.people_snapshot?.attendanceBlock ||
+    ''
+  ).trim();
   const decisions = Array.isArray(minutes.decisions) ? minutes.decisions.filter((d) => typeof d === 'string' && d.trim()) : [];
   const actionRows = extractActionRows(minutes);
   const openQuestions = Array.isArray(minutes.openQuestions)
@@ -197,6 +208,11 @@ export function renderMinutesEmail(opts: {
       </div>
       <div style="padding:24px;">
         ${noteHtml}
+        ${
+          attendanceBlock
+            ? `<div style="margin:0 0 18px;"><p style="margin:0;color:#1e293b;font-size:14px;line-height:1.6;">${escapeHtml(attendanceBlock)}</p></div>`
+            : ''
+        }
         <div>
           <h2 style="margin:0 0 6px;font-size:15px;color:#0f172a;text-transform:uppercase;letter-spacing:0.04em;">Summary</h2>
           <p style="margin:0;color:#1e293b;font-size:14px;line-height:1.6;">${escapeHtml(summary).replace(/\n/g, '<br>')}</p>
@@ -229,6 +245,7 @@ export function renderMinutesEmail(opts: {
     subject,
     '',
     ...(note?.trim() ? [`Note: ${note.trim()}`, ''] : []),
+    ...(attendanceBlock ? [attendanceBlock, ''] : []),
     'SUMMARY',
     summary,
     '',

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { ListenChoice } from './components/ListenChoice';
+import { BotAttendeeStrip } from './components/BotAttendeeStrip';
 import { PlatformSelector } from './components/PlatformSelector';
 import { DocumentTranslator } from './components/DocumentTranslator';
 import { PermissionChecker, checkPermissions } from './components/PermissionChecker';
@@ -40,6 +41,13 @@ import {
   isAllowedMeetingUrl,
   type ListenMode,
 } from './lib/botMeeting';
+import {
+  buildAttendanceBlock,
+  rematchAttendees,
+  snapshotFromAttendees,
+  speakerLabelFor,
+  type BotAttendee,
+} from './lib/botAttendeeMatch';
 import { requestWakeLock, releaseWakeLock } from './wakeLock';
 import { extractNewSuffix, isDuplicateSegment } from './textMerge';
 import { SPEECH_SPEEDS, useSpeechPlayer } from './useSpeechPlayer';
@@ -465,7 +473,16 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     return p;
   }, [pushErrorLog]);
 
-  const peopleSnapshotRef = useRef<{ ids: string[]; people: ReturnType<typeof snapshotPeople> } | null>(null);
+  const peopleSnapshotRef = useRef<{
+    ids: string[];
+    people: Array<ReturnType<typeof snapshotPeople>[number] & {
+      joinedAt?: string | null;
+      leftAt?: string | null;
+      teamsName?: string;
+    }>;
+    attendanceBlock?: string;
+  } | null>(null);
+  const botAttendeesRef = useRef<BotAttendee[]>([]);
 
   const persistSavedMeeting = useCallback(
     async (patch: Parameters<typeof updateSavedMeeting>[1]) => {
@@ -516,9 +533,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
   useEffect(() => {
     const selected = selectedPeopleFromProfile(activeProfile, peopleDirectory);
+    const botPeople = botAttendeesRef.current.length
+      ? snapshotFromAttendees(botAttendeesRef.current, peopleDirectory)
+      : snapshotPeople(selected);
     peopleSnapshotRef.current = {
-      ids: selected.map((p) => p.id),
-      people: snapshotPeople(selected),
+      ids: botPeople.map((p) => p.id),
+      people: botPeople,
+      attendanceBlock: botAttendeesRef.current.length
+        ? buildAttendanceBlock(botAttendeesRef.current)
+        : undefined,
     };
   }, [activeProfile, peopleDirectory]);
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -561,6 +584,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   listenModeRef.current = listenMode;
   const [botFailedShare, setBotFailedShare] = useState(false);
   const [botStatusLine, setBotStatusLine] = useState('');
+  const [botAttendees, setBotAttendees] = useState<BotAttendee[]>([]);
+  botAttendeesRef.current = botAttendees;
+  const [botDismissedIds, setBotDismissedIds] = useState<number[]>([]);
+  const botStartedAtRef = useRef<string | null>(null);
   const [alsoShowMyWordsInBurmese, setAlsoShowMyWordsInBurmese] = useState(false);
   const [myVoiceOn, setMyVoiceOn] = useState(true);
   const myVoiceOnRef = useRef(myVoiceOn);
@@ -1696,6 +1723,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         setInterpretStatus('listening');
         setBotStatusLine(t('botSending'));
         setSessionStatusLine(t('botSending'));
+        setBotAttendees([]);
+        botAttendeesRef.current = [];
+        setBotDismissedIds([]);
+        botStartedAtRef.current = new Date().toISOString();
         try {
           const startedBot = await botStart({
             meetingUrl: meetingLink.trim(),
@@ -2327,6 +2358,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     botActiveRef.current = false;
     setBotMeetingId(null);
     botMeetingIdRef.current = null;
+    setBotAttendees([]);
+    botAttendeesRef.current = [];
+    setBotDismissedIds([]);
     continueMeetingIdRef.current = null;
     setShowReconnect(false);
     setMeetingSetupComplete(false);
@@ -2345,11 +2379,35 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         const detail = data.statusDetail || '';
         setBotStatusLine(detail);
         setSessionStatusLine(detail);
+        const nextAttendees = rematchAttendees(
+          (data.attendees ?? []).map((a) => ({
+            participantId: a.participantId,
+            name: a.name,
+            isHost: a.isHost,
+            joinedAt: a.joinedAt,
+            leftAt: a.leftAt,
+            matchedPersonId: a.matchedPersonId,
+            position: a.position,
+            displayName: a.displayName,
+          })),
+          peopleDirectory,
+        );
+        if (nextAttendees.length > 0) {
+          setBotAttendees(nextAttendees);
+          botAttendeesRef.current = nextAttendees;
+          const snap = snapshotFromAttendees(nextAttendees, peopleDirectory);
+          peopleSnapshotRef.current = {
+            ids: snap.map((p) => p.id),
+            people: snap,
+            attendanceBlock: buildAttendanceBlock(nextAttendees, botStartedAtRef.current),
+          };
+        }
         if (data.segments.length > 0) {
           setTranslationSegments((prev) => {
             const base = afterIdx === 0 ? prev.filter((s) => !s.speakerName) : prev;
             const next = [...base];
             for (const seg of data.segments) {
+              const label = speakerLabelFor(seg.speaker, nextAttendees.length ? nextAttendees : botAttendeesRef.current);
               next.push({
                 id: ++segmentIdRef.current,
                 segmentIndex: seg.idx,
@@ -2357,7 +2415,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 burmeseText: seg.burmese || undefined,
                 shownAt: Date.now(),
                 speaker: seg.speaker,
-                speakerName: seg.speaker,
+                speakerName: label.name || seg.speaker,
+                speakerPosition: label.position || undefined,
               });
             }
             translationSegmentsRef.current = next;
@@ -2402,7 +2461,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       window.clearInterval(id);
       botPollRef.current = null;
     };
-  }, [botMeetingId, persistSavedMeeting, t]);
+  }, [botMeetingId, persistSavedMeeting, t, peopleDirectory]);
 
   const handleResponseResult = useCallback((result: { burmeseText: string }) => {
     const text = result.burmeseText?.trim();
@@ -2951,6 +3010,43 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 {botStatusLine}
               </p>
             )}
+            {listenMode === 'bot' && (active || botAttendees.length > 0) && (
+              <BotAttendeeStrip
+                attendees={botAttendees}
+                dismissedIds={botDismissedIds}
+                onDismiss={(id) => setBotDismissedIds((prev) => (prev.includes(id) ? prev : [...prev, id]))}
+                onAddPerson={(_participantId, name, position) => {
+                  const person = makePerson({ name, position });
+                  setPeopleDirectory((prev) => {
+                    const next = [...prev, person];
+                    const rematched = rematchAttendees(botAttendeesRef.current, next);
+                    setBotAttendees(rematched);
+                    botAttendeesRef.current = rematched;
+                    const snap = snapshotFromAttendees(rematched, next);
+                    peopleSnapshotRef.current = {
+                      ids: snap.map((p) => p.id),
+                      people: snap,
+                      attendanceBlock: buildAttendanceBlock(rematched, botStartedAtRef.current),
+                    };
+                    return next;
+                  });
+                  setTranslationSegments((prev) => {
+                    const rematched = rematchAttendees(botAttendeesRef.current, [...peopleDirectory, person]);
+                    const next = prev.map((seg) => {
+                      if (!seg.speakerName && !seg.speaker) return seg;
+                      const label = speakerLabelFor(String(seg.speaker || seg.speakerName || ''), rematched);
+                      return {
+                        ...seg,
+                        speakerName: label.name || seg.speakerName,
+                        speakerPosition: label.position || undefined,
+                      };
+                    });
+                    translationSegmentsRef.current = next;
+                    return next;
+                  });
+                }}
+              />
+            )}
             {botFailedShare && (
               <button
                 type="button"
@@ -3174,14 +3270,28 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     directoryToText: directoryEntriesToText,
                   });
                   try {
+                    const attendanceBlock = botAttendeesRef.current.length
+                      ? buildAttendanceBlock(
+                          botAttendeesRef.current,
+                          botStartedAtRef.current,
+                          new Date().toISOString(),
+                        )
+                      : peopleSnapshotRef.current?.attendanceBlock || '';
                     const result = applyMinutesHeader(
                       await generateMeetingMinutes(
                         fullScript || '',
                         combinedContext || undefined,
                         segmentPayload,
+                        attendanceBlock || undefined,
                       ),
                       built.header,
                     );
+                    if (attendanceBlock) {
+                      result.attendanceBlock = attendanceBlock;
+                      if (!result.chronologicalRecord.startsWith(attendanceBlock)) {
+                        result.chronologicalRecord = `${attendanceBlock}\n\n${result.chronologicalRecord}`.trim();
+                      }
+                    }
                     setMinutesResult(result);
                     setMinutesStatus('success');
                     void persistSavedMeeting({ minutes: result, sessions: sessionsRef.current });
@@ -3269,6 +3379,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           {minutesStatus === 'success' && minutesResult && (
             <div className="app__clean-result">
               <h3 className="app__clean-result-title">Meeting minutes</h3>
+              {minutesResult.attendanceBlock ? (
+                <p className="app__clean-summary" data-testid="minutes-attendance">
+                  {minutesResult.attendanceBlock}
+                </p>
+              ) : null}
               <p className="app__clean-result-hint">
                 {minutesOnlySession
                   ? 'Generated from your meeting recording'

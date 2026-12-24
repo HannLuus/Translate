@@ -702,6 +702,10 @@ export const en = {
   botNotAllowed: 'This meeting does not allow bots — use screen sharing instead',
   botUseShareInstead: 'Use screen sharing instead',
   botStop: 'Stop',
+  botInMeeting: 'In the meeting ({count})',
+  botNewPerson: 'New person: {name} — add name and position?',
+  botDismissPerson: 'Dismiss',
+  botTwoOnOneDevice: 'Two people on one device show as one name.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

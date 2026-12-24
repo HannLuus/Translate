@@ -361,6 +361,115 @@
   color: #9a3412;
 }
 
+.app__bot-attendees {
+  margin: 0.35rem 0 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.app__bot-attendees-toggle {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: #1e293b;
+}
+
+.app__bot-attendees-preview {
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.app__bot-attendees-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+
+.app__bot-attendees-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  color: #334155;
+  margin: 0.15rem 0;
+}
+
+.app__bot-attendees-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #cbd5e1;
+  flex: 0 0 auto;
+}
+
+.app__bot-attendees-dot--on {
+  background: #16a34a;
+}
+
+.app__bot-attendees-new {
+  margin-top: 0.45rem;
+}
+
+.app__bot-attendees-prompt {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.app__bot-attendees-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.app__bot-attendees-fields input {
+  flex: 1 1 7rem;
+  min-width: 0;
+  min-height: 2.2rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.3rem 0.5rem;
+}
+
+.app__bot-attendees-dismiss {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.app__bot-attendees-error {
+  margin: 0.25rem 0 0;
+  color: #b91c1c;
+  font-size: 0.8rem;
+}
+
+.app__bot-attendees-limit {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.conversation-view__speaker-position {
+  font-weight: 400;
+  color: #64748b;
+}
+
 .app__script-hint {
   font-size: 0.8rem;
   color: #6b7280;

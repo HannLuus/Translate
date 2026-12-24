@@ -17,6 +17,9 @@ export type SelectedPersonSnapshot = {
   name: string;
   position: string;
   department: string;
+  joinedAt?: string | null;
+  leftAt?: string | null;
+  teamsName?: string;
 };
 
 export function newPersonId(): string {

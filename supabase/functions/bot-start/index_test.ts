@@ -18,8 +18,12 @@ function makeDeps(opts: {
   balance?: number;
   owner?: boolean;
   meetings?: BotMeetingRow[];
+  attendees?: Array<Record<string, unknown>>;
+  directory?: Array<Record<string, unknown>>;
 }): { deps: BotApiDeps; meetings: BotMeetingRow[]; created: Record<string, unknown>[] } {
   const meetings = opts.meetings ?? [];
+  const attendees = opts.attendees ?? [];
+  const directory = opts.directory ?? [];
   const created: Record<string, unknown>[] = [];
   const userId = opts.userId ?? 'user-1';
   const deps: BotApiDeps = {
@@ -82,6 +86,12 @@ function makeDeps(opts: {
       if (path.startsWith('bot_segments')) {
         return new Response(JSON.stringify([]), { status: 200 });
       }
+      if (path.startsWith('bot_attendees')) {
+        return new Response(JSON.stringify(attendees), { status: 200 });
+      }
+      if (path.startsWith('interpreter_workspace')) {
+        return new Response(JSON.stringify([{ people_directory: directory }]), { status: 200 });
+      }
       return new Response(JSON.stringify([]), { status: 200 });
     },
     recall: {
@@ -134,9 +144,17 @@ Deno.test('bot-start happy path creates a Recall bot and returns the meeting id'
   assertEquals(created.length, 1);
   assertEquals(created[0]?.bot_name, 'Myanmar Meeting Assistant');
   assertEquals(meetings[0]?.recall_bot_id, 'recall-bot-1');
-  const rec = created[0]?.recording_config as { audio_separate_raw?: unknown; realtime_endpoints?: Array<{ url?: string }> };
+  const rec = created[0]?.recording_config as {
+    audio_separate_raw?: unknown;
+    realtime_endpoints?: Array<{ url?: string; events?: string[] }>;
+  };
   assertEquals(Boolean(rec.audio_separate_raw), true);
   assertEquals(String(rec.realtime_endpoints?.[0]?.url).includes('/ws/?t='), true);
+  const events = rec.realtime_endpoints?.[0]?.events ?? [];
+  assertEquals(events.includes('audio_separate_raw.data'), true);
+  assertEquals(events.includes('participant_events.join'), true);
+  assertEquals(events.includes('participant_events.leave'), true);
+  assertEquals(events.includes('participant_events.update'), true);
 });
 
 Deno.test('bot-status wrong owner is not found', async () => {
@@ -163,6 +181,62 @@ Deno.test('bot-status wrong owner is not found', async () => {
   });
   const res = await handleBotStatus(jsonReq('bot-status', { botMeetingId: 'meet-1', afterIdx: 0 }), deps);
   assertEquals(res.status, 404);
+});
+
+Deno.test('bot-status returns attendees only to the owner', async () => {
+  const meeting: BotMeetingRow = {
+    id: 'meet-1',
+    user_id: 'user-1',
+    meeting_url: 'https://teams.microsoft.com/x',
+    recall_bot_id: 'recall-bot-1',
+    status: 'recording',
+    status_detail: '2',
+    saved_meeting_id: null,
+    subject: null,
+    meeting_context: null,
+    glossary: null,
+    started_at: '2026-12-24T04:00:00.000Z',
+    ended_at: null,
+    billed_seconds: 0,
+    created_at: null,
+  };
+  const attendees = [
+    {
+      participant_id: 1,
+      name: 'Aye Chan',
+      is_host: true,
+      joined_at: '2026-12-24T04:00:00.000Z',
+      left_at: null,
+    },
+    {
+      participant_id: 2,
+      name: '09111222333',
+      is_host: false,
+      joined_at: '2026-12-24T04:01:00.000Z',
+      left_at: null,
+    },
+  ];
+  const directory = [{ id: 'p1', name: 'Aye Chan', position: 'Branch Manager' }];
+
+  const owner = makeDeps({ meetings: [meeting], attendees, directory });
+  const ownerRes = await handleBotStatus(jsonReq('bot-status', { botMeetingId: 'meet-1', afterIdx: 0 }), owner.deps);
+  assertEquals(ownerRes.status, 200);
+  const ownerBody = await ownerRes.json();
+  assertEquals(Array.isArray(ownerBody.attendees), true);
+  assertEquals(ownerBody.attendees.length, 2);
+  assertEquals(ownerBody.attendees[0].matchedPersonId, 'p1');
+  assertEquals(ownerBody.attendees[0].position, 'Branch Manager');
+  assertEquals(ownerBody.attendees[1].matchedPersonId, null);
+  assertEquals(ownerBody.attendees[1].displayName, 'Phone caller');
+
+  const stranger = makeDeps({ userId: 'user-2', meetings: [meeting], attendees, directory });
+  const strangerRes = await handleBotStatus(
+    jsonReq('bot-status', { botMeetingId: 'meet-1', afterIdx: 0 }),
+    stranger.deps,
+  );
+  assertEquals(strangerRes.status, 404);
+  const strangerBody = await strangerRes.json();
+  assertEquals(strangerBody.attendees, undefined);
 });
 
 Deno.test('bot-stop marks the meeting ended for the owner', async () => {

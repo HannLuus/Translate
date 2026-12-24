@@ -5,6 +5,8 @@ import { MeetingClock } from './components/MeetingClock';
 import { BotAttendeeStrip } from './components/BotAttendeeStrip';
 import { PlatformSelector } from './components/PlatformSelector';
 import { DocumentTranslator } from './components/DocumentTranslator';
+import { CostBeforeStart, costMinutesFor } from './components/CostBeforeStart';
+import { hasEnoughPlanSeconds } from './lib/priceExamples';
 import { PermissionChecker, checkPermissions } from './components/PermissionChecker';
 import { ConversationView } from './components/ConversationView';
 import { WavizVisualizer } from './components/WavizVisualizer';
@@ -19,7 +21,7 @@ import {
   type RecentMeetingLine,
 } from './lib/speakerBleed';
 import { startMeetingRecording } from './meetingRecorder';
-import { decodeAudioFileToSegments, LONG_UPLOAD_WARN_MS } from './audioFileSegments';
+import { decodeAudioFileToSegments, LONG_UPLOAD_WARN_MS, probeAudioFileDuration } from './audioFileSegments';
 import {
   interpretSegment,
   interpretSelfSegment,
@@ -562,6 +564,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [mode, setMode] = useState<CaptureMode>(DEFAULT_CAPTURE_MODE);
   const [uploadMinutesOnly, setUploadMinutesOnly] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadDurationSeconds, setUploadDurationSeconds] = useState<number | null>(null);
+  const [uploadDurationCounting, setUploadDurationCounting] = useState(false);
   const [testingMode, setTestingMode] = useState(true);
   const prevUserIdRef = useRef<string | null>(null);
   const [permissionState, setPermissionState] = useState<PermissionState>({
@@ -815,6 +819,29 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     if (!uid) return;
     writeUserPref(uid, UPLOAD_MINUTES_ONLY_KEY, uploadMinutesOnly ? '1' : '0');
   }, [user?.id, uploadMinutesOnly]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!uploadFile) {
+      setUploadDurationSeconds(null);
+      setUploadDurationCounting(false);
+      return;
+    }
+    setUploadDurationCounting(true);
+    void probeAudioFileDuration(uploadFile)
+      .then((durationMs) => {
+        if (!cancelled) setUploadDurationSeconds(durationMs / 1000);
+      })
+      .catch(() => {
+        if (!cancelled) setUploadDurationSeconds(null);
+      })
+      .finally(() => {
+        if (!cancelled) setUploadDurationCounting(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uploadFile]);
 
   useEffect(() => {
     const uid = user?.id ?? null;
@@ -1597,6 +1624,16 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       pushErrorLog('error', msg);
       return;
     }
+    if (mode === 'upload_recording' && uploadFile) {
+      const recMinutes = costMinutesFor({ kind: 'recording', durationSeconds: uploadDurationSeconds });
+      if (
+        recMinutes > 0 &&
+        !hasEnoughPlanSeconds(recMinutes, effectiveBalanceSeconds, Boolean(profileRef.current?.is_owner))
+      ) {
+        setShowBooking(true);
+        return;
+      }
+    }
     if (drainRunningRef.current || activeWorkersRef.current > 0) {
       setError('Still finishing the previous session’s translations. Wait a moment, then Start again.');
       return;
@@ -2245,7 +2282,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setError(formatUserError(e, 'general', lang));
       pushErrorLog('error', `Start capture: ${rawMsg}`);
     }
-  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText, bumpDrop, t, listenMode, meetingLink, peopleDirectory, permanentGlossary]);
+  }, [mode, uploadFile, uploadDurationSeconds, effectiveBalanceSeconds, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText, bumpDrop, t, listenMode, meetingLink, peopleDirectory, permanentGlossary]);
 
   const reconnectCapture = useCallback(async () => {
     setError(null);
@@ -2905,6 +2942,16 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             <div className="app__controls">
               {!active ? (
                 <>
+                  {mode === 'upload_recording' && uploadFile && (
+                    <CostBeforeStart
+                      kind="recording"
+                      durationSeconds={uploadDurationSeconds}
+                      remainingSeconds={effectiveBalanceSeconds}
+                      isOwner={Boolean(profile?.is_owner)}
+                      counting={uploadDurationCounting}
+                      onBuyHours={() => setShowBooking(true)}
+                    />
+                  )}
                   <motion.button
                     type="button"
                     className="app__btn app__btn--start"
@@ -2912,6 +2959,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     onClick={startInterpretation}
                     disabled={
                       (mode === 'upload_recording' && !uploadFile) ||
+                      (mode === 'upload_recording' &&
+                        Boolean(uploadFile) &&
+                        (uploadDurationCounting ||
+                          (costMinutesFor({ kind: 'recording', durationSeconds: uploadDurationSeconds }) > 0 &&
+                            !hasEnoughPlanSeconds(
+                              costMinutesFor({ kind: 'recording', durationSeconds: uploadDurationSeconds }),
+                              effectiveBalanceSeconds,
+                              Boolean(profile?.is_owner),
+                            )))) ||
                       (mode === 'desktop' && !meetingSetupComplete) ||
                       (mode === 'desktop' && listenMode === 'bot' && !isAllowedMeetingUrl(meetingLink))
                     }
@@ -3206,6 +3262,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           {mode === 'translate_document' ? (
             <DocumentTranslator
               accessToken={session?.access_token}
+              remainingSeconds={effectiveBalanceSeconds}
+              isOwner={Boolean(profile?.is_owner)}
               onNoBalance={() => setShowBooking(true)}
               onAuthError={saveTranscriptAndSignOut}
             />

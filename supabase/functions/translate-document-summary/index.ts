@@ -1,6 +1,7 @@
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { callGeminiJson } from '../_shared/documentGemini.ts';
 import { getUserFromRequest, unauthorized } from '../_shared/supabaseAuth.ts';
+import { setCurrentUsageUserId } from '../_shared/usage.ts';
 
 export interface DocumentSummaryResult {
   title: string;
@@ -68,6 +69,7 @@ export async function handleTranslateDocumentSummary(req: Request): Promise<Resp
 
   const user = await getUserFromRequest(req);
   if (!user) return unauthorized();
+  setCurrentUsageUserId(user.id);
 
   let body: { english_text?: unknown };
   try {

@@ -109,6 +109,129 @@ export const my: TranslationDict = {
   pricingBefore3: 'မသုံးရသေးတဲ့ နာရီတွေကို ဝယ်ယူပြီး ၁၄ ရက်အတွင်း ငွေပြန်အမ်းနိုင်ပါတယ်။ ကြည့်ရန်:',
   pricingRefundLink: 'ငွေပြန်အမ်းခြင်းမူဝါဒ',
 
+  // REVIEW: Thuzar (task 24)
+  priceCostTitle: 'ဘယ်လောက်ကုန်မလဲ။',
+  // REVIEW: Thuzar (task 24)
+  priceCostLead:
+    'သင့်အစီအစဉ်နာရီသာ ငွေကြေးဖြစ်ပါတယ်။ တိုက်ရိုက်အစည်းအဝေး ၁ နာရီလျှင် အစီအစဉ် ၁ နာရီ။ တင်သော အသံဖိုင် ၁ နာရီလျှင် အစီအစဉ် ၁ နာရီ။ စာရွက်စာတမ်း ၁ မျက်နှာလျှင် {minutes} မိနစ်။ အောက်က US$ နှင့် ကျပ် သည် လက်ရှိ လွှင့်စျေးပက်ကေ့ချ်ပေါ်က တူညီသော မိနစ်များ ဖြစ်ပါတယ်။',
+  // REVIEW: Thuzar (task 24)
+  priceCalcTabDoc: 'စာရွက်စာတမ်း',
+  // REVIEW: Thuzar (task 24)
+  priceCalcTabRec: 'အသံသွင်း အစည်းအဝေး',
+  // REVIEW: Thuzar (task 24)
+  priceCalcTabLive: 'တိုက်ရိုက် အစည်းအဝေး',
+  // REVIEW: Thuzar (task 24)
+  priceCalcPages: 'စာမျက်နှာ အရေအတွက်',
+  // REVIEW: Thuzar (task 24)
+  priceCalcHours: 'နာရီ',
+  // REVIEW: Thuzar (task 24)
+  priceCalcMinutes: 'မိနစ်',
+  // REVIEW: Thuzar (task 24)
+  priceCalcResult:
+    'ဒါက သင့်အစီအစဉ်မှ {minutes} မိနစ် သုံးမည် — ၁ နာရီပက်ကေ့ချ်တွင် {usd1} / {ks1} ခန့်၊ ၂၅ နာရီပက်ကေ့ချ်တွင် {usd25} / {ks25} ခန့်။',
+  // REVIEW: Thuzar (task 24)
+  priceCalcResultBefore: 'ဒါက ',
+  // REVIEW: Thuzar (task 24)
+  priceCalcResultMid: ' သုံးမည် — ',
+  // REVIEW: Thuzar (task 24)
+  priceCalcResultOn1h: ' ခန့် ၁ နာရီပက်ကေ့ချ်တွင်၊ ',
+  // REVIEW: Thuzar (task 24)
+  priceCalcResultOn25h: ' ခန့် ၂၅ နာရီပက်ကေ့ချ်တွင်။',
+  // REVIEW: Thuzar (task 24)
+  priceCalcMinutesWord: '{minutes} မိနစ်',
+  // REVIEW: Thuzar (task 24)
+  priceExColWhat: 'ဥပမာ',
+  // REVIEW: Thuzar (task 24)
+  priceExColMinutes: 'အစီအစဉ် မိနစ်',
+  // REVIEW: Thuzar (task 24)
+  priceExCol1h: '၁ နာရီပက်ကေ့ချ်',
+  // REVIEW: Thuzar (task 24)
+  priceExCol25h: '၂၅ နာရီပက်ကေ့ချ်',
+  // REVIEW: Thuzar (task 24)
+  priceExDoc1: '၁ မျက်နှာ (A4 တစ်ရွက်၊ စာကြောင်း ၃၀ ခန့်)',
+  // REVIEW: Thuzar (task 24)
+  priceExDoc5: '၅ မျက်နှာ',
+  // REVIEW: Thuzar (task 24)
+  priceExDoc20: '၂၀ မျက်နှာ',
+  // REVIEW: Thuzar (task 24)
+  priceExDoc100: '၁၀၀ မျက်နှာ',
+  // REVIEW: Thuzar (task 24)
+  priceExRec30: '၃၀ မိနစ် အသံဖိုင်',
+  // REVIEW: Thuzar (task 24)
+  priceExRec60: '၁ နာရီ အသံဖိုင်',
+  // REVIEW: Thuzar (task 24)
+  priceExLive60: '၁ နာရီ တိုက်ရိုက် အစည်းအဝေး',
+  // REVIEW: Thuzar (task 24)
+  priceExTrial: 'ကုမ္ပဏီ အခမဲ့စမ်းသုံး ({minutes} မိနစ် = {pages} မျက်နှာ၊ သို့မဟုတ် {meeting} မိနစ် အစည်းအဝေး)',
+  // REVIEW: Thuzar (task 24)
+  priceFaqPageQ: 'စာမျက်နှာ တစ်ခု ဆိုတာ ဘာလဲ။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqPageA:
+    'PDF တစ်မျက်နှာသည် တစ်မျက်နှာ ဖြစ်ပါတယ်။ ဓာတ်ပုံ သို့မဟုတ် စကန် တစ်ပုံသည် တစ်မျက်နှာ ဖြစ်ပါတယ်။ စာကြောင်း ၃ ကြောင်း ဖြစ်ဖြစ် ၄၀ ဖြစ်ဖြစ် {minutes} မိနစ် တူတူ ကုန်ပါတယ်။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqBlankQ: 'ဗလာ စာမျက်နှာ ကုန်သလား။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqBlankA:
+    'ကုန်ပါတယ်။ PDF ထဲက စာမျက်နှာတိုင်းကို ဘာသာပြန်ရန် ပို့ပါတယ်။ ဗလာ ဖြစ်နေလည်း ပို့ပါတယ်။ ဓာတ်ပုံ တစ်ပုံသည် တစ်မျက်နှာ ဖြစ်ပါတယ်။ ထိုမျက်နှာ ဘာသာပြန်ပြီးရင် {minutes} မိနစ် သုံးပါတယ်။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqFailQ: 'ဘာသာပြန် မအောင်မြင်ရင် ဘယ်လိုလဲ။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqFailA:
+    'စာမျက်နှာကို ဘာသာပြန်ပြီးမှသာ မိနစ် နှုတ်ပါတယ်။ ထိုမျက်နှာ မအောင်မြင်ရင် မိနစ် မနှုတ်ပါ။ အဆုံးက အင်္ဂလိပ် အနှစ်ချုပ်အတွက် မိနစ် ထပ်မကုန်ပါ။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqExpireQ: 'နာရီတွေ သက်တမ်းကုန်သလား။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqExpireA: 'ကုန်ပါတယ်။ ဝယ်ထားသော နာရီများသည် လက်ကျန်ထဲတွင် {months} လ နေပါတယ်။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqMinQ: 'အနည်းဆုံး ကန့်သတ်ချက် ရှိသလား။',
+  // REVIEW: Thuzar (task 24)
+  priceFaqMinA:
+    'နာရီပက်ကေ့ချ် တစ်ခု ဝယ်ခြင်းမှလွဲ၍ အနည်းဆုံး ဝယ်ယူမှု မရှိပါ။ ဘာသာပြန်ပြီးသော စာမျက်နှာ တစ်ခုလျှင် {minutes} မိနစ် သုံးပါတယ်။ အသံဖိုင် သို့မဟုတ် တိုက်ရိုက် အစည်းအဝေးသည် တကယ် လုပ်ဆောင်သော အချိန်ကို သုံးပါတယ်။ အစည်းအဝေး ဘော့တ်သည် အနည်းဆုံး ၁ မိနစ် နှုတ်ပါတယ်။',
+
+  // REVIEW: Thuzar (task 24)
+  costCounting: 'အချိန် တွက်နေပါတယ်…',
+  // REVIEW: Thuzar (task 24)
+  costDocLine: 'ဤစာရွက်စာတမ်း: {pages} မျက်နှာ = သင့်အစီအစဉ်မှ {minutes} မိနစ်။',
+  // REVIEW: Thuzar (task 24)
+  costDocLineOne: 'ဤစာရွက်စာတမ်း: ၁ မျက်နှာ = သင့်အစီအစဉ်မှ {minutes} မိနစ်။',
+  // REVIEW: Thuzar (task 24)
+  costRecLine: 'ဤအသံဖိုင်: {duration} = သင့်အစီအစဉ်မှ {minutes} မိနစ်။',
+  // REVIEW: Thuzar (task 24)
+  costDocBefore: 'ဤစာရွက်စာတမ်း: {pages} မျက်နှာ = ',
+  // REVIEW: Thuzar (task 24)
+  costDocBeforeOne: 'ဤစာရွက်စာတမ်း: ၁ မျက်နှာ = ',
+  // REVIEW: Thuzar (task 24)
+  costRecBefore: 'ဤအသံဖိုင်: {duration} = ',
+  // REVIEW: Thuzar (task 24)
+  costPlanAfter: ' သင့်အစီအစဉ်မှ။',
+  // REVIEW: Thuzar (task 24)
+  costMinutesStrong: '{minutes} မိနစ်',
+  // REVIEW: Thuzar (task 24)
+  costMinutesLeft: 'သင့်မှာ {minutes} မိနစ် ကျန်ပါတယ်။',
+  // REVIEW: Thuzar (task 24)
+  costNotEnough:
+    'ဒါက {need} မိနစ် လိုပြီး သင့်မှာ {have} မိနစ်သာ ကျန်ပါတယ်။ မစမီ နာရီ ဝယ်ပါ။',
+  // REVIEW: Thuzar (task 24)
+  costBuyHours: 'နာရီ ဝယ်မည်',
+
+  // REVIEW: Thuzar (task 24)
+  faqCostDocQ: 'စာရွက်စာတမ်း ဘာသာပြန်ရင် ဘယ်လောက်ကုန်မလဲ။',
+  // REVIEW: Thuzar (task 24)
+  faqCostDocA:
+    '၅ မျက်နှာ စာရွက်စာတမ်းသည် သင့်အစီအစဉ်မှ ၁၀ မိနစ် သုံးပါတယ် — ၁ နာရီပက်ကေ့ချ်တွင် {usd} / {ks} ခန့်။ PDF မျက်နှာ၊ ဓာတ်ပုံ သို့မဟုတ် စကန် တစ်ခုလျှင် ၂ မိနစ် သုံးပါတယ်။',
+  // REVIEW: Thuzar (task 24)
+  faqCostRecQ: 'အသံသွင်း အစည်းအဝေး ဘယ်လောက်ကုန်မလဲ။',
+  // REVIEW: Thuzar (task 24)
+  faqCostRecA:
+    '၁ နာရီ အသံဖိုင်သည် သင့်အစီအစဉ်မှ ၆၀ မိနစ် သုံးပါတယ် — ၁ နာရီပက်ကေ့ချ်တွင် {usd} / {ks} ခန့်၊ ၂၅ နာရီပက်ကေ့ချ်တွင် {usd25} / {ks25} ခန့်။',
+  // REVIEW: Thuzar (task 24)
+  faqCostLiveQ: 'တိုက်ရိုက် အစည်းအဝေး ဘယ်လောက်ကုန်မလဲ။',
+  // REVIEW: Thuzar (task 24)
+  faqCostLiveA:
+    '၁ နာရီ တိုက်ရိုက် အစည်းအဝေးသည် သင့်အစီအစဉ်မှ ၆၀ မိနစ် သုံးပါတယ် — ၁ နာရီပက်ကေ့ချ်တွင် {usd} / {ks} ခန့်၊ ၂၅ နာရီပက်ကေ့ချ်တွင် {usd25} / {ks25} ခန့်။',
+  // REVIEW: Thuzar (task 24)
+  faqCostLink: 'ဈေးနှုန်း စာမျက်နှာက တွက်စက်ကို ဖွင့်မည်',
+
   // Honest Limits
   limitsTitle: 'မစတင်မီ သိထားသင့်တဲ့ အကန့်အသတ်များ',
   limits1Strong: 'AI ဘာသာပြန်စနစ်သည် အလွန်ကောင်းမွန်သော်လည်း ၁၀၀% အပြည့်အဝ မမှန်ကန်နိုင်ပါ။',

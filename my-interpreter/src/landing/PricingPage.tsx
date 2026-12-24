@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { PriceExamples } from './PriceExamples';
 import { PricingSection } from './PricingSection';
 import { PublicLayout } from './PublicLayout';
 
@@ -12,6 +13,8 @@ export function PricingPage({ onNavigate, isSignedIn }: PricingPageProps) {
   return (
     <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
       <PricingSection onNavigate={onNavigate} headingLevel="h1" />
+
+      <PriceExamples />
 
       <section className="pub-section">
         <div className="pub-container">

@@ -2539,6 +2539,35 @@
   align-items: center;
 }
 
+.cost-before-start {
+  margin: 0 0 0.7rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #1e1b4b;
+  font-size: 0.92rem;
+}
+
+.cost-before-start__line,
+.cost-before-start__left,
+.cost-before-start__short {
+  margin: 0;
+}
+
+.cost-before-start__left,
+.cost-before-start__short {
+  margin-top: 0.3rem;
+}
+
+.cost-before-start__short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: #9f1239;
+}
+
 .doc-translator__pick-btn,
 .doc-translator__download-btn {
   display: inline-flex;

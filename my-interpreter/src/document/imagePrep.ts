@@ -95,6 +95,22 @@ async function renderPhotoToJpegBase64(file: File): Promise<string> {
   }
 }
 
+export async function countDocumentPages(files: File[]): Promise<number> {
+  if (files.length === 0) return 0;
+  let pages = 0;
+  for (const file of files) {
+    if (isPdfFile(file)) {
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+      pages += pdf.numPages;
+      await pdf.destroy();
+    } else {
+      pages += 1;
+    }
+  }
+  return pages;
+}
+
 export async function prepareDocumentPages(
   files: File[],
   onProgress?: (status: string) => void,

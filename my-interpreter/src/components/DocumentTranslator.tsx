@@ -1,11 +1,14 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileText, Download, Upload, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { isAuthError, isNoBalanceError, translateDocumentPage, translateDocumentSummary } from '../api';
+import { CostBeforeStart, costMinutesFor } from './CostBeforeStart';
 import { useI18n } from '../i18n';
 import { formatUserError } from '../lib/errorMessages';
+import { hasEnoughPlanSeconds } from '../lib/priceExamples';
 import {
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENT_PAGES,
+  countDocumentPages,
   prepareDocumentPages,
 } from '../document/imagePrep';
 import { orderTranslatedPages } from '../document/pageOrder';
@@ -20,6 +23,8 @@ const CONCURRENCY = 4;
 
 interface DocumentTranslatorProps {
   accessToken: string | undefined;
+  remainingSeconds?: number | null;
+  isOwner?: boolean;
   onNoBalance?: () => void;
   onAuthError?: () => void;
 }
@@ -35,10 +40,18 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: DocumentTranslatorProps) {
+export function DocumentTranslator({
+  accessToken,
+  remainingSeconds = null,
+  isOwner = false,
+  onNoBalance,
+  onAuthError,
+}: DocumentTranslatorProps) {
   const { lang, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [pageCount, setPageCount] = useState<number | null>(null);
+  const [countingPages, setCountingPages] = useState(false);
   const [running, setRunning] = useState(false);
   const [progressText, setProgressText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +70,7 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
   const handleFilesSelected = (list: FileList | null) => {
     const picked = list ? Array.from(list) : [];
     setFiles(picked);
+    setPageCount(null);
     setError(null);
     if (picked.length > MAX_DOCUMENT_PAGES) {
       setError(t('errDocTooManyPages', { count: picked.length, max: MAX_DOCUMENT_PAGES }));
@@ -65,12 +79,43 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
     }
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    if (files.length === 0) {
+      setPageCount(null);
+      setCountingPages(false);
+      return;
+    }
+    setCountingPages(true);
+    void countDocumentPages(files)
+      .then((count) => {
+        if (!cancelled) setPageCount(count);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setPageCount(null);
+          setError(err instanceof Error ? err.message : t('errDocTooLarge'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCountingPages(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [files, t]);
+
+  const costMinutes = costMinutesFor({ kind: 'document', pages: pageCount });
+  const enoughMinutes = hasEnoughPlanSeconds(costMinutes, remainingSeconds, isOwner);
+  const blockStart = files.length > 0 && (countingPages || pageCount == null || (costMinutes > 0 && !enoughMinutes));
+
   const handleTranslate = async () => {
     if (!accessToken) {
       setError(t('errAuthRequired'));
       return;
     }
     if (files.length === 0 || running) return;
+    if (blockStart) return;
 
     setRunning(true);
     setError(null);
@@ -208,6 +253,17 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
           onChange={(e) => handleFilesSelected(e.target.files)}
         />
 
+        {files.length > 0 && (
+          <CostBeforeStart
+            kind="document"
+            pages={pageCount}
+            remainingSeconds={remainingSeconds}
+            isOwner={isOwner}
+            counting={countingPages}
+            onBuyHours={onNoBalance}
+          />
+        )}
+
         <div className="doc-translator__actions">
           <button
             type="button"
@@ -222,7 +278,13 @@ export function DocumentTranslator({ accessToken, onNoBalance, onAuthError }: Do
           <button
             type="button"
             className="app__btn app__btn--start doc-translator__go-btn"
-            disabled={running || files.length === 0 || overSizeLimit || files.length > MAX_DOCUMENT_PAGES}
+            disabled={
+              running ||
+              files.length === 0 ||
+              overSizeLimit ||
+              files.length > MAX_DOCUMENT_PAGES ||
+              blockStart
+            }
             onClick={handleTranslate}
           >
             {running ? progressText || 'Translating…' : 'Translate document'}

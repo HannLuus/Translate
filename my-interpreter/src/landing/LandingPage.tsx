@@ -1,5 +1,6 @@
 import { useI18n, type TranslationKey } from '../i18n';
 import { TRIAL_MINUTES } from '../lib/pricing';
+import { quotePlanMinutes } from '../lib/priceExamples';
 import { WhyPrepareCard } from '../components/PrepTutorial';
 import { PricingSection } from './PricingSection';
 import { PublicLayout } from './PublicLayout';
@@ -26,8 +27,11 @@ const AUDIENCE_KEYS: TranslationKey[] = [
   'audience5',
 ];
 
-const FAQ_KEYS: { q: TranslationKey; a: TranslationKey }[] = [
+const FAQ_KEYS: { q: TranslationKey; a: TranslationKey; pricingLink?: boolean }[] = [
   { q: 'faq1Q', a: 'faq1A' },
+  { q: 'faqCostDocQ', a: 'faqCostDocA', pricingLink: true },
+  { q: 'faqCostRecQ', a: 'faqCostRecA', pricingLink: true },
+  { q: 'faqCostLiveQ', a: 'faqCostLiveA', pricingLink: true },
   { q: 'faq10Q', a: 'faq10A' },
   { q: 'faq2Q', a: 'faq2A' },
   { q: 'faq3Q', a: 'faq3A' },
@@ -43,6 +47,26 @@ const FAQ_KEYS: { q: TranslationKey; a: TranslationKey }[] = [
 
 export function LandingPage({ onNavigate, isSignedIn }: LandingPageProps) {
   const { t } = useI18n();
+  const docQuote = quotePlanMinutes(10);
+  const hourQuote = quotePlanMinutes(60);
+  const faqVars: Partial<Record<TranslationKey, Record<string, string | number>>> = {
+    faqCostDocA: {
+      usd: docQuote.oneHour.usdLabel,
+      ks: docQuote.oneHour.kyatLabel,
+    },
+    faqCostRecA: {
+      usd: hourQuote.oneHour.usdLabel,
+      ks: hourQuote.oneHour.kyatLabel,
+      usd25: hourQuote.twentyFiveHour.usdLabel,
+      ks25: hourQuote.twentyFiveHour.kyatLabel,
+    },
+    faqCostLiveA: {
+      usd: hourQuote.oneHour.usdLabel,
+      ks: hourQuote.oneHour.kyatLabel,
+      usd25: hourQuote.twentyFiveHour.usdLabel,
+      ks25: hourQuote.twentyFiveHour.kyatLabel,
+    },
+  };
 
   return (
     <PublicLayout onNavigate={onNavigate} isSignedIn={isSignedIn}>
@@ -189,7 +213,20 @@ export function LandingPage({ onNavigate, isSignedIn }: LandingPageProps) {
             {FAQ_KEYS.map((item) => (
               <details key={item.q} className="pub-faq__item">
                 <summary className="pub-faq__q">{t(item.q)}</summary>
-                <p className="pub-faq__a">{t(item.a)}</p>
+                <p className="pub-faq__a">{t(item.a, faqVars[item.a])}</p>
+                {item.pricingLink && (
+                  <p className="pub-faq__a">
+                    <a
+                      href="/pricing"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigate('/pricing');
+                      }}
+                    >
+                      {t('faqCostLink')}
+                    </a>
+                  </p>
+                )}
               </details>
             ))}
           </div>

@@ -527,6 +527,153 @@
   font-size: 0.94rem;
 }
 
+.pub-faq__a a {
+  color: #4338ca;
+  font-weight: 600;
+}
+
+/* What will it cost? */
+.pub-cost-calc {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 1.1rem 1.15rem 1.2rem;
+  margin-bottom: 1.25rem;
+}
+
+.pub-cost-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.9rem;
+}
+
+.pub-cost-tab {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pub-cost-tab.is-active {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+
+.pub-cost-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.pub-cost-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.pub-cost-field input {
+  width: 7.5rem;
+  max-width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  font-size: 1rem;
+}
+
+.pub-cost-result {
+  margin: 0.95rem 0 0;
+  color: #0f172a;
+  font-size: 0.98rem;
+}
+
+.pub-cost-table-wrap {
+  overflow-x: auto;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.pub-cost-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.pub-cost-table th,
+.pub-cost-table td {
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  padding: 0.55rem 0.45rem;
+  vertical-align: top;
+}
+
+.pub-cost-table th {
+  color: #475569;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pub-cost-faq {
+  margin: 0;
+}
+
+.pub-cost-faq > div + div {
+  margin-top: 0.85rem;
+}
+
+.pub-cost-faq dt {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pub-cost-faq dd {
+  margin: 0.25rem 0 0;
+  color: #334155;
+}
+
+@media (max-width: 520px) {
+  .pub-cost-table thead {
+    display: none;
+  }
+
+  .pub-cost-table,
+  .pub-cost-table tbody,
+  .pub-cost-table tr,
+  .pub-cost-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .pub-cost-table tr {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.55rem 0.7rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .pub-cost-table td {
+    border: 0;
+    padding: 0.2rem 0;
+  }
+
+  .pub-cost-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+}
+
 /* Legal */
 .pub-legal {
   padding: 2.5rem 0 3.5rem;

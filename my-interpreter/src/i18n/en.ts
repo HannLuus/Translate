@@ -103,6 +103,75 @@ export const en = {
   pricingBefore3: 'Unused purchased hours are refundable within 14 days of purchase. See our',
   pricingRefundLink: 'Refund Policy',
 
+  // What will it cost? (task 24)
+  priceCostTitle: 'What will it cost?',
+  priceCostLead:
+    'Hours of your plan are the only currency. A live meeting uses 1 hour of plan per hour. An uploaded recording uses 1 hour per hour of audio. A document uses {minutes} minutes per page. The US$ and Kyat figures below are the same minutes priced on the current launch packs.',
+  priceCalcTabDoc: 'Document',
+  priceCalcTabRec: 'Recorded meeting',
+  priceCalcTabLive: 'Live meeting',
+  priceCalcPages: 'Number of pages',
+  priceCalcHours: 'Hours',
+  priceCalcMinutes: 'Minutes',
+  priceCalcResult:
+    'That uses {minutes} minutes of your plan — about {usd1} / {ks1} on the 1-hour pack, {usd25} / {ks25} on the 25-hour pack.',
+  priceCalcResultBefore: 'That uses ',
+  priceCalcResultMid: ' of your plan — about ',
+  priceCalcResultOn1h: ' on the 1-hour pack, ',
+  priceCalcResultOn25h: ' on the 25-hour pack.',
+  priceCalcMinutesWord: '{minutes} minutes',
+  priceExColWhat: 'Example',
+  priceExColMinutes: 'Plan minutes',
+  priceExCol1h: '1-hour pack',
+  priceExCol25h: '25-hour pack',
+  priceExDoc1: '1 page (one A4 page, about 30 lines)',
+  priceExDoc5: '5 pages',
+  priceExDoc20: '20 pages',
+  priceExDoc100: '100 pages',
+  priceExRec30: '30-minute recording',
+  priceExRec60: '1-hour recording',
+  priceExLive60: '1-hour live meeting',
+  priceExTrial: 'Free company trial ({minutes} min = {pages} pages, or a {meeting}-minute meeting)',
+  priceFaqPageQ: 'What is one page?',
+  priceFaqPageA:
+    'Each page of a PDF is one page. Each photo or scan is one page. A page costs the same {minutes} minutes whether it has 3 lines or 40.',
+  priceFaqBlankQ: 'Does a blank page cost?',
+  priceFaqBlankA:
+    'Yes. Every page in the PDF is sent for translation, including a blank page, and each photo is one page. If that page is translated, it uses {minutes} minutes.',
+  priceFaqFailQ: 'What if the translation fails?',
+  priceFaqFailA:
+    'A page is charged only after it is translated. If that page fails, those minutes are not taken. The short English summary at the end does not use extra minutes.',
+  priceFaqExpireQ: 'Do hours expire?',
+  priceFaqExpireA: 'Yes. Purchased hours stay in your balance for {months} months.',
+  priceFaqMinQ: 'Is there a minimum?',
+  priceFaqMinA:
+    'There is no minimum purchase beyond one hour pack. A document uses {minutes} minutes per page that is translated. A recording or live meeting uses the time that is actually processed. The meeting bot charges at least 1 minute.',
+
+  costCounting: 'Working out the length…',
+  costDocLine: 'This document: {pages} pages = {minutes} minutes of your plan.',
+  costDocLineOne: 'This document: 1 page = {minutes} minutes of your plan.',
+  costRecLine: 'This recording: {duration} = {minutes} minutes of your plan.',
+  costDocBefore: 'This document: {pages} pages = ',
+  costDocBeforeOne: 'This document: 1 page = ',
+  costRecBefore: 'This recording: {duration} = ',
+  costPlanAfter: ' of your plan.',
+  costMinutesStrong: '{minutes} minutes',
+  costMinutesLeft: 'You have {minutes} minutes left.',
+  costNotEnough:
+    'This needs {need} minutes, and you have {have} minutes left. Buy hours before you start.',
+  costBuyHours: 'Buy hours',
+
+  faqCostDocQ: 'How much does it cost to translate a document?',
+  faqCostDocA:
+    'A 5-page document uses 10 minutes of your plan — about {usd} / {ks} on the 1-hour pack. Each page uses 2 minutes, whether it is a PDF page, a photo, or a scan.',
+  faqCostRecQ: 'How much does a recorded meeting cost?',
+  faqCostRecA:
+    'A 1-hour recording uses 60 minutes of your plan — about {usd} / {ks} on the 1-hour pack, or {usd25} / {ks25} on the 25-hour pack.',
+  faqCostLiveQ: 'How much does a live meeting cost?',
+  faqCostLiveA:
+    'A 1-hour live meeting uses 60 minutes of your plan — about {usd} / {ks} on the 1-hour pack, or {usd25} / {ks25} on the 25-hour pack.',
+  faqCostLink: 'Open the calculator on the pricing page',
+
   // Honest Limits
   limitsTitle: 'Honest limits — what to know before you start',
   limits1Strong: 'AI interpretation — very good but not perfect.',

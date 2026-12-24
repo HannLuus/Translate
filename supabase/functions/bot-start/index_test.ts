@@ -71,6 +71,12 @@ function makeDeps(opts: {
         meetings.push(row);
         return new Response(JSON.stringify([row]), { status: 201 });
       }
+      if (path.startsWith('bot_meetings?meeting_key=eq.') && method === 'GET') {
+        const key = decodeURIComponent(path.split('meeting_key=eq.')[1]?.split('&')[0] ?? '');
+        const active = ['creating', 'joining', 'lobby', 'recording'];
+        const hit = meetings.filter((m) => m.meeting_key === key && active.includes(String(m.status)));
+        return new Response(JSON.stringify(hit), { status: 200 });
+      }
       if (path.startsWith('bot_meetings?id=eq.') && method === 'PATCH') {
         const id = decodeURIComponent(path.split('id=eq.')[1]?.split('&')[0] ?? '');
         const patch = JSON.parse(String(init.body ?? '{}')) as Partial<BotMeetingRow>;
@@ -263,4 +269,39 @@ Deno.test('bot-stop marks the meeting ended for the owner', async () => {
   const res = await handleBotStop(jsonReq('bot-stop', { botMeetingId: 'meet-1' }), deps);
   assertEquals(res.status, 200);
   assertEquals(meetings[0]?.status, 'ended');
+});
+
+Deno.test('bot-start: same link twice returns the SAME bot, never a second one', async () => {
+  const { deps, created } = makeDeps({});
+  const link = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%22Tid%22%3a1%7d';
+  const a = await handleBotStart(jsonReq('bot-start', { meetingUrl: link }), deps);
+  const first = await a.json();
+  const again = link.replace('context=%7b%22Tid%22%3a1%7d', 'context=%7b%22Tid%22%3a2%7d');
+  const b = await handleBotStart(jsonReq('bot-start', { meetingUrl: again }), deps);
+  const second = await b.json();
+  assertEquals(b.status, 200);
+  assertEquals(second.botMeetingId, first.botMeetingId);
+  assertEquals(second.alreadyRunning, true);
+  assertEquals(created.length, 1);
+});
+
+Deno.test('bot-start: a different user cannot add a second bot to a meeting already covered', async () => {
+  const shared: BotMeetingRow[] = [];
+  const one = makeDeps({ userId: 'user-1', meetings: shared });
+  const two = makeDeps({ userId: 'user-2', meetings: shared });
+  const link = 'https://meet.google.com/abc-defg-hij';
+  await handleBotStart(jsonReq('bot-start', { meetingUrl: link }), one.deps);
+  const res = await handleBotStart(jsonReq('bot-start', { meetingUrl: link }), two.deps);
+  assertEquals(res.status, 409);
+  assertEquals(two.created.length, 0);
+});
+
+Deno.test('bot-start: an ended meeting does not block starting again', async () => {
+  const { deps, meetings, created } = makeDeps({});
+  const link = 'https://meet.google.com/xyz-abcd-efg';
+  await handleBotStart(jsonReq('bot-start', { meetingUrl: link }), deps);
+  meetings[0].status = 'ended';
+  const res = await handleBotStart(jsonReq('bot-start', { meetingUrl: link }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(created.length, 2);
 });

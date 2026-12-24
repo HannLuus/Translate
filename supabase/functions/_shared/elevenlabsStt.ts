@@ -67,7 +67,7 @@ function pcmToWav(pcm16: Uint8Array, sampleRate = 16000): Uint8Array {
 export function sanitizeKeyterms(terms: string[]): string[] {
   const out: string[] = [];
   for (const raw of terms) {
-    const t = raw.replace(/\([^)]*\)/g, ' ').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const t = raw.replace(/\([^)]*\)/g, ' ').replace(/[<>\[\]{}\\]/g, ' ').replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (t.length < 2 || t.length > 50) continue;
     if (t.split(' ').length > 5) continue;
     if (!out.includes(t)) out.push(t);

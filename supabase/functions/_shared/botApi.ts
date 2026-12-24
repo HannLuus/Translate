@@ -5,6 +5,8 @@ import {
   BOT_NAME,
   isAllowedMeetingUrl,
   latestRecallStatus,
+  ACTIVE_BOT_STATUSES,
+  meetingKey,
   mapRecallStatus,
   plainStatusDetail,
   recallApiBase,
@@ -145,12 +147,48 @@ export async function handleBotStart(req: Request, deps: BotApiDeps = defaultBot
     return json({ error: 'The meeting bot is not set up yet.' }, 503);
   }
 
+  // One assistant per meeting: never send a second bot to the same meeting.
+  const key = meetingKey(meetingUrl);
+  const findActive = async (): Promise<BotMeetingRow | null> => {
+    const res = await deps.rest(
+      `bot_meetings?meeting_key=eq.${encodeURIComponent(key)}&status=in.(${ACTIVE_BOT_STATUSES.join(',')})&select=*&order=created_at.desc&limit=1`,
+    );
+    if (!res.ok) return null;
+    return ((await res.json()) as BotMeetingRow[])[0] ?? null;
+  };
+  const existing = await findActive();
+  if (existing) {
+    let live = true;
+    const ageMs = deps.now() - Date.parse(existing.created_at ?? '');
+    if (Number.isFinite(ageMs) && ageMs > 8 * 3600 * 1000) live = false;
+    else if (existing.recall_bot_id) {
+      try {
+        const refreshed = await refreshFromRecall(deps, existing);
+        if (refreshed.status === 'ended' || refreshed.status === 'failed') live = false;
+      } catch {
+        /* if Recall cannot be asked, trust our record */
+      }
+    }
+    if (live) {
+      if (existing.user_id === gate.billing.user.id) {
+        return json({ botMeetingId: existing.id, alreadyRunning: true });
+      }
+      return json({ error: 'The Myanmar Meeting Assistant is already in this meeting.' }, 409);
+    }
+    await patchMeeting(deps, existing.id, {
+      status: 'ended',
+      status_detail: 'The meeting has ended',
+      ended_at: new Date(deps.now()).toISOString(),
+    });
+  }
+
   const insert = await deps.rest('bot_meetings', {
     method: 'POST',
     prefer: 'return=representation',
     body: JSON.stringify({
       user_id: gate.billing.user.id,
       meeting_url: meetingUrl,
+      meeting_key: key,
       status: 'creating',
       status_detail: 'Sending the bot…',
       subject: typeof body.subject === 'string' ? body.subject : null,
@@ -159,7 +197,13 @@ export async function handleBotStart(req: Request, deps: BotApiDeps = defaultBot
       started_at: new Date(deps.now()).toISOString(),
     }),
   });
-  if (!insert.ok) return json({ error: 'Could not start the meeting bot.' }, 500);
+  if (!insert.ok) {
+    // Two taps at the same moment: the database allows only one active bot per meeting.
+    const raced = await findActive();
+    if (raced && raced.user_id === gate.billing.user.id) return json({ botMeetingId: raced.id, alreadyRunning: true });
+    if (raced) return json({ error: 'The Myanmar Meeting Assistant is already in this meeting.' }, 409);
+    return json({ error: 'Could not start the meeting bot.' }, 500);
+  }
   const rows = (await insert.json()) as BotMeetingRow[];
   const row = rows[0];
   if (!row?.id) return json({ error: 'Could not start the meeting bot.' }, 500);

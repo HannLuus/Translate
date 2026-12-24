@@ -14,3 +14,7 @@ Deno.test('sanitizeKeyterms drops long, many-word and bracketed text', () => {
   assertEquals(out, ['Aye Chan', 'Hino truck']);
   assertEquals(out.every((t) => t.length <= 50), true);
 });
+
+Deno.test('sanitizeKeyterms removes characters ElevenLabs rejects (< > [ ] { } \\)', () => {
+  assertEquals(sanitizeKeyterms(['Ko <Win> Tun', 'plan [A]', 'a{b}c', 'path\\x', 'Okay Term']), ['Ko Win Tun', 'plan A', 'a b c', 'path x', 'Okay Term']);
+});

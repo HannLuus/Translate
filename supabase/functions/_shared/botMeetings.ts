@@ -26,6 +26,7 @@ export type BotMeetingRow = {
   ended_at: string | null;
   billed_seconds: number | null;
   created_at: string | null;
+  meeting_key?: string | null;
 };
 
 export type BotSegmentRow = {
@@ -55,6 +56,18 @@ export function isAllowedMeetingUrl(raw: string): boolean {
   const host = url.hostname.toLowerCase();
   return ALLOWED_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
 }
+
+/** Same meeting = same host + path (links to one meeting differ only in the query string). */
+export function meetingKey(raw: string): string {
+  try {
+    const u = new URL(raw.trim());
+    return `${u.hostname.toLowerCase()}${decodeURIComponent(u.pathname).replace(/\/+$/, '').toLowerCase()}`;
+  } catch {
+    return raw.trim().toLowerCase();
+  }
+}
+
+export const ACTIVE_BOT_STATUSES = ['creating', 'joining', 'lobby', 'recording'] as const;
 
 export function recallApiBase(region = 'ap-northeast-1'): string {
   const clean = region.trim() || 'ap-northeast-1';

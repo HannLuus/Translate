@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { ListenChoice } from './components/ListenChoice';
+import { MeetingClock } from './components/MeetingClock';
 import { BotAttendeeStrip } from './components/BotAttendeeStrip';
 import { PlatformSelector } from './components/PlatformSelector';
 import { DocumentTranslator } from './components/DocumentTranslator';
@@ -545,6 +546,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     };
   }, [activeProfile, peopleDirectory]);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [clockStartMs, setClockStartMs] = useState<number | null>(null);
+  const clockBalanceRef = useRef<number | null>(null);
   const appVersionLabel = getAppVersionLabel();
   const appBuildTime = getAppBuildTime();
 
@@ -610,6 +613,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const themEnglishHistoryRef = useRef<RecentMeetingLine[]>([]);
   const tabReferenceRef = useRef<TabReferenceCapture | null>(null);
   const [active, setActive] = useState(false);
+  const activeBalanceRef = useRef<number | null>(null);
+  activeBalanceRef.current = effectiveBalanceSeconds ?? null;
+  useEffect(() => {
+    if (active) {
+      clockBalanceRef.current = profile?.is_owner ? null : activeBalanceRef.current;
+      setClockStartMs(Date.now());
+    } else {
+      setClockStartMs(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
 
   const bumpDrop = useCallback((reason: string) => {
     setSelfDropped((n) => n + 1);
@@ -2370,8 +2385,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   useEffect(() => {
     if (!botMeetingId || !botActiveRef.current) return;
     let cancelled = false;
+    let inFlight = false;
     const poll = async () => {
-      if (cancelled || !botMeetingIdRef.current) return;
+      if (cancelled || inFlight || !botMeetingIdRef.current) return;
+      inFlight = true;
       try {
         const afterIdx = botAfterIdxRef.current;
         const data = await botStatus(botMeetingIdRef.current, afterIdx);
@@ -2406,7 +2423,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           setTranslationSegments((prev) => {
             const base = afterIdx === 0 ? prev.filter((s) => !s.speakerName) : prev;
             const next = [...base];
+            const seen = new Set(next.filter((x) => x.speakerName).map((x) => x.segmentIndex));
             for (const seg of data.segments) {
+              if (seen.has(seg.idx)) continue;
+              seen.add(seg.idx);
               const label = speakerLabelFor(seg.speaker, nextAttendees.length ? nextAttendees : botAttendeesRef.current);
               next.push({
                 id: ++segmentIdRef.current,
@@ -2449,6 +2469,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         }
       } catch {
         /* keep polling; the bot keeps working if the phone drops */
+      } finally {
+        inFlight = false;
       }
     };
     void poll();
@@ -3001,6 +3023,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               />
             )}
 
+            {active && clockStartMs != null && (
+              <MeetingClock startedAtMs={clockStartMs} balanceAtStartSec={clockBalanceRef.current} />
+            )}
             {listenMode === 'bot' && (active || botStatusLine) && (
               <p
                 className={`app__bot-status${/lobby/i.test(botStatusLine) ? ' app__bot-status--lobby' : ''}`}
@@ -3142,14 +3167,6 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             <details className="app__advanced">
               <summary className="app__advanced-summary">Advanced &amp; diagnostics</summary>
               <div className="app__advanced-body">
-                <label className="app__tts-toggle app__tts-toggle--testing" title="Keep full script on screen for the whole session so you can compare and give feedback.">
-                  <input
-                    type="checkbox"
-                    checked={testingMode}
-                    onChange={(e) => setTestingMode(e.target.checked)}
-                  />
-                  <span>Show Burmese + English side-by-side (full script)</span>
-                </label>
                 <p className="app__my-voice-diag" data-testid="my-voice-diag">
                   {t('myVoiceDiag', { heard: selfHeard, sent: selfSent, dropped: selfDropped })}
                   {Object.keys(selfDropReasons).length > 0 && (

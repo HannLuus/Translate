@@ -74,7 +74,29 @@
   border: 1px solid color-mix(in srgb, #4f46e5 45%, var(--border, #444));
   border-radius: 4px;
   background: color-mix(in srgb, #4f46e5 18%, var(--bg, #242424));
+  color: #fff;
 }
+.app__update-banner span { color: #fff; font-weight: 600; }
+.app__update-banner .app__update-reload {
+  background: #fff;
+  color: #1e1b4b;
+  border: 0;
+  border-radius: 4px;
+  padding: 0.35rem 0.8rem;
+  font-weight: 700;
+}
+.app__meeting-clock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.app__meeting-clock-time { font-variant-numeric: tabular-nums; }
+.app__meeting-clock-left { font-size: 0.9rem; font-weight: 500; opacity: 0.9; }
+.app__meeting-clock-left--low { color: #f59e0b; font-weight: 700; opacity: 1; }
 
 .app__update-reload {
   border: 1px solid color-mix(in srgb, #4f46e5 55%, #fff 20%);

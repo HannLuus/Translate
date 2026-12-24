@@ -24,11 +24,10 @@ export const BUSINESS_MAX_WORDS = 1000;
 export const SUBJECT_MIN_CHARS = 3;
 export const BRIEFING_MIN_WORDS = 10;
 
-export const MODE_SELECT_OPTIONS: { id: CaptureMode; labelKey: 'modeSelectOnline' | 'modeSelectDocument' | 'modeSelectUpload' | 'modeSelectMinutes' | 'modeSelectRoom' }[] = [
+export const MODE_SELECT_OPTIONS: { id: CaptureMode; labelKey: 'modeSelectOnline' | 'modeSelectDocument' | 'modeSelectUpload' | 'modeSelectRoom' }[] = [
   { id: 'desktop', labelKey: 'modeSelectOnline' },
   { id: 'translate_document', labelKey: 'modeSelectDocument' },
   { id: 'upload_recording', labelKey: 'modeSelectUpload' },
-  { id: 'record_meeting', labelKey: 'modeSelectMinutes' },
   { id: 'face_to_face', labelKey: 'modeSelectRoom' },
 ];
 
@@ -45,11 +44,11 @@ export function clampBusinessText(text: string): string {
 }
 
 export function normalizeStoredMode(stored: string | null): CaptureMode {
-  if (stored === 'english_meeting') return 'record_meeting';
+  // Old "Record a meeting" starts are gone; upload a phone recording instead.
+  if (stored === 'english_meeting' || stored === 'record_meeting') return 'upload_recording';
   if (stored === 'rooted_android') return 'face_to_face';
   if (
     stored === 'desktop' ||
-    stored === 'record_meeting' ||
     stored === 'face_to_face' ||
     stored === 'upload_recording' ||
     stored === 'translate_document'

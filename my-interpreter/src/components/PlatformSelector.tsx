@@ -35,9 +35,9 @@ export function PlatformSelector({
       {mode === 'upload_recording' && (
         <motion.div
           className="platform-selector__upload"
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
         >
           <input
             ref={fileInputRef}
@@ -52,6 +52,9 @@ export function PlatformSelector({
               onUploadFileChange(file);
             }}
           />
+          <p className="platform-selector__file-hint" role="status" data-testid="upload-phone-record-hint">
+            {t('uploadPhoneRecordHint')}
+          </p>
           <button
             type="button"
             className="platform-selector__choose-file"

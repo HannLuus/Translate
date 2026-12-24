@@ -40,10 +40,11 @@ describe('Task 17 — simple layout and meeting steps', () => {
     expect(normalizeStoredMode(null)).toBe('desktop');
     expect(normalizeStoredMode('')).toBe('desktop');
     expect(normalizeStoredMode('upload_recording')).toBe('upload_recording');
+    expect(normalizeStoredMode('record_meeting')).toBe('upload_recording');
   });
 
-  it('lists exactly 5 mode options in the drop-down', () => {
-    expect(MODE_SELECT_OPTIONS).toHaveLength(5);
+  it('lists exactly 4 mode options in the drop-down', () => {
+    expect(MODE_SELECT_OPTIONS).toHaveLength(4);
     const html = wrap(
       createElement(ModeSelect, {
         mode: 'desktop',
@@ -54,10 +55,10 @@ describe('Task 17 — simple layout and meeting steps', () => {
     expect(html).toContain(en.modeSelectOnline);
     expect(html).toContain(en.modeSelectDocument);
     expect(html).toContain(en.modeSelectUpload);
-    expect(html).toContain(en.modeSelectMinutes);
+    expect(html).not.toContain(en.modeSelectMinutes);
     expect(html).toContain(en.modeSelectRoom);
     const optionCount = (html.match(/<option /g) ?? []).length;
-    expect(optionCount).toBe(5);
+    expect(optionCount).toBe(4);
   });
 
   it('hides meeting steps in document mode and shows them for meetings/uploads', () => {

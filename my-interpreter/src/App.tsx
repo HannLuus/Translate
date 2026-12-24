@@ -2869,7 +2869,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             {mode === 'desktop' && !active && (
               <>
                 <ListenChoice
-                  allowShare={!!profile?.is_owner}
+                  allowShare={false}
                   mode={listenMode}
                   link={meetingLink}
                   disabled={active}
@@ -3223,6 +3223,21 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             <details className="app__advanced">
               <summary className="app__advanced-summary">Advanced &amp; diagnostics</summary>
               <div className="app__advanced-body">
+                {profile?.is_owner && (
+                  <label className="app__tts-toggle" data-testid="owner-share-switch">
+                    <input
+                      type="checkbox"
+                      checked={listenMode === 'share'}
+                      disabled={active}
+                      onChange={(e) => {
+                        const next = e.target.checked ? 'share' : 'bot';
+                        setListenMode(next);
+                        writeUserPref(user?.id, LISTEN_MODE_PREF, next);
+                      }}
+                    />
+                    <span>Testing only: share my screen instead of sending the assistant</span>
+                  </label>
+                )}
                 <p className="app__my-voice-diag" data-testid="my-voice-diag">
                   {t('myVoiceDiag', { heard: selfHeard, sent: selfSent, dropped: selfDropped })}
                   {Object.keys(selfDropReasons).length > 0 && (

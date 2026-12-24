@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
-import { EXAMPLE_BUSINESS_TEXT, countWords, isStep0Complete, isStep1Complete, isStep2Complete, isStep3PeopleComplete, BUSINESS_MAX_WORDS, BUSINESS_MIN_WORDS } from '../lib/meetingSetup';
+import { EXAMPLE_BUSINESS_TEXT, countWords, isStep0Complete, isStep1Complete, isStep2Complete, BUSINESS_MAX_WORDS, BUSINESS_MIN_WORDS } from '../lib/meetingSetup';
 import {
   PLACEHOLDER_POSITION,
   applySelectedPeopleToProfile,
@@ -115,7 +115,7 @@ export function MeetingSetupWizard({
 
   const stepLabel = useMemo(() => {
     if (phase === 'business') return t('wizardStep0Label');
-    return t('wizardStepOf', { step: phase, total: 3 });
+    return t('wizardStepOf', { step: phase, total: 2 });
   }, [phase, t]);
 
   if (!open) return null;
@@ -146,10 +146,7 @@ export function MeetingSetupWizard({
       setPhase(2);
       return;
     }
-    if (phase === 2) {
-      setPhase(3);
-      return;
-    }
+    // Two steps only: the bot learns who is in the meeting by itself (names + positions come from the call).
     onMeetingDone();
     onClose();
   };
@@ -167,10 +164,9 @@ export function MeetingSetupWizard({
     disabled ||
     (phase === 'business' && !isStep0Complete(businessText, false)) ||
     (phase === 1 && !isStep1Complete(meetingTitle)) ||
-    (phase === 2 && !isStep2Complete(profile.briefing, nothingSpecial)) ||
-    (phase === 3 && !isStep3PeopleComplete(selected, justMe));
+    (phase === 2 && !isStep2Complete(profile.briefing, nothingSpecial));
 
-  const nextLabel = phase === 3 || (phase === 'business' && kind === 'business') ? t('wizardDone') : t('wizardNext');
+  const nextLabel = phase === 2 || phase === 3 || (phase === 'business' && kind === 'business') ? t('wizardDone') : t('wizardNext');
   const backDisabled = phase === 'business' || (phase === 1 && !includeBusinessStep);
 
   const title =

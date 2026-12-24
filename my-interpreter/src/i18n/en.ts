@@ -30,23 +30,26 @@ export const en = {
   heroEyebrow: 'Burmese ↔ English',
   heroTitle: 'Understand Burmese meetings, minute by minute.',
   heroSub:
-    'Burmese → English translation of your Zoom, Teams and Google Meet calls, minute by minute — plus full meeting minutes and your English replies spoken in Burmese.',
+    'Burmese → English translation of your Zoom, Teams and Google Meet meetings, a few seconds after each person speaks — plus full meeting minutes.',
   heroCta: 'Try {minutes} min free (companies)',
   heroHowItWorks: 'See how it works',
   heroNote: 'No credit card required · {minutes} free minutes for registered companies',
-  heroPreviewBar: 'Online meeting · Zoom / Teams tab',
+  heroPreviewBar:
+    'Online meeting · Zoom / Teams / Meet',
   heroPreviewBadge: 'Translating',
-  heroPreviewReplyLabel: 'Your reply (spoken aloud in Burmese)',
+  heroPreviewReplyLabel:
+    'Your reply (translated into Burmese)',
 
   // Landing How it works
   howTitle: 'How it works',
   howLead: 'Three steps from joining a call to leaving with clear English minutes.',
-  howStep1Title: 'Pick where the meeting is',
+  howStep1Title:
+    'Paste the meeting link',
   howStep1Text:
-    'Choose a Zoom, Teams, or Google Meet tab on your computer, a phone call on speaker, or upload a recorded file.',
+    'Paste your Zoom, Teams or Google Meet link and press Start. "Myanmar Meeting Assistant" joins the meeting for you. Or upload a recorded file or a document.',
   howStep2Title: 'Read & reply in the meeting',
   howStep2Text:
-    'Read the English as the meeting goes (about a minute behind). Type or speak your reply in English and play it aloud in Burmese.',
+    'Read the English a few seconds after each person speaks. Say your own reply in English and get it in Burmese.',
   howStep3Title: 'Get minutes & a clean transcript',
   howStep3Text:
     'After the meeting, generate structured minutes with key points, decisions, and action items — or download the full record.',
@@ -178,7 +181,7 @@ export const en = {
   limits1Text: 'For legal or medical decisions, confirm with a certified interpreter.',
   limits2Strong: 'iPhone:',
   limits2Text:
-    "works with the microphone; capturing a meeting tab's audio needs Chrome or Edge on a computer.",
+    'works too. The assistant joins your meeting from the cloud, so you only need this app open on your phone.',
 
   // FAQ
   faqTitle: 'Frequently asked questions',
@@ -187,7 +190,7 @@ export const en = {
     'It is built on leading speech-to-text and Gemini language models tuned for Burmese meetings, including mixed Burmese/English speech. Clear audio gives very strong day-to-day business accuracy, though AI can still mishear names or technical terms — adding a meeting glossary helps.',
   faq2Q: 'Which devices and browsers work?',
   faq2A:
-    'It runs in your browser on Windows, Mac, Android, and iPhone — no app store download required. For capturing audio from a Zoom, Teams, or Google Meet browser tab, use Chrome or Edge on a computer. On iPhone or Android, use the microphone mode for a phone call on speaker or recording in the room.',
+    'It runs in your browser on Windows, Mac, Android and iPhone — no app store download. For a Zoom, Teams or Google Meet meeting you only paste the meeting link and the assistant joins the meeting by itself, so it works on any device.',
   faq3Q: 'Is my meeting audio or document stored?',
   faq3A:
     'No. We do not store your meeting audio or uploaded document files. We only store your account email, glossary/scenario profiles, payment records, and saved meeting text if you choose to save a meeting.',
@@ -199,7 +202,7 @@ export const en = {
     'Yes. Because document translation reads the page visually, it handles scanned PDFs and photos in both Unicode and older Zawgyi fonts, and exports a clean English Word (.docx) file.',
   faq6Q: 'How are minutes counted?',
   faq6A:
-    'Minutes are only deducted while you are actively recording or interpreting a meeting (or 2 minutes per page for document translation). Reading your transcript or generating minutes afterwards does not use extra balance.',
+    'While "Myanmar Meeting Assistant" is in your meeting, time is counted by the clock: 1 hour in the meeting uses 1 hour of your plan. A recorded file uses its own length, and a document uses 2 minutes per page. Pressing Stop sends the assistant out of the meeting right away. Reading your transcript or generating minutes afterwards uses nothing extra.',
   faq7Q: 'Can I share my account with my team?',
   faq7A: 'No — each account is for one person. Sharing logins is not allowed.',
   faq8Q: 'What is your refund policy?',
@@ -213,7 +216,7 @@ export const en = {
     'Only to stop abuse of the free trial. We do not share it, and the certificate file is deleted after 180 days.',
   faq10Q: 'How fast is the translation?',
   faq10A:
-    'About one minute behind the speaker. The app translates in one-minute pieces so nothing is skipped and names come out right. It is made for meetings, not for quick back-and-forth chat.',
+    'A few seconds behind the speaker: each sentence is translated as soon as the person pauses. It is made for meetings, not for quick back-and-forth chat.',
   faq11Q: 'How do I pay in Myanmar?',
   faq11A:
     '1. Choose an hour pack and pay via KBZPay, WavePay, or Bank transfer using the exact Kyat amount and reference code shown (put the reference code in your transfer note if the app allows it). 2. Upload the screenshot of your payment showing Successful, the amount, and the date. 3. Wait for confirmation — we check every payment by hand and add your hours within 24 hours (usually much sooner), so please pay at least one day before your meeting. You will get an email as soon as your hours are added.',
@@ -303,8 +306,10 @@ export const en = {
   // First-Run Guide
   guideTitle: 'Where is your meeting?',
   guideSubtitle: 'Pick one option below and we will set up the right mode for you.',
-  guideChoice1Title: 'Zoom, Teams, or Meet on a computer (Recommended)',
-  guideChoice1Desc: 'Listen to the call in your browser tab and see English about a minute behind.',
+  guideChoice1Title:
+    'Zoom, Teams or Google Meet (Recommended)',
+  guideChoice1Desc:
+    'Paste the meeting link. The assistant joins the meeting and you read English a few seconds after each person speaks.',
   guideChoice2Title: 'Phone call',
   guideChoice2Desc: 'Put the phone on speaker and let your mic hear both sides (about a minute behind).',
   guideChoice3Title: 'Microphone (recording in the room)',
@@ -321,9 +326,12 @@ export const en = {
   guideSkip: 'Skip for now',
 
   // Guide steps per choice
-  guideZoomStep1: 'Open your Zoom, Teams, or Google Meet call in Chrome or Edge on your computer.',
-  guideZoomStep2: 'Click Start, choose the meeting tab, and tick "Also share tab audio".',
-  guideZoomStep3: 'Read the English as the meeting goes (about a minute behind), and type or speak replies in English.',
+  guideZoomStep1:
+    'Open your Zoom, Teams or Google Meet meeting and copy its link.',
+  guideZoomStep2:
+    'Paste the link in the app and press Start. When "Myanmar Meeting Assistant" asks to join, admit it from the lobby.',
+  guideZoomStep3:
+    'Read the English as people speak. Press Stop when the meeting ends and the assistant leaves.',
   guidePhoneStep1: 'Put your phone call on speakerphone near your computer or second device.',
   guidePhoneStep2: 'Click Start and allow microphone access when your browser asks.',
   guidePhoneStep3: 'See Burmese translated to English (about a minute behind), and tap Reply to speak back in Burmese.',
@@ -705,7 +713,8 @@ export const en = {
   wizardStep3Why: 'Names are the hardest part of Burmese. Spelling them correctly here fixes them in the minutes.',
   editMeetingDetails: 'Edit meeting details',
   meetingSetupNeeded: 'Finish the 2 meeting steps, then press Start.',
-  onlineMeetingHint: 'When you click Start, choose the Teams tab and tick Share tab audio.',
+  onlineMeetingHint:
+    'Paste the meeting link, then press Start. Admit "Myanmar Meeting Assistant" when it asks to join.',
   includeMyVoiceLabel: 'Include my voice',
   alsoShowMyWordsInBurmese: 'Also show my words in Burmese',
   myVoiceListening: 'My voice: listening',

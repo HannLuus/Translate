@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileAudio, Monitor, Phone, Sparkles, Users, X } from 'lucide-react';
+import { FileAudio, Monitor, Sparkles, X } from 'lucide-react';
 import { useI18n, type TranslationKey } from '../i18n';
 import type { CaptureMode } from '../types';
 import { WhyPrepareCard } from './PrepTutorial';
@@ -24,8 +24,8 @@ const GUIDE_CHOICES: GuideChoiceConfig[] = [
     titleKey: 'guideChoice1Title',
     descKey: 'guideChoice1Desc',
     steps: ['guideZoomStep1', 'guideZoomStep2', 'guideZoomStep3'],
-    imageSrc: '/guide/zoom-tab-audio.png',
-    imageAlt: 'Chrome Share tab audio checkbox example',
+    imageSrc: '',
+    imageAlt: '',
     icon: Monitor,
   },
   {
@@ -37,26 +37,6 @@ const GUIDE_CHOICES: GuideChoiceConfig[] = [
     imageSrc: '/guide/file-or-doc.png',
     imageAlt: 'Upload audio file or scanned Burmese document',
     icon: FileAudio,
-  },
-  {
-    id: 'phone',
-    mode: 'face_to_face',
-    titleKey: 'guideChoice2Title',
-    descKey: 'guideChoice2Desc',
-    steps: ['guidePhoneStep1', 'guidePhoneStep2', 'guidePhoneStep3'],
-    imageSrc: '/guide/phone-speaker.png',
-    imageAlt: 'Phone call on speakerphone next to microphone',
-    icon: Phone,
-  },
-  {
-    id: 'room',
-    mode: 'face_to_face',
-    titleKey: 'guideChoice3Title',
-    descKey: 'guideChoice3Desc',
-    steps: ['guideRoomStep1', 'guideRoomStep2', 'guideRoomStep3'],
-    imageSrc: '/guide/in-person-mic.png',
-    imageAlt: 'Meeting room microphone setup',
-    icon: Users,
   },
 ];
 
@@ -162,14 +142,16 @@ export function FirstRunGuide({ onSelectMode, onStartPrepTutorial, onClose }: Fi
           </>
         ) : (
           <div className="guide-detail">
-            <div className="guide-detail__img-wrap">
-              <img
-                src={selected.imageSrc}
-                alt={selected.imageAlt}
-                className="guide-detail__img"
-                loading="eager"
-              />
-            </div>
+            {selected.imageSrc && (
+              <div className="guide-detail__img-wrap">
+                <img
+                  src={selected.imageSrc}
+                  alt={selected.imageAlt}
+                  className="guide-detail__img"
+                  loading="eager"
+                />
+              </div>
+            )}
 
             <ol className="guide-steps">
               <li>

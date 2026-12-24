@@ -23,7 +23,7 @@ describe('i18n', () => {
       expect(val, `en.${key} matched banned phrase`).not.toMatch(banned);
     }
     expect(en.faq10Q).toBe('How fast is the translation?');
-    expect(en.faq10A).toContain('About one minute behind the speaker');
+    expect(en.faq10A).toContain('A few seconds behind the speaker');
     expect(en.modeDesktopRecommended).toBe('Recommended');
     expect(en.modeMicTitle).toBe('Microphone (phone call on speaker or recording in the room)');
     expect(en.modeMicDesc).toBe('About a minute behind — best for listening, not for quick back-and-forth.');

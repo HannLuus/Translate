@@ -53,8 +53,8 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
             <strong>Forwarded meeting invitations (optional):</strong> if you forward an invitation
             to <code>meetings@vetrojunction.com</code>, we only read the invitation you send us:
             title, time, agenda, names and email addresses. We use it only to prepare YOUR meeting.
-            We never email the other attendees, never join the meeting, and never share or sell the
-            information. Delete an invitation in the app any time; unused invitations are deleted
+            We never email the other attendees and never share or sell the information. We only
+            join a meeting when you paste its link and press Start. Delete an invitation in the app any time; unused invitations are deleted
             after 60 days.
           </li>
           <li>
@@ -93,6 +93,12 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
           </li>
 <li>
             <strong>Groq:</strong> speech-to-text for English speech (replies and English meetings).
+          </li>
+          <li>
+            <strong>Recall.ai (Tokyo region):</strong> the "Myanmar Meeting Assistant" that joins
+            your Zoom, Teams or Google Meet meeting when you press Start, and passes each
+            speaker&apos;s audio and the list of attendees to us for translation. It only joins the
+            meeting whose link you give us and leaves when you press Stop.
           </li>
           <li>
             <strong>PayPal &amp; PayFast:</strong> payment processing when you purchase hour packs.

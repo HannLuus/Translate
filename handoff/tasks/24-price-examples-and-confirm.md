@@ -1,0 +1,20 @@
+# Task 24 — "What will it cost?" answers for customers (documents, recordings, meetings)
+
+Written by Claude, 24 Dec 2026. Lucas: "Customers will ask how much a 5-page document costs, or one A4 page with 30 lines. We need answers to those questions somewhere in our documentation." Decisions (Lucas agreed): ONE currency = hours of plan. Live meeting = 1 hour of plan per hour. Uploaded recording = 1 hour per hour of audio. Document = 2 minutes per page (`DOC_MINUTES_PER_PAGE`). Do NOT change any rates. Customers think in money, so every example shows the price in US$ and Ks at the CURRENT launch packs (use the constants that the pricing section already uses; never hard-code a price twice).
+
+## Build
+1. **Pricing page: new section "What will it cost?"** (on `/pricing`, in `PricingPage.tsx`, after the packs). A small calculator + a table of examples:
+   - Calculator, 3 tabs: **Document** (number of pages) · **Recorded meeting** (hours + minutes) · **Live meeting** (hours + minutes). Result line: "That uses **X minutes** of your plan — about **US$ a.bc / n,nnn Ks** on the 1-hour pack, **US$ d.ef / m,mmm Ks** on the 25-hour pack." (price per minute = pack price / pack minutes; round up to the next cent and next 10 Ks.)
+   - Table of examples (computed from the constants, not typed): 1 page (one A4 page, about 30 lines) · 5 pages · 20 pages · 100 pages · 30-minute recording · 1-hour recording · 1-hour live meeting · the free company trial (30 min = how many pages / how long a meeting).
+   - Plain answers under it: "What is one page?" (each page of a PDF, each photo or scan is one page; a page costs the same whether it has 3 lines or 40), "Does a blank page cost?" (check the code: say what really happens), "What if the translation fails?" (state what the code does; if a failed page is still charged, say so and tell Claude in the report), "Do hours expire?" (12 months), "Is there a minimum?" (check the code).
+   - Read the real rules from the code (`translate-document-page`, `interpret`, `bot-relay` billing, the booking/pack constants) and describe EXACTLY what happens. If something in the code differs from the decisions above, do not change it; list it in the report.
+2. **Landing FAQ** (`LandingPage.tsx`): add 3 questions with short answers: "How much does it cost to translate a document?" (example: 5 pages = 10 minutes = about US$ x), "How much does a recorded meeting cost?", "How much does a live meeting cost?". Keep it to 2-3 sentences each; link to `/pricing` for the calculator.
+3. **Tell before charging.** In the app, before a document translation starts and before a recording upload starts, show ONE line above the Start button: "This document: 12 pages = **24 minutes** of your plan." / "This recording: 1 h 12 min = **72 minutes** of your plan." plus "You have X minutes left." If the cost is more than the minutes left, say so in plain words and offer **Buy hours**; do not start. No extra confirmation dialog or extra button: the line is enough (Start is the confirmation).
+4. **Log document usage.** `translate-document-page` and `translate-document-summary` do not write to `usage_events`. Add a row per Gemini call using the same helper the other functions use (provider `gemini`, op `generate`, user id) and put input/output/thinking token counts in `detail` if the response gives them, so Claude can measure the real cost per page. Additive only; do not change translation behaviour. Unit tests with stand-ins.
+5. Strings: English in `en.ts`, Burmese in `my.ts` marked `// REVIEW: Thuzar (task 24)`.
+
+## Tests
+`npm run build`, `npx vitest run` (add tests: calculator maths for 1/5/100 pages, rounding up, 1h pack vs 25h pack, trial example, the "not enough minutes" line), `deno check` and `deno test` for the changed functions, a Playwright check of `/pricing` at 820 and 360 wide with screenshots in `handoff/reports/screenshots/`. Never call real Gemini/Recall in tests.
+
+## Report
+Plain English. Put the exact example numbers the page shows into the report. List any place where the code's real rule differs from the decisions above. Commit + push the BRANCH (never main), stop.

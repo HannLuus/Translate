@@ -704,7 +704,7 @@ export const en = {
   wizardStep3Title: 'Who is in the meeting',
   wizardStep3Why: 'Names are the hardest part of Burmese. Spelling them correctly here fixes them in the minutes.',
   editMeetingDetails: 'Edit meeting details',
-  meetingSetupNeeded: 'Finish the 3 meeting steps, then press Start.',
+  meetingSetupNeeded: 'Finish the 2 meeting steps, then press Start.',
   onlineMeetingHint: 'When you click Start, choose the Teams tab and tick Share tab audio.',
   includeMyVoiceLabel: 'Include my voice',
   alsoShowMyWordsInBurmese: 'Also show my words in Burmese',

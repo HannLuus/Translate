@@ -245,6 +245,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [nothingSpecial, setNothingSpecial] = useState(false);
   const [justMe, setJustMe] = useState(false);
   const [meetingSetupComplete, setMeetingSetupComplete] = useState(false);
+  const freshMeetingNeededRef = useRef(false);
+  const prevActiveForResetRef = useRef(false);
   const [peopleDirectory, setPeopleDirectory] = useState<PersonRecord[]>([]);
   const [permanentGlossary, setPermanentGlossary] = useState<GlossaryEntry[]>([]);
   const [showPeopleManager, setShowPeopleManager] = useState(false);
@@ -618,6 +620,21 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const tabReferenceRef = useRef<TabReferenceCapture | null>(null);
   const [active, setActive] = useState(false);
   const activeBalanceRef = useRef<number | null>(null);
+
+  // When a meeting ends: empty the link box and ask for fresh meeting steps next time,
+  // so the next customer never sees (or reuses) the previous meeting's link, subject or briefing.
+  useEffect(() => {
+    if (prevActiveForResetRef.current && !active && mode === 'desktop') {
+      freshMeetingNeededRef.current = true;
+      setMeetingLink('');
+      writeUserPref(user?.id, MEETING_LINK_PREF, '');
+      setMeetingSetupComplete(false);
+      writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
+    }
+    prevActiveForResetRef.current = active;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
   activeBalanceRef.current = effectiveBalanceSeconds ?? null;
   useEffect(() => {
     if (active) {
@@ -1608,9 +1625,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setWizardKind('meeting');
       setIncludeBusinessStep(!businessDone);
       setWizardStartStep(opts?.step ?? 1);
+      if (freshMeetingNeededRef.current) {
+        // The last meeting is over: a new meeting starts with EMPTY subject and briefing.
+        freshMeetingNeededRef.current = false;
+        setMeetingTitle('');
+        meetingTitleRef.current = '';
+        setProfiles((prev) => prev.map((p) => (p.id === activeProfileId ? { ...p, briefing: '' } : p)));
+        setNothingSpecial(false);
+        setJustMe(false);
+      }
     }
     setPrepModalOpen(true);
-  }, [user?.id, businessSkipped]);
+  }, [user?.id, businessSkipped, activeProfileId]);
 
   const startInterpretation = useCallback(async () => {
     setError(null);
@@ -2363,6 +2389,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   const beginContinueMeeting = useCallback((meeting: SavedMeetingRow) => {
     setShowSavedMeetings(false);
+    freshMeetingNeededRef.current = false;
     continueMeetingIdRef.current = meeting.id;
     continueChoiceRef.current = 'continue';
     setMeetingTitle(meeting.title);

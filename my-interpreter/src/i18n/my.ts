@@ -870,7 +870,7 @@ export const my: TranslationDict = {
   // REVIEW: Thuzar (task 17)
   editMeetingDetails: 'အစည်းအဝေး အချက်အလက် ပြင်ရန်',
   // REVIEW: Thuzar (task 17)
-  meetingSetupNeeded: 'အစည်းအဝေး အဆင့် ၃ ဆင့် ပြီးမှ Start နှိပ်ပါ။',
+  meetingSetupNeeded: 'အစည်းအဝေး အဆင့် ၂ ဆင့် ပြီးမှ Start နှိပ်ပါ။',
   // REVIEW: Thuzar (task 17)
   onlineMeetingHint: 'Start နှိပ်သောအခါ Teams tab ကို ရွေးပြီး Share tab audio ကို အမှန်ခြစ်ပါ။',
   // REVIEW: Thuzar (task 17)

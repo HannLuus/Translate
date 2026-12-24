@@ -784,6 +784,10 @@ export const en = {
   botNewPerson: 'New person: {name} — add name and position?',
   botDismissPerson: 'Dismiss',
   botTwoOnOneDevice: 'Two people on one device show as one name.',
+  downloadMinutesPdf: 'Download minutes (PDF)',
+  downloadMinutesPdfBusy: 'Preparing PDF…',
+  downloadMinutesPdfError: 'Could not make the PDF. Please try again.',
+  downloadMinutesText: 'Download as text',
 } as const;
 
 export type TranslationKey = keyof typeof en;

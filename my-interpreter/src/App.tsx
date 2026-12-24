@@ -118,8 +118,9 @@ import { PurchasesPanel } from './components/PurchasesPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
 import { ContinueMeetingPrompt } from './components/ContinueMeetingPrompt';
 import { ActionItemsTable } from './components/ActionItemsTable';
+import { MinutesDownloadButtons } from './components/MinutesDownloadButtons';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { buildMinutesSpeechText, formatMinutesDownload, getActionItemRows } from './lib/meetingFormat';
+import { buildMinutesSpeechText, getActionItemRows } from './lib/meetingFormat';
 import { getRecordingBalanceSeconds, hasActiveTrialGrant } from './lib/supabase';
 import { createSavedMeeting, getLatestSavedMeeting, getSavedMeeting, updateSavedMeeting, type SavedMeetingRow } from './services/meetingsDb';
 import {
@@ -3572,20 +3573,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     ? 'Stop reading'
                     : 'Read minutes aloud'}
               </button>
-              <button
-                type="button"
-                className="app__btn app__btn--secondary app__clean-download"
-                onClick={() => {
-                  const blob = new Blob([formatMinutesDownload(minutesResult)], { type: 'text/plain;charset=utf-8' });
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(blob);
-                  a.download = `meeting-minutes-${new Date().toISOString().slice(0, 10)}.txt`;
-                  a.click();
-                  URL.revokeObjectURL(a.href);
-                }}
-              >
-                Download meeting minutes
-              </button>
+              <MinutesDownloadButtons
+                minutes={minutesResult}
+                title={meetingTitle}
+                startedAt={sessionStartedAtRef.current}
+                durationSeconds={recordingSecondsUsedRef.current}
+                people={peopleSnapshotRef.current?.people}
+                attendanceBlock={minutesResult.attendanceBlock || peopleSnapshotRef.current?.attendanceBlock}
+              />
               <button
                 type="button"
                 className="app__btn app__btn--secondary"
@@ -3645,10 +3640,6 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         <div className="app__modal-backdrop">
           <SavedMeetingsPanel
             onClose={() => setShowSavedMeetings(false)}
-            userEmail={user?.email ?? null}
-            attendeeContacts={selectedPeopleFromProfile(activeProfile, peopleDirectory)
-              .filter((d) => d.email?.trim())
-              .map((d) => ({ name: d.name, email: d.email!.trim() }))}
             onContinue={beginContinueMeeting}
           />
         </div>

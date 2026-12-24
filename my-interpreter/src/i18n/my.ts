@@ -1033,4 +1033,12 @@ export const my: TranslationDict = {
   botDismissPerson: 'ပယ်မည်',
   // REVIEW: Thuzar (task 23)
   botTwoOnOneDevice: 'စက်တစ်လုံးတွင် လူနှစ်ဦးရှိလျှင် အမည်တစ်ခုသာ ပေါ်သည်။',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesPdf: 'အစည်းအဝေးမှတ်တမ်း PDF ဒေါင်းလုဒ်လုပ်မည်',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesPdfBusy: 'PDF ပြင်ဆင်နေသည်…',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesPdfError: 'PDF မလုပ်နိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesText: 'စာသားဖိုင်အဖြစ် ဒေါင်းလုဒ်လုပ်မည်',
 } as const;

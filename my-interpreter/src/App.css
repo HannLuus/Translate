@@ -684,6 +684,33 @@
   margin-bottom: 0.5rem;
 }
 
+.app__minutes-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.35rem 0 0.6rem;
+}
+
+.app__minutes-downloads .app__clean-download {
+  margin-bottom: 0;
+}
+
+.app__minutes-text-link {
+  background: none;
+  border: none;
+  padding: 0.2rem 0;
+  color: #475569;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.app__minutes-downloads .auth-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .app__clean-summary {
   margin: 0 0 0.5rem 0;
   font-size: 0.9rem;

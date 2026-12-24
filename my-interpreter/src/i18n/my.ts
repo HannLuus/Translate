@@ -844,4 +844,37 @@ export const my: TranslationDict = {
   continueThisMeeting: 'ဆက်မည်',
   // REVIEW: Thuzar (task 21)
   helpInternetDrop: 'အင်တာနက် ပြတ်ရင် အသံကို သိမ်းထားသည်။ Teams ပိတ်ရင် လင့်ခ်အဟောင်းနဲ့ ပြန်ဝင်ပြီး ဤနေရာတွင် ပြန်ချိတ်မည် ကို နှိပ်ပါ။',
+
+  // REVIEW: Thuzar (task 22)
+  howShouldIListen: 'ဘယ်လို နားထောင်ရမလဲ။',
+  // REVIEW: Thuzar (task 22)
+  sendTheBot: 'ဘော့တ် ပို့မည် (အကြံပြု)',
+  // REVIEW: Thuzar (task 22)
+  iWillShareScreen: 'မျက်နှာပြင် မျှဝေမည်',
+  // REVIEW: Thuzar (task 22)
+  pasteMeetingLink: 'Teams / Zoom / Meet လင့်ခ် ကူးထည့်ပါ',
+  // REVIEW: Thuzar (task 22)
+  botJoinNotice: 'အစည်းအဝေးရှိ လူတိုင်း "Vetro Junction Interpreter" ဝင်လာသည်ကို မြင်မည်။ ဘာသာပြန်ဖြစ်ကြောင်း ပြောပြပါ။',
+  // REVIEW: Thuzar (task 22)
+  botSending: 'ဘော့တ် ပို့နေသည်…',
+  // REVIEW: Thuzar (task 22)
+  botLobby: 'ဘော့တ်သည် စောင့်ခန်းတွင် ရှိသည် — Teams တွင် "Vetro Junction Interpreter" ကို ဝင်ခွင့်ပြုပါ',
+  // REVIEW: Thuzar (task 22)
+  botListening: 'နားထောင်နေသည် — လူ {count} ဦး',
+  // REVIEW: Thuzar (task 22)
+  botListeningOne: 'နားထောင်နေသည် — လူ ၁ ဦး',
+  // REVIEW: Thuzar (task 22)
+  botNeedLink: 'Teams, Zoom သို့မဟုတ် Google Meet လင့်ခ် အရင် ကူးထည့်ပါ။',
+  // REVIEW: Thuzar (task 22)
+  botHostDidNotAdmit: 'အိမ်ရှင်က ဘော့တ်ကို ဝင်ခွင့်မပြုပါ',
+  // REVIEW: Thuzar (task 22)
+  botMeetingEnded: 'အစည်းအဝေး ပြီးသွားပါပြီ',
+  // REVIEW: Thuzar (task 22)
+  botHoursRanOut: 'သင့်နာရီ ကုန်သွားပါပြီ',
+  // REVIEW: Thuzar (task 22)
+  botNotAllowed: 'ဤအစည်းအဝေးသည် ဘော့တ်ကို ခွင့်မပြုပါ — မျက်နှာပြင် မျှဝေခြင်းကို သုံးပါ',
+  // REVIEW: Thuzar (task 22)
+  botUseShareInstead: 'မျက်နှာပြင် မျှဝေခြင်းကို သုံးမည်',
+  // REVIEW: Thuzar (task 22)
+  botStop: 'ရပ်မည်',
 } as const;

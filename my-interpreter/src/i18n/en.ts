@@ -685,6 +685,23 @@ export const en = {
   continueMeetingNew: 'Start a new meeting',
   continueThisMeeting: 'Continue',
   helpInternetDrop: 'If the internet drops: your audio is kept. If Teams ends, rejoin with the same link, then tap Reconnect here.',
+
+  howShouldIListen: 'How should I listen?',
+  sendTheBot: 'Send the bot (recommended)',
+  iWillShareScreen: 'I will share my screen',
+  pasteMeetingLink: 'Paste the Teams / Zoom / Meet link',
+  botJoinNotice: 'Everyone in the meeting will see "Vetro Junction Interpreter" join. Tell them it is the interpreter.',
+  botSending: 'Sending the bot…',
+  botLobby: 'The bot is waiting in the lobby — please admit "Vetro Junction Interpreter" in Teams',
+  botListening: 'Listening — {count} people',
+  botListeningOne: 'Listening — 1 person',
+  botNeedLink: 'Paste a Teams, Zoom, or Google Meet link first.',
+  botHostDidNotAdmit: 'The host did not admit the bot',
+  botMeetingEnded: 'The meeting has ended',
+  botHoursRanOut: 'Your hours ran out',
+  botNotAllowed: 'This meeting does not allow bots — use screen sharing instead',
+  botUseShareInstead: 'Use screen sharing instead',
+  botStop: 'Stop',
 } as const;
 
 export type TranslationKey = keyof typeof en;

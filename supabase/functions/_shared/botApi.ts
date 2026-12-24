@@ -1,0 +1,349 @@
+import { corsHeaders, handleCors } from './cors.ts';
+import { requireUser, requireUserWithBalance } from './billing.ts';
+import { rest } from './supabaseAuth.ts';
+import {
+  BOT_NAME,
+  isAllowedMeetingUrl,
+  latestRecallStatus,
+  mapRecallStatus,
+  plainStatusDetail,
+  recallApiBase,
+  recallAuthHeader,
+  relayWebsocketUrl,
+  signBotRelayToken,
+  type BotMeetingRow,
+  type BotMeetingStatus,
+  type BotSegmentRow,
+} from './botMeetings.ts';
+
+const JSON_HEADERS = { ...corsHeaders, 'Content-Type': 'application/json' };
+
+export type RecallClient = {
+  createBot: (body: Record<string, unknown>) => Promise<{ id: string }>;
+  getBot: (id: string) => Promise<{ status_changes?: Array<{ code?: string; sub_code?: string | null }> }>;
+  leaveCall: (id: string) => Promise<void>;
+};
+
+export type BotApiDeps = {
+  requireUserWithBalance: typeof requireUserWithBalance;
+  requireUser: typeof requireUser;
+  rest: typeof rest;
+  recall: RecallClient;
+  relaySecret: () => string;
+  relayWsBase: () => string;
+  now: () => number;
+  statusCache: Map<string, { at: number; bot: { status_changes?: Array<{ code?: string; sub_code?: string | null }> } }>;
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+}
+
+function envRecall(): RecallClient {
+  const key = Deno.env.get('RECALL_API_KEY')?.trim() ?? '';
+  const region = Deno.env.get('RECALL_REGION')?.trim() || 'ap-northeast-1';
+  const base = recallApiBase(region);
+  const headers = {
+    Authorization: recallAuthHeader(key),
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  return {
+    async createBot(body) {
+      if (!key) throw new Error('Recall is not configured');
+      const res = await fetch(`${base}/bot`, { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!res.ok) {
+        throw new Error(`Could not send the bot (${res.status})`);
+      }
+      const data = (await res.json()) as { id?: string };
+      if (!data?.id) throw new Error('Could not send the bot');
+      return { id: data.id };
+    },
+    async getBot(id) {
+      if (!key) throw new Error('Recall is not configured');
+      const res = await fetch(`${base}/bot/${encodeURIComponent(id)}`, { method: 'GET', headers });
+      if (!res.ok) throw new Error(`Could not read bot status (${res.status})`);
+      return (await res.json()) as { status_changes?: Array<{ code?: string; sub_code?: string | null }> };
+    },
+    async leaveCall(id) {
+      if (!key) throw new Error('Recall is not configured');
+      const res = await fetch(`${base}/bot/${encodeURIComponent(id)}/leave_call`, {
+        method: 'POST',
+        headers,
+        body: '{}',
+      });
+      if (!res.ok && res.status !== 400) {
+        throw new Error(`Could not stop the bot (${res.status})`);
+      }
+    },
+  };
+}
+
+const defaultCache = new Map<string, { at: number; bot: { status_changes?: Array<{ code?: string; sub_code?: string | null }> } }>();
+
+export function defaultBotApiDeps(): BotApiDeps {
+  return {
+    requireUserWithBalance,
+    requireUser,
+    rest,
+    recall: envRecall(),
+    relaySecret: () => Deno.env.get('BOT_RELAY_SECRET')?.trim() ?? '',
+    relayWsBase: () => Deno.env.get('BOT_RELAY_WS_URL')?.trim() ?? '',
+    now: () => Date.now(),
+    statusCache: defaultCache,
+  };
+}
+
+async function loadOwnedMeeting(
+  deps: BotApiDeps,
+  botMeetingId: string,
+  userId: string,
+): Promise<BotMeetingRow | null> {
+  const res = await deps.rest(
+    `bot_meetings?id=eq.${encodeURIComponent(botMeetingId)}&select=*&limit=1`,
+  );
+  if (!res.ok) throw new Error('Could not load the meeting');
+  const rows = (await res.json()) as BotMeetingRow[];
+  const row = rows[0];
+  if (!row || row.user_id !== userId) return null;
+  return row;
+}
+
+async function patchMeeting(deps: BotApiDeps, id: string, patch: Record<string, unknown>): Promise<void> {
+  const res = await deps.rest(`bot_meetings?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    prefer: 'return=minimal',
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw new Error('Could not update the meeting');
+}
+
+export async function handleBotStart(req: Request, deps: BotApiDeps = defaultBotApiDeps()): Promise<Response> {
+  const cors = handleCors(req);
+  if (cors) return cors;
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  const gate = await deps.requireUserWithBalance(req);
+  if ('response' in gate) return gate.response;
+
+  let body: { meetingUrl?: unknown; subject?: unknown; meetingContext?: unknown; glossary?: unknown };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return json({ error: 'Please paste a Teams, Zoom, or Meet link.' }, 400);
+  }
+
+  const meetingUrl = typeof body.meetingUrl === 'string' ? body.meetingUrl.trim() : '';
+  if (!isAllowedMeetingUrl(meetingUrl)) {
+    return json({ error: 'Please paste a Teams, Zoom, or Google Meet link that starts with https.' }, 400);
+  }
+
+  const secret = deps.relaySecret();
+  const wsBase = deps.relayWsBase();
+  if (!secret || !wsBase) {
+    return json({ error: 'The meeting bot is not set up yet.' }, 503);
+  }
+
+  const insert = await deps.rest('bot_meetings', {
+    method: 'POST',
+    prefer: 'return=representation',
+    body: JSON.stringify({
+      user_id: gate.billing.user.id,
+      meeting_url: meetingUrl,
+      status: 'creating',
+      status_detail: 'Sending the bot…',
+      subject: typeof body.subject === 'string' ? body.subject : null,
+      meeting_context: typeof body.meetingContext === 'string' ? body.meetingContext : null,
+      glossary: body.glossary ?? null,
+      started_at: new Date(deps.now()).toISOString(),
+    }),
+  });
+  if (!insert.ok) return json({ error: 'Could not start the meeting bot.' }, 500);
+  const rows = (await insert.json()) as BotMeetingRow[];
+  const row = rows[0];
+  if (!row?.id) return json({ error: 'Could not start the meeting bot.' }, 500);
+
+  try {
+    const token = await signBotRelayToken(secret, row.id);
+    const created = await deps.recall.createBot({
+      meeting_url: meetingUrl,
+      bot_name: BOT_NAME,
+      recording_config: {
+        audio_separate_raw: {},
+        realtime_endpoints: [
+          {
+            type: 'websocket',
+            url: relayWebsocketUrl(wsBase, token),
+            events: ['audio_separate_raw.data'],
+          },
+        ],
+      },
+    });
+    await patchMeeting(deps, row.id, {
+      recall_bot_id: created.id,
+      status: 'joining',
+      status_detail: 'Sending the bot…',
+    });
+    return json({ botMeetingId: row.id });
+  } catch (err) {
+    await patchMeeting(deps, row.id, {
+      status: 'failed',
+      status_detail: 'This meeting does not allow bots — use screen sharing instead',
+      ended_at: new Date(deps.now()).toISOString(),
+    }).catch(() => {});
+    const msg = err instanceof Error ? err.message : 'Could not send the bot';
+    return json({ error: msg }, 502);
+  }
+}
+
+export async function handleBotStop(req: Request, deps: BotApiDeps = defaultBotApiDeps()): Promise<Response> {
+  const cors = handleCors(req);
+  if (cors) return cors;
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  const gate = await deps.requireUserWithBalance(req);
+  if ('response' in gate) {
+    // Stopping is allowed even with no balance; fall back to login-only by retrying require via the same gate.
+    // requireUserWithBalance already returned 401/402. For 402 we still want the owner to stop.
+    if (gate.response.status !== 402) return gate.response;
+  }
+
+  const authGate = 'response' in gate ? null : gate;
+  let userId = authGate?.billing.user.id ?? null;
+  if (!userId) {
+    const auth = await deps.requireUser(req);
+    if ('response' in auth) return auth.response;
+    userId = auth.user.id;
+  }
+
+  let body: { botMeetingId?: unknown; savedMeetingId?: unknown };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return json({ error: 'Missing meeting id' }, 400);
+  }
+  const botMeetingId = typeof body.botMeetingId === 'string' ? body.botMeetingId.trim() : '';
+  if (!botMeetingId) return json({ error: 'Missing meeting id' }, 400);
+
+  const row = await loadOwnedMeeting(deps, botMeetingId, userId);
+  if (!row) return json({ error: 'Meeting not found' }, 404);
+
+  if (row.recall_bot_id && row.status !== 'ended' && row.status !== 'failed') {
+    try {
+      await deps.recall.leaveCall(row.recall_bot_id);
+    } catch {
+      /* still mark ended so the app can save */
+    }
+  }
+
+  const patch: Record<string, unknown> = {
+    status: row.status === 'failed' ? 'failed' : 'ended',
+    status_detail: row.status_detail === 'Your hours ran out' ? row.status_detail : 'The meeting has ended',
+    ended_at: new Date(deps.now()).toISOString(),
+  };
+  if (typeof body.savedMeetingId === 'string' && body.savedMeetingId.trim()) {
+    patch.saved_meeting_id = body.savedMeetingId.trim();
+  }
+  await patchMeeting(deps, row.id, patch);
+  return json({ ok: true, status: patch.status, statusDetail: patch.status_detail });
+}
+
+async function refreshFromRecall(
+  deps: BotApiDeps,
+  row: BotMeetingRow,
+): Promise<BotMeetingRow> {
+  if (!row.recall_bot_id) return row;
+  if (row.status === 'ended' || row.status === 'failed') return row;
+  const cached = deps.statusCache.get(row.recall_bot_id);
+  let bot = cached && deps.now() - cached.at < 5000 ? cached.bot : null;
+  if (!bot) {
+    bot = await deps.recall.getBot(row.recall_bot_id);
+    deps.statusCache.set(row.recall_bot_id, { at: deps.now(), bot });
+  }
+  const latest = latestRecallStatus(bot);
+  const mapped = mapRecallStatus(latest.code);
+  const detail = plainStatusDetail(mapped, latest.code, latest.subCode, row.status_detail);
+  const patch: Record<string, unknown> = {};
+  if (mapped !== row.status) patch.status = mapped;
+  if (detail && detail !== row.status_detail && mapped !== 'recording') patch.status_detail = detail;
+  if ((mapped === 'ended' || mapped === 'failed') && !row.ended_at) {
+    patch.ended_at = new Date(deps.now()).toISOString();
+    patch.status_detail = detail;
+  }
+  if (Object.keys(patch).length > 0) {
+    await patchMeeting(deps, row.id, patch);
+    return { ...row, ...patch } as BotMeetingRow;
+  }
+  return row;
+}
+
+export async function handleBotStatus(req: Request, deps: BotApiDeps = defaultBotApiDeps()): Promise<Response> {
+  const cors = handleCors(req);
+  if (cors) return cors;
+  if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'GET or POST only' }, 405);
+
+  const auth = await deps.requireUser(req);
+  if ('response' in auth) return auth.response;
+
+  let botMeetingId = '';
+  let afterIdx = 0;
+  let savedMeetingId: string | null = null;
+  if (req.method === 'GET') {
+    const url = new URL(req.url);
+    botMeetingId = url.searchParams.get('botMeetingId')?.trim() ?? '';
+    afterIdx = Number(url.searchParams.get('afterIdx') ?? '0') || 0;
+  } else {
+    try {
+      const body = (await req.json()) as { botMeetingId?: unknown; afterIdx?: unknown; savedMeetingId?: unknown };
+      botMeetingId = typeof body.botMeetingId === 'string' ? body.botMeetingId.trim() : '';
+      afterIdx = typeof body.afterIdx === 'number' ? body.afterIdx : Number(body.afterIdx ?? 0) || 0;
+      savedMeetingId = typeof body.savedMeetingId === 'string' ? body.savedMeetingId : null;
+    } catch {
+      return json({ error: 'Missing meeting id' }, 400);
+    }
+  }
+  if (!botMeetingId) return json({ error: 'Missing meeting id' }, 400);
+
+  let row = await loadOwnedMeeting(deps, botMeetingId, auth.user.id);
+  if (!row) return json({ error: 'Meeting not found' }, 404);
+
+  if (savedMeetingId) {
+    await patchMeeting(deps, row.id, { saved_meeting_id: savedMeetingId });
+    row = { ...row, saved_meeting_id: savedMeetingId };
+  }
+
+  try {
+    row = await refreshFromRecall(deps, row);
+  } catch {
+    /* keep last stored status */
+  }
+
+  const segRes = await deps.rest(
+    `bot_segments?bot_meeting_id=eq.${encodeURIComponent(row.id)}&idx=gt.${afterIdx}&select=idx,speaker,burmese,english&order=idx.asc`,
+  );
+  const segments = segRes.ok ? ((await segRes.json()) as BotSegmentRow[]) : [];
+
+  const status = (row.status ?? 'joining') as BotMeetingStatus;
+  let statusDetail = row.status_detail ?? '';
+  if (status === 'lobby') {
+    statusDetail = 'The bot is waiting in the lobby — please admit "Vetro Junction Interpreter" in Teams';
+  } else if (status === 'recording') {
+    const n = Number(row.status_detail);
+    const people = Number.isFinite(n) && n > 0 ? n : Math.max(1, new Set(segments.map((s) => s.speaker).filter(Boolean)).size);
+    statusDetail = `Listening — ${people} ${people === 1 ? 'person' : 'people'}`;
+  } else if (status === 'joining' || status === 'creating') {
+    statusDetail = 'Sending the bot…';
+  }
+
+  return json({
+    status,
+    statusDetail,
+    segments: segments.map((s) => ({
+      idx: s.idx,
+      speaker: s.speaker || 'Participant',
+      burmese: s.burmese ?? '',
+      english: s.english ?? '',
+    })),
+    secondsBilled: row.billed_seconds ?? 0,
+  });
+}

@@ -391,7 +391,7 @@ export interface TranscriptSegmentInput {
   burmese?: string;
   english: string;
   segmentIndex?: number;
-  speaker?: 'them' | 'you';
+  speaker?: 'them' | 'you' | string;
 }
 
 /** POST /functions/v1/clean-and-summarize – structured meeting minutes from bilingual transcript. */

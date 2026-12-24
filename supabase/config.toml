@@ -375,6 +375,12 @@ verify_jwt = false
 verify_jwt = false
 [functions.speak]
 verify_jwt = false
+[functions.bot-start]
+verify_jwt = false
+[functions.bot-stop]
+verify_jwt = false
+[functions.bot-status]
+verify_jwt = false
 
 [analytics]
 enabled = true

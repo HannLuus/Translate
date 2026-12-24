@@ -97,5 +97,5 @@ export type SavedSegmentRow = {
   segmentIndex: number;
   english: string;
   burmese?: string;
-  speaker?: SpeakerRole;
+  speaker?: SpeakerRole | string;
 };

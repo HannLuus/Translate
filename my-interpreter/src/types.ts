@@ -134,7 +134,9 @@ export interface TranslationSegment {
   /** Rolling segment index from capture (1-based), when applicable. */
   segmentIndex?: number;
   /** Which side spoke ('them' = meeting/Burmese, 'you' = user's English mic). */
-  speaker?: SpeakerRole;
+  speaker?: SpeakerRole | string;
+  /** Real participant name from the meeting bot, when known. */
+  speakerName?: string;
 }
 
 export type SegmentJobStatus = 'queued' | 'processing' | 'done' | 'failed' | 'empty';

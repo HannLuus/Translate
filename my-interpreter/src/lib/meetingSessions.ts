@@ -96,7 +96,7 @@ export function maxSegmentIndex(segments: Array<{ segmentIndex?: number }>): num
 }
 
 export function savedRowsToSegments(
-  rows: Array<{ segmentIndex?: number; english?: string; burmese?: string; speaker?: 'them' | 'you' }>,
+  rows: Array<{ segmentIndex?: number; english?: string; burmese?: string; speaker?: string }>,
   startId = 1,
 ): TranslationSegment[] {
   return rows
@@ -108,6 +108,7 @@ export function savedRowsToSegments(
       burmeseText: r.burmese?.trim() || undefined,
       shownAt: 0,
       speaker: r.speaker,
+      speakerName: r.speaker && r.speaker !== 'you' && r.speaker !== 'them' ? r.speaker : undefined,
     }));
 }
 
@@ -175,7 +176,7 @@ export type MinutesBuildInput = {
   english: string;
   burmese?: string;
   segmentIndex?: number;
-  speaker?: 'them' | 'you';
+  speaker?: string;
 };
 
 export function buildMinutesFromSessions(

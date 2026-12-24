@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { ListenChoice } from './components/ListenChoice';
 import { PlatformSelector } from './components/PlatformSelector';
 import { DocumentTranslator } from './components/DocumentTranslator';
 import { PermissionChecker, checkPermissions } from './components/PermissionChecker';
@@ -30,6 +31,15 @@ import {
   isNoBalanceError,
   onServerBalanceUpdate,
 } from './api';
+import { botSaveMeetingId, botStart, botStatus, botStop } from './services/botApi';
+import {
+  LISTEN_MODE_PREF,
+  MEETING_LINK_PREF,
+  botFailureNeedsShare,
+  defaultListenMode,
+  isAllowedMeetingUrl,
+  type ListenMode,
+} from './lib/botMeeting';
 import { requestWakeLock, releaseWakeLock } from './wakeLock';
 import { extractNewSuffix, isDuplicateSegment } from './textMerge';
 import { SPEECH_SPEEDS, useSpeechPlayer } from './useSpeechPlayer';
@@ -539,6 +549,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [playTtsEnabled, setPlayTtsEnabled] = useState(false);
   const [playResponseTtsEnabled, setPlayResponseTtsEnabled] = useState(false);
   const [includeMyVoice, setIncludeMyVoice] = useState(true);
+  const [listenMode, setListenMode] = useState<ListenMode>('bot');
+  const [meetingLink, setMeetingLink] = useState('');
+  const [botMeetingId, setBotMeetingId] = useState<string | null>(null);
+  const botMeetingIdRef = useRef<string | null>(null);
+  botMeetingIdRef.current = botMeetingId;
+  const botAfterIdxRef = useRef(0);
+  const botPollRef = useRef<number | null>(null);
+  const botActiveRef = useRef(false);
+  const listenModeRef = useRef<ListenMode>('bot');
+  listenModeRef.current = listenMode;
+  const [botFailedShare, setBotFailedShare] = useState(false);
+  const [botStatusLine, setBotStatusLine] = useState('');
   const [alsoShowMyWordsInBurmese, setAlsoShowMyWordsInBurmese] = useState(false);
   const [myVoiceOn, setMyVoiceOn] = useState(true);
   const myVoiceOnRef = useRef(myVoiceOn);
@@ -572,6 +594,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     setIncludeMyVoice(inc !== '0');
     const bur = readUserPref(user?.id, 'mma-my-voice-burmese');
     setAlsoShowMyWordsInBurmese(bur === '1');
+    const storedLink = readUserPref(user?.id, MEETING_LINK_PREF) ?? '';
+    setMeetingLink(storedLink);
+    setListenMode(defaultListenMode(storedLink, readUserPref(user?.id, LISTEN_MODE_PREF)));
   }, [user?.id]);
   const [error, setError] = useState<string | null>(null);
 
@@ -716,6 +741,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         setNetworkBanner('catching-up');
       }
       void drainSegmentQueueRef.current?.();
+      if (botActiveRef.current && botMeetingIdRef.current) {
+        botAfterIdxRef.current = 0;
+      }
     };
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
@@ -1535,7 +1563,12 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       openMeetingWizard();
       return;
     }
-    if (mode !== 'upload_recording' && mode !== 'translate_document') {
+    const botListen = mode === 'desktop' && listenMode === 'bot';
+    if (botListen && !isAllowedMeetingUrl(meetingLink)) {
+      setError(t('botNeedLink'));
+      return;
+    }
+    if (mode !== 'upload_recording' && mode !== 'translate_document' && !botListen) {
       const dev = detectDevice();
       const tabBlocked = isTabAudioMode(mode) && !dev.supportsTabAudio;
       const checkDone = readUserPref(user?.id, 'mma-device-check-done') === '1';
@@ -1654,6 +1687,51 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       }
 
       if (sessionGenRef.current !== sessionGen) return;
+
+      if (mode === 'desktop' && listenModeRef.current === 'bot') {
+        setBotFailedShare(false);
+        setActive(true);
+        sessionActiveRef.current = true;
+        botActiveRef.current = true;
+        setInterpretStatus('listening');
+        setBotStatusLine(t('botSending'));
+        setSessionStatusLine(t('botSending'));
+        try {
+          const startedBot = await botStart({
+            meetingUrl: meetingLink.trim(),
+            subject: meetingTitle,
+            meetingContext: buildMeetingContext({
+              useGlossaryAndBriefing,
+              glossary: activeProfile.glossary,
+              permanentGlossary,
+              directory: activeProfile.directory,
+              selectedPeople: selectedPeopleFromProfile(activeProfile, peopleDirectory),
+              briefing: activeProfile.briefing,
+              businessBackground: businessText,
+              glossaryToText: glossaryEntriesToText,
+              directoryToText: directoryEntriesToText,
+            }),
+            glossary: activeProfile.glossary,
+          });
+          if (sessionGenRef.current !== sessionGen) return;
+          setBotMeetingId(startedBot.botMeetingId);
+          botMeetingIdRef.current = startedBot.botMeetingId;
+          botAfterIdxRef.current = 0;
+          stopCaptureRef.current = () => {
+            sessionActiveRef.current = false;
+            botActiveRef.current = false;
+            setInterpretStatus('idle');
+            setActive(false);
+          };
+        } catch (e) {
+          sessionActiveRef.current = false;
+          botActiveRef.current = false;
+          setActive(false);
+          setInterpretStatus('idle');
+          setError(e instanceof Error ? e.message : t('botNeedLink'));
+        }
+        return;
+      }
 
       const runRecordingFilePipeline = async (file: File, abort: AbortController) => {
         isUploadSessionRef.current = true;
@@ -2121,7 +2199,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setError(formatUserError(e, 'general', lang));
       pushErrorLog('error', `Start capture: ${rawMsg}`);
     }
-  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText, bumpDrop, t]);
+  }, [mode, uploadFile, uploadMinutesOnly, activeProfile, meetingTitle, meetingSetupComplete, openMeetingWizard, pushErrorLog, enqueueSegment, drainSegmentQueue, drainSelfQueue, finishUploadSession, stopSpeech, includeMyVoice, alsoShowMyWordsInBurmese, useGlossaryAndBriefing, lang, businessText, bumpDrop, t, listenMode, meetingLink, peopleDirectory, permanentGlossary]);
 
   const reconnectCapture = useCallback(async () => {
     setError(null);
@@ -2222,18 +2300,109 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   }, [peopleDirectory, activeProfileId, user?.id, openMeetingWizard]);
 
   const stopInterpretation = useCallback(() => {
+    const botId = botMeetingIdRef.current;
     stopCaptureRef.current?.();
     stopCaptureRef.current = null;
     sessionsRef.current = closeOpenSession(sessionsRef.current);
-    void persistSavedMeeting({
-      segments: translationSegmentsRef.current,
-      sessions: sessionsRef.current,
-    });
+    void (async () => {
+      await persistSavedMeeting({
+        segments: translationSegmentsRef.current,
+        sessions: sessionsRef.current,
+      });
+      if (botId) {
+        try {
+          await botStop(botId, savedMeetingIdRef.current);
+        } catch {
+          /* meeting can still be saved locally */
+        }
+        if (savedMeetingIdRef.current) {
+          try {
+            await botSaveMeetingId(botId, savedMeetingIdRef.current);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    })();
+    botActiveRef.current = false;
+    setBotMeetingId(null);
+    botMeetingIdRef.current = null;
     continueMeetingIdRef.current = null;
     setShowReconnect(false);
     setMeetingSetupComplete(false);
     writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
   }, [user?.id, persistSavedMeeting]);
+
+  useEffect(() => {
+    if (!botMeetingId || !botActiveRef.current) return;
+    let cancelled = false;
+    const poll = async () => {
+      if (cancelled || !botMeetingIdRef.current) return;
+      try {
+        const afterIdx = botAfterIdxRef.current;
+        const data = await botStatus(botMeetingIdRef.current, afterIdx);
+        if (cancelled) return;
+        const detail = data.statusDetail || '';
+        setBotStatusLine(detail);
+        setSessionStatusLine(detail);
+        if (data.segments.length > 0) {
+          setTranslationSegments((prev) => {
+            const base = afterIdx === 0 ? prev.filter((s) => !s.speakerName) : prev;
+            const next = [...base];
+            for (const seg of data.segments) {
+              next.push({
+                id: ++segmentIdRef.current,
+                segmentIndex: seg.idx,
+                text: seg.english,
+                burmeseText: seg.burmese || undefined,
+                shownAt: Date.now(),
+                speaker: seg.speaker,
+                speakerName: seg.speaker,
+              });
+            }
+            translationSegmentsRef.current = next;
+            return next;
+          });
+          const maxIdx = data.segments.reduce((n, s) => Math.max(n, s.idx), afterIdx);
+          botAfterIdxRef.current = Math.max(botAfterIdxRef.current, maxIdx);
+          void persistSavedMeeting({ segments: translationSegmentsRef.current });
+        } else if (afterIdx === 0) {
+          botAfterIdxRef.current = 0;
+        }
+        if (data.status === 'ended' || data.status === 'failed') {
+          botActiveRef.current = false;
+          sessionActiveRef.current = false;
+          setActive(false);
+          setInterpretStatus('idle');
+          setError(detail || t('botMeetingEnded'));
+          if (/hours ran out/i.test(detail)) {
+            setOutOfMinutes(true);
+            setServerBalanceOverride(0);
+          }
+          setBotFailedShare(botFailureNeedsShare(detail));
+          void persistSavedMeeting({
+            segments: translationSegmentsRef.current,
+            sessions: sessionsRef.current,
+          });
+          if (savedMeetingIdRef.current && botMeetingIdRef.current) {
+            void botSaveMeetingId(botMeetingIdRef.current, savedMeetingIdRef.current);
+          }
+        }
+      } catch {
+        /* keep polling; the bot keeps working if the phone drops */
+      }
+    };
+    void poll();
+    const id = window.setInterval(() => {
+      void poll();
+    }, 2000);
+    botPollRef.current = id;
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      botPollRef.current = null;
+    };
+  }, [botMeetingId, persistSavedMeeting, t]);
 
   const handleResponseResult = useCallback((result: { burmeseText: string }) => {
     const text = result.burmeseText?.trim();
@@ -2524,7 +2693,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </button>
           </div>
         )}
-        {(mode === 'desktop' || mode === 'record_meeting') && (
+        {(mode === 'desktop' || mode === 'record_meeting') && listenMode !== 'bot' && (
           <PermissionChecker
             permissionState={permissionState}
             onDismiss={() => {}}
@@ -2573,6 +2742,25 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
             {mode === 'desktop' && !active && (
               <>
+                <ListenChoice
+                  mode={listenMode}
+                  link={meetingLink}
+                  disabled={active}
+                  onModeChange={(next) => {
+                    setListenMode(next);
+                    writeUserPref(user?.id, LISTEN_MODE_PREF, next);
+                  }}
+                  onLinkChange={(value) => {
+                    setMeetingLink(value);
+                    writeUserPref(user?.id, MEETING_LINK_PREF, value);
+                    if (isAllowedMeetingUrl(value)) {
+                      setListenMode('bot');
+                      writeUserPref(user?.id, LISTEN_MODE_PREF, 'bot');
+                    }
+                  }}
+                />
+                {listenMode === 'share' && (
+                <>
                 <p className="app__desktop-hint" role="status">
                   {t('onlineMeetingHint')}
                 </p>
@@ -2606,6 +2794,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     </div>
                   )}
                 </div>
+                </>
+                )}
               </>
             )}
 
@@ -2632,7 +2822,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     onClick={startInterpretation}
                     disabled={
                       (mode === 'upload_recording' && !uploadFile) ||
-                      (mode === 'desktop' && !meetingSetupComplete)
+                      (mode === 'desktop' && !meetingSetupComplete) ||
+                      (mode === 'desktop' && listenMode === 'bot' && !isAllowedMeetingUrl(meetingLink))
                     }
                     whileTap={{ scale: 0.98 }}
                     title={
@@ -2667,7 +2858,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   >
                     Stop
                   </motion.button>
-                  {showReconnect && (
+                  {showReconnect && listenMode !== 'bot' && (
                     <button
                       type="button"
                       className="app__btn app__btn--start app__reconnect-btn"
@@ -2677,7 +2868,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                       {t('reconnectTeams')}
                     </button>
                   )}
-                  {selfMicActive && (
+                  {selfMicActive && listenMode !== 'bot' && (
                     <div
                       className={`app__my-voice-pill ${myVoiceOn ? 'app__my-voice-pill--listening' : 'app__my-voice-pill--paused'}`}
                       data-testid="my-voice-pill"
@@ -2735,14 +2926,39 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </label>
             )}
 
-            {(mode === 'desktop' || mode === 'face_to_face') && active && (
+            {(mode === 'desktop' || mode === 'face_to_face') && active && listenMode !== 'bot' && (
               <WavizVisualizer
                 stream={captureStream}
                 active={active}
               />
             )}
 
-            {(active || (mode === 'upload_recording' && (sessionStatusLine || uploadOutcome)) || (mode === 'record_meeting' && (sessionStatusLine || active))) && (
+            {listenMode === 'bot' && (active || botStatusLine) && (
+              <p
+                className={`app__bot-status${/lobby/i.test(botStatusLine) ? ' app__bot-status--lobby' : ''}`}
+                role="status"
+                data-testid="bot-status-line"
+              >
+                {botStatusLine}
+              </p>
+            )}
+            {botFailedShare && (
+              <button
+                type="button"
+                className="app__btn app__btn--start"
+                data-testid="bot-switch-share"
+                onClick={() => {
+                  setListenMode('share');
+                  setBotFailedShare(false);
+                  setError(null);
+                  writeUserPref(user?.id, LISTEN_MODE_PREF, 'share');
+                }}
+              >
+                {t('botUseShareInstead')}
+              </button>
+            )}
+
+            {!(mode === 'desktop' && listenMode === 'bot') && (active || (mode === 'upload_recording' && (sessionStatusLine || uploadOutcome)) || (mode === 'record_meeting' && (sessionStatusLine || active))) && (
               <div className="app__interpret-status">
                 <p className="app__interpret-hint" role="status">
                   {mode === 'record_meeting' && interpretStatus === 'listening' && (
@@ -2757,7 +2973,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   {mode === 'record_meeting' && interpretStatus === 'processing' && (
                     <>Processing recording…{queuedCount > 0 ? ` (${queuedCount} in queue)` : ''}</>
                   )}
-                  {mode !== 'upload_recording' && mode !== 'record_meeting' && interpretStatus === 'listening' && (
+                  {mode !== 'upload_recording' && mode !== 'record_meeting' && interpretStatus === 'listening' && listenMode !== 'bot' && (
                     <>Recording continuously · updates each ~{Math.round(SEGMENT_MS / 60000)} min. Nothing dropped if translation lags.</>
                   )}
                   {mode !== 'upload_recording' && mode !== 'record_meeting' && interpretStatus === 'processing' && (
@@ -3308,6 +3524,20 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           skipWarned={skipWarned}
           peopleDirectory={peopleDirectory}
           permanentGlossary={permanentGlossary}
+          listenMode={listenMode}
+          meetingLink={meetingLink}
+          onListenModeChange={(next) => {
+            setListenMode(next);
+            writeUserPref(user?.id, LISTEN_MODE_PREF, next);
+          }}
+          onMeetingLinkChange={(value) => {
+            setMeetingLink(value);
+            writeUserPref(user?.id, MEETING_LINK_PREF, value);
+            if (isAllowedMeetingUrl(value)) {
+              setListenMode('bot');
+              writeUserPref(user?.id, LISTEN_MODE_PREF, 'bot');
+            }
+          }}
           onBusinessTextChange={(value) => {
             const next = clampBusinessText(value);
             setBusinessText(next);

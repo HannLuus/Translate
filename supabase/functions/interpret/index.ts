@@ -1,4 +1,5 @@
 import { chargeSecondsSafe, requireUserWithBalance } from '../_shared/billing.ts';
+import { gateInterpretBotRelay } from '../_shared/botRelayAuth.ts';
 import { rest } from '../_shared/supabaseAuth.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { transcribeAndTranslateAudio, translateWithGemini } from '../_shared/gemini.ts';
@@ -89,11 +90,38 @@ Deno.serve(async (req) => {
   const startedAt = Date.now();
 
   try {
-    const gate = await requireUserWithBalance(req);
-    if ('response' in gate) return gate.response;
-    const { billing } = gate;
-
     const contentType = req.headers.get('content-type') ?? '';
+    let jsonBody: {
+      audioBase64?: string;
+      audioCodec?: string;
+      sampleCount?: number;
+      meetingContext?: string | null;
+      termLock?: unknown;
+      recentContext?: unknown;
+      mode?: string;
+      wantTts?: boolean;
+      channel?: string;
+      translateToBurmese?: boolean;
+      botUserId?: string;
+    } | null = null;
+    if (contentType.includes('application/json')) {
+      jsonBody = await req.json() as typeof jsonBody;
+    }
+
+    const botGate = await gateInterpretBotRelay(req, jsonBody);
+    if (botGate.kind === 'deny') return botGate.response;
+
+    let billing;
+    let skipCharge = false;
+    if (botGate.kind === 'bot') {
+      billing = botGate.billing;
+      skipCharge = true;
+    } else {
+      const gate = await requireUserWithBalance(req);
+      if ('response' in gate) return gate.response;
+      billing = gate.billing;
+    }
+
     let audioBytes: Uint8Array;
     let meetingContext: string | null = null;
     let termLock: TermLockMap = {};
@@ -106,17 +134,17 @@ Deno.serve(async (req) => {
     let translateToBurmese = false;
 
     if (contentType.includes('application/json')) {
-      const body = await req.json() as {
-        audioBase64?: string;
-        audioCodec?: string;
-        sampleCount?: number;
-        meetingContext?: string | null;
-        termLock?: unknown;
-        recentContext?: unknown;
-        mode?: string;
-        wantTts?: boolean;
-        channel?: string;
-        translateToBurmese?: boolean;
+      const body = jsonBody ?? {
+        audioBase64: undefined,
+        audioCodec: undefined,
+        sampleCount: undefined,
+        meetingContext: undefined,
+        termLock: undefined,
+        recentContext: undefined,
+        mode: undefined,
+        wantTts: undefined,
+        channel: undefined,
+        translateToBurmese: undefined,
       };
       if (!body?.audioBase64 || typeof body.audioBase64 !== 'string') {
         return new Response(
@@ -241,10 +269,10 @@ Deno.serve(async (req) => {
         selfIsFree = false;
       }
     }
-    if (channel === 'self' && !billing.owner && !selfIsFree && roundedSeconds > 0) {
+    if (!skipCharge && channel === 'self' && !billing.owner && !selfIsFree && roundedSeconds > 0) {
       secondsRemaining = await chargeSecondsSafe(billing.user.id, roundedSeconds, 'interpret:self', secondsRemaining);
     }
-    if (channel !== 'self' && !billing.owner && roundedSeconds > 0) {
+    if (!skipCharge && channel !== 'self' && !billing.owner && roundedSeconds > 0) {
       secondsRemaining = await chargeSecondsSafe(
         billing.user.id,
         roundedSeconds,

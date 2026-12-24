@@ -35,7 +35,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       manifest: {
         name: 'Burmese–English Interpreter',
         short_name: 'Interpreter',

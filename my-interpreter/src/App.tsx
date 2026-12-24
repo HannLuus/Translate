@@ -596,7 +596,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     setAlsoShowMyWordsInBurmese(bur === '1');
     const storedLink = readUserPref(user?.id, MEETING_LINK_PREF) ?? '';
     setMeetingLink(storedLink);
-    setListenMode(defaultListenMode(storedLink, readUserPref(user?.id, LISTEN_MODE_PREF)));
+    setListenMode(profile?.is_owner ? defaultListenMode(storedLink, readUserPref(user?.id, LISTEN_MODE_PREF)) : 'bot');
   }, [user?.id]);
   const [error, setError] = useState<string | null>(null);
 
@@ -2524,9 +2524,17 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       {profile && <div className="app__balance-strip-spacer" aria-hidden="true" />}
       {updateAvailable ? (
         <div className="app__update-banner" role="status">
-          <span>New app version ready.</span>
-          <button type="button" className="app__update-reload" onClick={() => window.location.reload()}>
-            Reload
+          <span>A new version of the app is ready.</span>
+          <button
+            type="button"
+            className="app__update-reload"
+            data-testid="update-now"
+            onClick={() => {
+              const apply = (window as unknown as { __applyAppUpdate?: () => void }).__applyAppUpdate;
+              if (apply) apply(); else window.location.reload();
+            }}
+          >
+            Update now
           </button>
         </div>
       ) : null}
@@ -2743,6 +2751,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             {mode === 'desktop' && !active && (
               <>
                 <ListenChoice
+                  allowShare={!!profile?.is_owner}
                   mode={listenMode}
                   link={meetingLink}
                   disabled={active}
@@ -3525,6 +3534,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           peopleDirectory={peopleDirectory}
           permanentGlossary={permanentGlossary}
           listenMode={listenMode}
+          isOwner={!!profile?.is_owner}
           meetingLink={meetingLink}
           onListenModeChange={(next) => {
             setListenMode(next);

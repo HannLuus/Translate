@@ -1,6 +1,6 @@
 /** Shared helpers for the Recall.ai meeting bot (task 22). */
 
-export const BOT_NAME = 'Vetro Junction Interpreter';
+export const BOT_NAME = 'Myanmar Meeting Assistant';
 export const BOT_RELAY_SECRET_HEADER = 'X-Bot-Relay-Secret';
 
 export type BotMeetingStatus =
@@ -163,7 +163,7 @@ export function plainStatusDetail(
     return 'This meeting does not allow bots — use screen sharing instead';
   }
   if (status === 'lobby') {
-    return 'The bot is waiting in the lobby — please admit "Vetro Junction Interpreter" in Teams';
+    return 'The bot is waiting in the lobby — please admit "Myanmar Meeting Assistant" in Teams';
   }
   if (status === 'joining' || status === 'creating') return 'Sending the bot…';
   if (status === 'ended') {

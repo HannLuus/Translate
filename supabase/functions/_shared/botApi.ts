@@ -326,7 +326,7 @@ export async function handleBotStatus(req: Request, deps: BotApiDeps = defaultBo
   const status = (row.status ?? 'joining') as BotMeetingStatus;
   let statusDetail = row.status_detail ?? '';
   if (status === 'lobby') {
-    statusDetail = 'The bot is waiting in the lobby — please admit "Vetro Junction Interpreter" in Teams';
+    statusDetail = 'The bot is waiting in the lobby — please admit "Myanmar Meeting Assistant" in Teams';
   } else if (status === 'recording') {
     const n = Number(row.status_detail);
     const people = Number.isFinite(n) && n > 0 ? n : Math.max(1, new Set(segments.map((s) => s.speaker).filter(Boolean)).size);

@@ -5,20 +5,23 @@ export function ListenChoice({
   mode,
   link,
   disabled,
+  allowShare = false,
   onModeChange,
   onLinkChange,
 }: {
   mode: ListenMode;
   link: string;
   disabled?: boolean;
+  /** Owner-only: the old screen-share way is not shown to customers. */
+  allowShare?: boolean;
   onModeChange: (mode: ListenMode) => void;
   onLinkChange: (link: string) => void;
 }) {
   const { t } = useI18n();
   return (
     <div className="app__listen-choice" data-testid="listen-choice">
-      <p className="app__listen-choice-title">{t('howShouldIListen')}</p>
-      <div className="app__listen-choice-row">
+      {allowShare && <p className="app__listen-choice-title">{t('howShouldIListen')}</p>}
+      {allowShare && <div className="app__listen-choice-row">
         <button
           type="button"
           className={`app__listen-choice-btn${mode === 'bot' ? ' app__listen-choice-btn--on' : ''}`}
@@ -37,7 +40,7 @@ export function ListenChoice({
         >
           {t('iWillShareScreen')}
         </button>
-      </div>
+      </div>}
       {mode === 'bot' && (
         <>
           <label className="app__listen-link-label" htmlFor="meeting-bot-link">

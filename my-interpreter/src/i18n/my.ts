@@ -854,11 +854,11 @@ export const my: TranslationDict = {
   // REVIEW: Thuzar (task 22)
   pasteMeetingLink: 'Teams / Zoom / Meet လင့်ခ် ကူးထည့်ပါ',
   // REVIEW: Thuzar (task 22)
-  botJoinNotice: 'အစည်းအဝေးရှိ လူတိုင်း "Vetro Junction Interpreter" ဝင်လာသည်ကို မြင်မည်။ ဘာသာပြန်ဖြစ်ကြောင်း ပြောပြပါ။',
+  botJoinNotice: 'အစည်းအဝေးရှိ လူတိုင်း "Myanmar Meeting Assistant" ဝင်လာသည်ကို မြင်မည်။ ဘာသာပြန်ဖြစ်ကြောင်း ပြောပြပါ။',
   // REVIEW: Thuzar (task 22)
   botSending: 'ဘော့တ် ပို့နေသည်…',
   // REVIEW: Thuzar (task 22)
-  botLobby: 'ဘော့တ်သည် စောင့်ခန်းတွင် ရှိသည် — Teams တွင် "Vetro Junction Interpreter" ကို ဝင်ခွင့်ပြုပါ',
+  botLobby: 'ဘော့တ်သည် စောင့်ခန်းတွင် ရှိသည် — Teams တွင် "Myanmar Meeting Assistant" ကို ဝင်ခွင့်ပြုပါ',
   // REVIEW: Thuzar (task 22)
   botListening: 'နားထောင်နေသည် — လူ {count} ဦး',
   // REVIEW: Thuzar (task 22)

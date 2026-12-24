@@ -132,7 +132,7 @@ Deno.test('bot-start happy path creates a Recall bot and returns the meeting id'
   const body = await res.json();
   assertEquals(body.botMeetingId, 'meet-1');
   assertEquals(created.length, 1);
-  assertEquals(created[0]?.bot_name, 'Vetro Junction Interpreter');
+  assertEquals(created[0]?.bot_name, 'Myanmar Meeting Assistant');
   assertEquals(meetings[0]?.recall_bot_id, 'recall-bot-1');
   const rec = created[0]?.recording_config as { audio_separate_raw?: unknown; realtime_endpoints?: Array<{ url?: string }> };
   assertEquals(Boolean(rec.audio_separate_raw), true);

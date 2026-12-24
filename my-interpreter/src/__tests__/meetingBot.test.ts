@@ -31,20 +31,22 @@ describe('Task 22 — meeting bot', () => {
     expect(defaultListenMode('', null)).toBe('bot');
   });
 
-  it('shows the two listen choices and the join notice', () => {
+  it('customers see only the link field and the join notice (no share option)', () => {
     const html = wrap(
-      createElement(ListenChoice, {
-        mode: 'bot',
-        link: '',
-        onModeChange: () => {},
-        onLinkChange: () => {},
-      }),
+      createElement(ListenChoice, { mode: 'bot', link: '', onModeChange: () => {}, onLinkChange: () => {} }),
     );
-    expect(html).toContain(en.howShouldIListen);
+    expect(html).not.toContain(en.howShouldIListen);
+    expect(html).not.toContain(en.iWillShareScreen);
+    expect(html).toContain(en.pasteMeetingLink);
+    expect(html).toContain('Myanmar Meeting Assistant');
+  });
+
+  it('the owner also sees the screen-share choice', () => {
+    const html = wrap(
+      createElement(ListenChoice, { allowShare: true, mode: 'bot', link: '', onModeChange: () => {}, onLinkChange: () => {} }),
+    );
     expect(html).toContain(en.sendTheBot);
     expect(html).toContain(en.iWillShareScreen);
-    expect(html).toContain(en.pasteMeetingLink);
-    expect(html).toContain('Vetro Junction Interpreter');
   });
 
   it('asks to switch to screen share when bots are blocked', () => {
@@ -54,7 +56,7 @@ describe('Task 22 — meeting bot', () => {
 
   it('keeps EN/MY key parity including task 22 strings', () => {
     expect(Object.keys(my).sort()).toEqual(Object.keys(en).sort());
-    expect(en.botLobby).toContain('Vetro Junction Interpreter');
+    expect(en.botLobby).toContain('Myanmar Meeting Assistant');
   });
 
   it('puts the listen choice on the first online-meeting wizard step', () => {

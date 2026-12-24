@@ -51,6 +51,7 @@ export interface MeetingSetupWizardProps {
   onClose: () => void;
   onCalendarApply: (result: CalendarImportResult) => void;
   listenMode?: ListenMode;
+  isOwner?: boolean;
   meetingLink?: string;
   onListenModeChange?: (mode: ListenMode) => void;
   onMeetingLinkChange?: (link: string) => void;
@@ -87,6 +88,7 @@ export function MeetingSetupWizard({
   onClose,
   onCalendarApply,
   listenMode = 'bot',
+  isOwner = false,
   meetingLink = '',
   onListenModeChange,
   onMeetingLinkChange,
@@ -375,6 +377,7 @@ export function MeetingSetupWizard({
           )}
           {onListenModeChange && onMeetingLinkChange && (
             <ListenChoice
+              allowShare={isOwner}
               mode={listenMode}
               link={meetingLink}
               disabled={disabled}

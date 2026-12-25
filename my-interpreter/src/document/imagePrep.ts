@@ -6,6 +6,16 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
+// PDF.js 6 loads JBIG2 / JPEG2000 / colour WASM decoders from this folder.
+const PDFJS_WASM_URL = `${import.meta.env.BASE_URL}pdfjs-wasm/`;
+
+function openPdfDocument(data: Uint8Array) {
+  return pdfjsLib.getDocument({
+    data,
+    wasmUrl: PDFJS_WASM_URL,
+  });
+}
+
 export const MAX_DOCUMENT_PAGES = 30;
 export const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 const PDF_SCALE = 170 / 72;
@@ -101,9 +111,10 @@ export async function countDocumentPages(files: File[]): Promise<number> {
   for (const file of files) {
     if (isPdfFile(file)) {
       const buffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+      const loadingTask = openPdfDocument(new Uint8Array(buffer));
+      const pdf = await loadingTask.promise;
       pages += pdf.numPages;
-      await pdf.destroy();
+      await loadingTask.destroy();
     } else {
       pages += 1;
     }
@@ -131,10 +142,11 @@ export async function prepareDocumentPages(
     if (isPdfFile(file)) {
       onProgress?.(`Reading PDF "${file.name}"…`);
       const buffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+      const loadingTask = openPdfDocument(new Uint8Array(buffer));
+      const pdf = await loadingTask.promise;
 
       if (prepared.length + pdf.numPages > MAX_DOCUMENT_PAGES) {
-        await pdf.destroy();
+        await loadingTask.destroy();
         throw new Error(
           `This document has ${prepared.length + pdf.numPages} pages, which exceeds the ${MAX_DOCUMENT_PAGES}-page limit per document.`,
         );
@@ -163,7 +175,7 @@ export async function prepareDocumentPages(
           page.cleanup();
         }
       } finally {
-        await pdf.destroy();
+        await loadingTask.destroy();
       }
     } else {
       if (prepared.length + 1 > MAX_DOCUMENT_PAGES) {

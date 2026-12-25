@@ -15,7 +15,7 @@
     "docx": "^9.16.2",
     "framer-motion": "^12.34.3",
     "lucide-react": "^0.575.0",
-    "pdfjs-dist": "^5.6.205",
+    "pdfjs-dist": "^6.2.108",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "waviz": "^1.0.0"

@@ -5,6 +5,8 @@ interface ConversationViewProps {
   translationText: string;
   isPlayingTts: boolean;
   testingMode?: boolean;
+  /** When false, only the English line is shown (no Burmese source text). */
+  showBurmese?: boolean;
   segments?: TranslationSegment[];
   panelLabel?: string;
   placeholder?: string;
@@ -16,6 +18,7 @@ export function ConversationView({
   translationText,
   isPlayingTts,
   testingMode = false,
+  showBurmese = true,
   segments,
   panelLabel = 'Translation',
   placeholder = 'Translation will appear here…',
@@ -36,7 +39,7 @@ export function ConversationView({
       <div className="conversation-view__panel conversation-view__panel--translation">
         <p className="conversation-view__label">
           {panelLabel}{isPlayingTts && ' — playing'}
-          {testingMode && ' (testing — full script)'}
+          {testingMode && showBurmese && ' (testing — full script)'}
         </p>
         <div className="conversation-view__content">
           {hasSegments ? (
@@ -48,7 +51,7 @@ export function ConversationView({
                   s.speaker !== 'you' &&
                   !englishTranscriptionOnly &&
                   s.burmeseText !== '';
-                const showBurmeseArrow = burmeseSource && testingMode;
+                const showBurmeseArrow = burmeseSource && testingMode && showBurmese;
                 return (
                   <div
                     key={s.id}

@@ -684,6 +684,33 @@
   margin-bottom: 0.5rem;
 }
 
+.app__minutes-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.35rem 0 0.6rem;
+}
+
+.app__minutes-downloads .app__clean-download {
+  margin-bottom: 0;
+}
+
+.app__minutes-text-link {
+  background: none;
+  border: none;
+  padding: 0.2rem 0;
+  color: #475569;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.app__minutes-downloads .auth-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .app__clean-summary {
   margin: 0 0 0.5rem 0;
   font-size: 0.9rem;
@@ -951,8 +978,9 @@
 
 .platform-selector__file-hint {
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: #475569;
   margin: 0.45rem 0 0 0;
+  line-height: 1.4;
 }
 
 .platform-selector__english-only {
@@ -3815,6 +3843,44 @@
   cursor: pointer;
   padding: 0.2rem 0.35rem;
   min-height: 36px;
+}
+
+.app__room-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.45rem 0 0.2rem;
+  font-size: 0.86rem;
+}
+
+.app__room-meter-label {
+  color: #334155;
+  font-weight: 600;
+}
+
+.app__room-meter-bar {
+  flex: 1 1 auto;
+  height: 10px;
+  border-radius: 999px;
+  background: #dbeafe;
+  overflow: hidden;
+}
+
+.app__room-meter-fill {
+  display: block;
+  height: 100%;
+  background: #1d4ed8;
+  width: 0;
+}
+
+.app__room-low-warning {
+  margin: 0.35rem 0 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+  font-size: 0.9rem;
 }
 
 .app__my-voice-diag {

@@ -14,6 +14,8 @@ import { ResponseButton } from './components/ResponseButton';
 import { ScenarioProfilePanel } from './components/ScenarioProfilePanel';
 import { directoryEntriesToText } from './lib/directoryFormat';
 import { getCaptureStream, getRecordMeetingCapture, getSelfMicStream, captureAudioSegments, captureSpeechUtterances, SEGMENT_MS } from './audioCapture';
+import { captureRoomUtterances } from './roomCapture';
+import { createLowLevelWatch } from './lib/roomMode';
 import { startTabReferenceCapture, type TabReferenceCapture } from './tabReferenceCapture';
 import {
   isNearDuplicateMicLine,
@@ -118,8 +120,9 @@ import { PurchasesPanel } from './components/PurchasesPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
 import { ContinueMeetingPrompt } from './components/ContinueMeetingPrompt';
 import { ActionItemsTable } from './components/ActionItemsTable';
+import { MinutesDownloadButtons } from './components/MinutesDownloadButtons';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { buildMinutesSpeechText, formatMinutesDownload, getActionItemRows } from './lib/meetingFormat';
+import { buildMinutesSpeechText, getActionItemRows } from './lib/meetingFormat';
 import { getRecordingBalanceSeconds, hasActiveTrialGrant } from './lib/supabase';
 import { createSavedMeeting, getLatestSavedMeeting, getSavedMeeting, updateSavedMeeting, type SavedMeetingRow } from './services/meetingsDb';
 import {
@@ -184,6 +187,7 @@ function mergeSegmentText(candidate: string, lastLine: string): string | null {
 
 const MODE_STORAGE_KEY = MEETING_MODE_STORAGE_KEY;
 const TESTING_MODE_STORAGE_KEY = 'interpreter-testing-mode';
+const SHOW_BURMESE_PREF = 'mma-show-burmese';
 const UPLOAD_MINUTES_ONLY_KEY = 'interpreter-upload-minutes-only';
 
 const EMPTY_PROFILES: ScenarioProfile[] = [
@@ -569,6 +573,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [uploadDurationSeconds, setUploadDurationSeconds] = useState<number | null>(null);
   const [uploadDurationCounting, setUploadDurationCounting] = useState(false);
   const [testingMode, setTestingMode] = useState(true);
+  /** Live meetings: show the Burmese source line next to the English (off by default). */
+  const [showBurmese, setShowBurmese] = useState(false);
   const prevUserIdRef = useRef<string | null>(null);
   const [permissionState, setPermissionState] = useState<PermissionState>({
     tabAudio: 'unknown',
@@ -683,6 +689,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [backendStatus, setBackendStatus] = useState<'unknown' | 'ok' | 'unreachable'>('unknown');
   const [backendError, setBackendError] = useState<string | null>(null);
   const [captureStream, setCaptureStream] = useState<MediaStream | null>(null);
+  const [roomMicLevel, setRoomMicLevel] = useState(0);
+  const [roomLowWarning, setRoomLowWarning] = useState(false);
+  const roomLowWatchRef = useRef(createLowLevelWatch());
   const [interpretStatus, setInterpretStatus] = useState<'idle' | 'listening' | 'processing'>('idle');
   const [sessionStatusLine, setSessionStatusLine] = useState('');
   const [minutesStatus, setMinutesStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -831,6 +840,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     if (!uid) return;
     writeUserPref(uid, TESTING_MODE_STORAGE_KEY, testingMode ? '1' : '0');
   }, [user?.id, testingMode]);
+  useEffect(() => {
+    const uid = user?.id;
+    if (!uid) return;
+    setShowBurmese(readUserPref(uid, SHOW_BURMESE_PREF) === '1');
+  }, [user?.id]);
   useEffect(() => {
     const uid = user?.id;
     if (!uid) return;
@@ -1468,7 +1482,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setSessionStatusLine(
         isUploadSessionRef.current
           ? 'Queueing remaining audio…'
-          : `Recording next ~${Math.round(SEGMENT_MS / 60000)}-minute segment…`,
+          : sessionModeRef.current === 'face_to_face'
+            ? ''
+            : `Recording next ~${Math.round(SEGMENT_MS / 60000)}-minute segment…`,
       );
     } else {
       setInterpretStatus('idle');
@@ -2037,7 +2053,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setActive(true);
       sessionActiveRef.current = true;
       setInterpretStatus('listening');
-      setSessionStatusLine(`Recording first ~${Math.round(SEGMENT_MS / 60000)}-minute segment…`);
+      setSessionStatusLine(
+        mode === 'face_to_face'
+          ? ''
+          : `Recording first ~${Math.round(SEGMENT_MS / 60000)}-minute segment…`,
+      );
+      setRoomMicLevel(0);
+      setRoomLowWarning(false);
+      roomLowWatchRef.current.reset();
 
       const wakeOk = await requestWakeLock();
       if (!wakeOk) {
@@ -2045,36 +2068,45 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         setError('Could not keep the screen awake. Leave this tab visible so capture does not stall.');
       }
 
-      const stop = await captureAudioSegments(
-        stream,
-        (pcm, meta) => {
-          if (!sessionActiveRef.current) return;
-          enqueueSegment(pcm, meta.segmentIndex, meta.durationMs);
-        },
-        {
-          onStall: (reason) => {
-            void (async () => {
-              if (reason === 'audio_context_suspended') {
-                const live = stream.getAudioTracks().some((tr) => tr.readyState === 'live');
-                if (live && restartLiveCaptureRef.current) {
-                  try {
-                    pauseCaptureOnlyRef.current?.();
-                    await restartLiveCaptureRef.current(stream);
-                    return;
-                  } catch {
-                    /* fall through to the Reconnect button */
-                  }
-                }
+      const onLiveSegment = (pcm: ArrayBuffer, meta: { segmentIndex: number; durationMs: number }) => {
+        if (!sessionActiveRef.current) return;
+        enqueueSegment(pcm, meta.segmentIndex, meta.durationMs);
+      };
+      const onLiveStall = (reason: 'track_ended' | 'audio_context_suspended') => {
+        void (async () => {
+          if (reason === 'audio_context_suspended') {
+            const live = stream.getAudioTracks().some((tr) => tr.readyState === 'live');
+            if (live && restartLiveCaptureRef.current) {
+              try {
+                pauseCaptureOnlyRef.current?.();
+                await restartLiveCaptureRef.current(stream);
+                return;
+              } catch {
+                /* fall through to the Reconnect button */
               }
-              pauseCaptureOnlyRef.current?.();
-              setShowReconnect(true);
-              setInterpretStatus('idle');
-              setSessionStatusLine('Capture paused');
-              pushErrorLog('warn', reason === 'track_ended' ? 'Tab share ended — waiting for Reconnect' : 'Audio engine paused — waiting for Reconnect');
-            })();
-          },
-        },
-      );
+            }
+          }
+          pauseCaptureOnlyRef.current?.();
+          setShowReconnect(true);
+          setInterpretStatus('idle');
+          setSessionStatusLine('Capture paused');
+          pushErrorLog('warn', reason === 'track_ended' ? 'Tab share ended — waiting for Reconnect' : 'Audio engine paused — waiting for Reconnect');
+        })();
+      };
+
+      const stop =
+        mode === 'face_to_face'
+          ? await captureRoomUtterances(stream, onLiveSegment, {
+              onStall: onLiveStall,
+              onLevel: ({ micRms }) => {
+                const now = Date.now();
+                if (now - lastLevelUiAtRef.current < 80) return;
+                lastLevelUiAtRef.current = now;
+                setRoomMicLevel(micRms);
+                setRoomLowWarning(roomLowWatchRef.current.observe(micRms, now));
+              },
+            })
+          : await captureAudioSegments(stream, onLiveSegment, { onStall: onLiveStall });
 
       let stopSelf: (() => void) | null = null;
       if (mode === 'desktop' && includeMyVoice) {
@@ -2248,22 +2280,30 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           segmentIndexOffsetRef.current,
           maxSegmentIndex(translationSegmentsRef.current),
         );
-        const stopNext = await captureAudioSegments(
-          nextStream,
-          (pcm, meta) => {
-            if (!sessionActiveRef.current) return;
-            enqueueSegment(pcm, meta.segmentIndex, meta.durationMs);
-          },
-          {
-            onStall: (reason) => {
-              pauseCaptureOnlyRef.current?.();
-              setShowReconnect(true);
-              setInterpretStatus('idle');
-              setSessionStatusLine('Capture paused');
-              pushErrorLog('warn', `Capture paused (${reason})`);
-            },
-          },
-        );
+        const onRestartSegment = (pcm: ArrayBuffer, meta: { segmentIndex: number; durationMs: number }) => {
+          if (!sessionActiveRef.current) return;
+          enqueueSegment(pcm, meta.segmentIndex, meta.durationMs);
+        };
+        const onRestartStall = (reason: 'track_ended' | 'audio_context_suspended') => {
+          pauseCaptureOnlyRef.current?.();
+          setShowReconnect(true);
+          setInterpretStatus('idle');
+          setSessionStatusLine('Capture paused');
+          pushErrorLog('warn', `Capture paused (${reason})`);
+        };
+        const stopNext =
+          sessionModeRef.current === 'face_to_face'
+            ? await captureRoomUtterances(nextStream, onRestartSegment, {
+                onStall: onRestartStall,
+                onLevel: ({ micRms }) => {
+                  const now = Date.now();
+                  if (now - lastLevelUiAtRef.current < 80) return;
+                  lastLevelUiAtRef.current = now;
+                  setRoomMicLevel(micRms);
+                  setRoomLowWarning(roomLowWatchRef.current.observe(micRms, now));
+                },
+              })
+            : await captureAudioSegments(nextStream, onRestartSegment, { onStall: onRestartStall });
         stopCaptureRef.current = () => {
           stopNext();
           haltCaptureHardware(true);
@@ -2297,6 +2337,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         releaseWakeLock();
         setActive(false);
         setShowReconnect(false);
+        setRoomMicLevel(0);
+        setRoomLowWarning(false);
+        roomLowWatchRef.current.reset();
         setSessionStatusLine('Finishing any segments still translating…');
       };
     } catch (e) {
@@ -2380,7 +2423,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       }
       setShowReconnect(false);
       setInterpretStatus('listening');
-      setSessionStatusLine(`Recording next ~${Math.round(SEGMENT_MS / 60000)}-minute segment…`);
+      setSessionStatusLine(
+        sessionModeRef.current === 'face_to_face'
+          ? ''
+          : `Recording next ~${Math.round(SEGMENT_MS / 60000)}-minute segment…`,
+      );
     } catch (e) {
       setShowReconnect(true);
       setError(formatUserError(e, 'general', lang));
@@ -2960,7 +3007,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             )}
 
             {mode === 'face_to_face' && !active && (
-              <p className="app__desktop-hint" role="status">
+              <p className="app__desktop-hint" role="status" data-testid="room-place-tip">
                 {t('roomModeTip')}
               </p>
             )}
@@ -3106,6 +3153,23 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               />
             )}
 
+            {mode === 'face_to_face' && active && (
+              <div className="app__room-meter" data-testid="room-level-meter">
+                <span className="app__room-meter-label">{t('roomLevelLabel')}</span>
+                <span className="app__room-meter-bar" aria-hidden>
+                  <span
+                    className="app__room-meter-fill"
+                    style={{ width: `${Math.min(100, Math.round(roomMicLevel * 500))}%` }}
+                  />
+                </span>
+              </div>
+            )}
+            {mode === 'face_to_face' && active && roomLowWarning && (
+              <p className="app__room-low-warning" role="status" data-testid="room-low-warning">
+                {t('roomLowWarning')}
+              </p>
+            )}
+
             {active && clockStartMs != null && (
               <MeetingClock startedAtMs={clockStartMs} balanceAtStartSec={clockBalanceRef.current} />
             )}
@@ -3186,7 +3250,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   {mode === 'record_meeting' && interpretStatus === 'processing' && (
                     <>Processing recording…{queuedCount > 0 ? ` (${queuedCount} in queue)` : ''}</>
                   )}
-                  {mode !== 'upload_recording' && mode !== 'record_meeting' && interpretStatus === 'listening' && listenMode !== 'bot' && (
+                  {mode === 'face_to_face' && interpretStatus === 'listening' && (
+                    <>{t('roomListeningHint')}</>
+                  )}
+                  {mode !== 'upload_recording' && mode !== 'record_meeting' && mode !== 'face_to_face' && interpretStatus === 'listening' && listenMode !== 'bot' && (
                     <>Recording continuously · updates each ~{Math.round(SEGMENT_MS / 60000)} min. Nothing dropped if translation lags.</>
                   )}
                   {mode !== 'upload_recording' && mode !== 'record_meeting' && interpretStatus === 'processing' && (
@@ -3349,8 +3416,22 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </div>
           )}
 
+          {!minutesOnlySession && mode !== 'upload_recording' && (active || translationSegments.length > 0) && (
+            <label className="app__tts-toggle" data-testid="show-burmese-toggle">
+              <input
+                type="checkbox"
+                checked={showBurmese}
+                onChange={(e) => {
+                  setShowBurmese(e.target.checked);
+                  writeUserPref(user?.id, SHOW_BURMESE_PREF, e.target.checked ? '1' : '0');
+                }}
+              />
+              <span>{t('showBurmeseText')}</span>
+            </label>
+          )}
           {!minutesOnlySession && (active || translationSegments.length > 0 || Boolean(uploadOutcome)) && (
           <ConversationView
+            showBurmese={showBurmese || mode === 'upload_recording'}
             translationText={visibleSegments.map((s) => s.text).join('\n')}
             isPlayingTts={isPlayingTts}
             testingMode={testingMode || mode === 'upload_recording'}
@@ -3572,20 +3653,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     ? 'Stop reading'
                     : 'Read minutes aloud'}
               </button>
-              <button
-                type="button"
-                className="app__btn app__btn--secondary app__clean-download"
-                onClick={() => {
-                  const blob = new Blob([formatMinutesDownload(minutesResult)], { type: 'text/plain;charset=utf-8' });
-                  const a = document.createElement('a');
-                  a.href = URL.createObjectURL(blob);
-                  a.download = `meeting-minutes-${new Date().toISOString().slice(0, 10)}.txt`;
-                  a.click();
-                  URL.revokeObjectURL(a.href);
-                }}
-              >
-                Download meeting minutes
-              </button>
+              <MinutesDownloadButtons
+                minutes={minutesResult}
+                title={meetingTitle}
+                startedAt={sessionStartedAtRef.current}
+                durationSeconds={recordingSecondsUsedRef.current}
+                people={peopleSnapshotRef.current?.people}
+                attendanceBlock={minutesResult.attendanceBlock || peopleSnapshotRef.current?.attendanceBlock}
+              />
               <button
                 type="button"
                 className="app__btn app__btn--secondary"
@@ -3645,10 +3720,6 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
         <div className="app__modal-backdrop">
           <SavedMeetingsPanel
             onClose={() => setShowSavedMeetings(false)}
-            userEmail={user?.email ?? null}
-            attendeeContacts={selectedPeopleFromProfile(activeProfile, peopleDirectory)
-              .filter((d) => d.email?.trim())
-              .map((d) => ({ name: d.name, email: d.email!.trim() }))}
             onContinue={beginContinueMeeting}
           />
         </div>

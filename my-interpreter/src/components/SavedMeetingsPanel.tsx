@@ -8,7 +8,6 @@ import {
   conversationSpeechText,
   formatConversationDownload,
   formatExecutiveSummaryDownload,
-  formatMinutesDownload,
   getActionItemRows,
   type SavedSegmentRow,
 } from '../lib/meetingFormat';
@@ -22,7 +21,7 @@ import {
 } from '../services/meetingsDb';
 import { useSpeechPlayer, SPEECH_SPEEDS } from '../useSpeechPlayer';
 import { ActionItemsTable } from './ActionItemsTable';
-import { EmailMinutesDialog, type AttendeeContact } from './EmailMinutesDialog';
+import { MinutesDownloadButtons } from './MinutesDownloadButtons';
 
 function formatMeetingRow(m: SavedMeetingRow): {
   dateStr: string;
@@ -90,15 +89,11 @@ function downloadText(filename: string, text: string) {
 
 type Props = {
   onClose: () => void;
-  userEmail?: string | null;
-  attendeeContacts?: AttendeeContact[];
   onContinue?: (meeting: SavedMeetingRow) => void;
 };
 
 export function SavedMeetingsPanel({
   onClose,
-  userEmail,
-  attendeeContacts = [],
   onContinue,
 }: Props) {
   const { lang, t } = useI18n();
@@ -107,7 +102,6 @@ export function SavedMeetingsPanel({
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [highlightSegIdx, setHighlightSegIdx] = useState<number | null>(null);
-  const [showEmailDialog, setShowEmailDialog] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -353,13 +347,15 @@ export function SavedMeetingsPanel({
               )}
               {minutes && (
                 <>
-                  <button
-                    type="button"
-                    className="app__btn app__btn--primary app__btn--compact"
-                    onClick={() => setShowEmailDialog(true)}
-                  >
-                    {t('emailMinutesBtn')}
-                  </button>
+                  <MinutesDownloadButtons
+                    compact
+                    minutes={minutes}
+                    title={selected.title}
+                    startedAt={selected.created_at}
+                    durationSeconds={selected.recording_seconds_used}
+                    people={selected.people_snapshot?.people}
+                    attendanceBlock={minutes.attendanceBlock || selected.people_snapshot?.attendanceBlock}
+                  />
                   <button
                     type="button"
                     className={`app__btn app__btn--compact ${speechSource === 'saved-summary' ? 'app__btn--stop' : 'app__btn--listen'}`}
@@ -393,13 +389,6 @@ export function SavedMeetingsPanel({
                     onClick={() => downloadText(`executive-summary-${selected.id}.txt`, formatExecutiveSummaryDownload(minutes))}
                   >
                     Download summary
-                  </button>
-                  <button
-                    type="button"
-                    className="app__btn app__btn--secondary app__btn--compact"
-                    onClick={() => downloadText(`meeting-minutes-${selected.id}.txt`, formatMinutesDownload(minutes))}
-                  >
-                    Download minutes
                   </button>
                 </>
               )}
@@ -492,16 +481,6 @@ export function SavedMeetingsPanel({
           </div>
         )}
       </div>
-
-      {showEmailDialog && selected && minutes && (
-        <EmailMinutesDialog
-          meetingId={selected.id}
-          meetingTitle={selected.title}
-          userEmail={userEmail}
-          attendees={attendeeContacts}
-          onClose={() => setShowEmailDialog(false)}
-        />
-      )}
     </div>
   );
 }

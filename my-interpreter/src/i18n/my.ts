@@ -427,9 +427,12 @@ export const my: TranslationDict = {
   guidePhoneStep1: 'ဖုန်းခေါ်ဆိုမှုကို စပီကာဖွင့်ပြီး ကွန်ပျူတာ (သို့) နောက်စက်တစ်လုံးနားမှာ ထားပါ။',
   guidePhoneStep2: 'Start ကိုနှိပ်ပြီး ဘရောက်ဆာက မိုက်ခရိုဖုန်းခွင့်ပြုချက်တောင်းရင် Allow ပေးပါ။',
   guidePhoneStep3: 'မြန်မာစကားကို အင်္ဂလိပ်လို မြင်ရမှာဖြစ်ပြီး (၁ မိနစ်ခန့် နောက်ကျ) Reply ကိုနှိပ်ကာ မြန်မာလို ပြန်ပြောနိုင်ပါတယ်။',
-  guideRoomStep1: 'ဖုန်း သို့မဟုတ် လက်ပ်တော့ကို စကားပြောသူများအနီး စားပွဲပေါ်တင်ထားပါ။',
-  guideRoomStep2: 'Start ကိုနှိပ်ပြီး မိုက်ခရိုဖုန်းခွင့်ပြုချက် Allow ပေးပါ။',
-  guideRoomStep3: 'မြန်မာ → အင်္ဂလိပ် စာသားကို ဖတ်ရှုပြီး (၁ မိနစ်ခန့် နောက်ကျ) မြန်မာလို ပြန်ပြော/ရိုက်ပို့နိုင်ပါတယ်။',
+  // REVIEW: Thuzar (task 26)
+  guideRoomStep1: 'ဖုန်းကို စားပွဲအလယ်တွင် ထားပါ။ မိုက်ခရိုဖုန်းကို မဖုံးပါနှင့်၊ အဝတ်ပေါ် မတင်ပါနှင့်။',
+  // REVIEW: Thuzar (task 26)
+  guideRoomStep2: 'လူတိုင်း ၃ မီတာခန့်အတွင်း ရှိပါစေ။ တစ်ကြိမ်လျှင် တစ်ဦးသာ ပြောလျှင် အကောင်းဆုံးဖြစ်သည်။ Start နှိပ်ပြီး မိုက်ကို ခွင့်ပြုပါ။',
+  // REVIEW: Thuzar (task 26)
+  guideRoomStep3: 'တစ်ဦးဦး စကားရပ်သွားပြီးနောက် အင်္ဂလိပ်စာကို ဖတ်ပါ။ လိုအပ်လျှင် မြန်မာလို ပြန်ပြော သို့မဟုတ် ရိုက်ပို့ပါ။',
   guideFileStep1: 'အသံဖိုင် (MP3/M4A/WAV) လား၊ Scan PDF/ဓာတ်ပုံလား ရွေးချယ်ပါ။',
   guideFileStep2: 'သင့်စက်ထဲက ဖိုင်ကို ရွေးပေးပါ။',
   guideFileStep3: 'အင်္ဂလိပ်စာသား၊ အစည်းအဝေးမှတ်တမ်း (သို့) Word (.docx) ဖိုင်ကို ဒေါင်းလုဒ်ဆွဲပါ။',
@@ -809,6 +812,8 @@ export const my: TranslationDict = {
   uploadNoFile: 'ဖိုင်မရွေးရသေးပါ။',
   // REVIEW: Thuzar (task 17)
   uploadMinutesOnly: 'မှတ်တမ်းသာ (မြန်မာဘာသာပြန် မလုပ်ပါ)',
+  // REVIEW: Thuzar (task 26)
+  uploadPhoneRecordHint: 'အစည်းအဝေးကို ဖုန်း၏ အသံဖမ်းကိရိယာဖြင့် အသံဖမ်းပြီး ဤနေရာတွင် ဖိုင်တင်ပါ။',
 
   // REVIEW: Thuzar (task 17)
   wizardWhyLabel: 'ဘာကြောင့် အရေးကြီးသလဲ',
@@ -896,6 +901,8 @@ export const my: TranslationDict = {
   meetingSetupNeeded: 'အစည်းအဝေး အဆင့် ၂ ဆင့် ပြီးမှ Start နှိပ်ပါ။',
   // REVIEW: Thuzar (task 17)
   // REVIEW: Thuzar (help refresh 24 Dec)
+  // REVIEW: Thuzar (show Burmese switch)
+  showBurmeseText: 'မြန်မာစာသားကိုပါ ပြမည်',
   onlineMeetingHint:
     'အစည်းအဝေးလင့်ခ်ကို ကူးထည့်ပြီး Start နှိပ်ပါ။ "Myanmar Meeting Assistant" ဝင်ခွင့်တောင်းရင် ခွင့်ပြုပါ။',
   // REVIEW: Thuzar (task 17)
@@ -919,7 +926,15 @@ export const my: TranslationDict = {
   // REVIEW: Thuzar (task 19)
   selfMicDenied: 'မိုက်ခွင့်မပြုလျှင် သင့်အသံ စာသားတွင် မပါပါ။ မိုက်ကို ခွင့်ပြုပါ။',
   // REVIEW: Thuzar (task 17)
-  roomModeTip: 'ဖုန်းကို စပီကာဖွင့်ပါ၊ သို့မဟုတ် စကားပြောသူများအနီး ထိုင်ပါ။ ဘာသာပြန်ချက်သည် ၁ မိနစ်ခန့် နောက်ကျပါသည်။',
+  // REVIEW: Thuzar (task 26)
+  roomModeTip:
+    'ဖုန်းကို စားပွဲအလယ်တွင် ထားပါ။ မိုက်ခရိုဖုန်းကို မဖုံးပါနှင့်၊ အဝတ်ပေါ် မတင်ပါနှင့်။ လူတိုင်း ၃ မီတာခန့်အတွင်း ရှိပါစေ။ တစ်ကြိမ်လျှင် တစ်ဦးသာ ပြောလျှင် အကောင်းဆုံးဖြစ်သည်။',
+  // REVIEW: Thuzar (task 26)
+  roomListeningHint: 'စကားတစ်ကြောင်းချင်း နားထောင်နေသည်။ တစ်ဦးဦး ရပ်လိုက်လျှင် အင်္ဂလိပ်စာ ပေါ်လာပါမည်။',
+  // REVIEW: Thuzar (task 26)
+  roomLevelLabel: 'အခန်းအသံ',
+  // REVIEW: Thuzar (task 26)
+  roomLowWarning: 'အခန်းထဲက အသံကို မကြားနိုင်သလောက် ဖြစ်နေသည်။ ဖုန်းကို စားပွဲအလယ်သို့ ရွှေ့ပါ။',
   // REVIEW: Thuzar (task 17)
   minutesModeHint: 'အသံဖမ်းရန် Start နှိပ်ပါ။ အစည်းအဝေးပြီးလျှင် Stop နှိပ်ပါ။',
 
@@ -1033,4 +1048,12 @@ export const my: TranslationDict = {
   botDismissPerson: 'ပယ်မည်',
   // REVIEW: Thuzar (task 23)
   botTwoOnOneDevice: 'စက်တစ်လုံးတွင် လူနှစ်ဦးရှိလျှင် အမည်တစ်ခုသာ ပေါ်သည်။',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesPdf: 'အစည်းအဝေးမှတ်တမ်း PDF ဒေါင်းလုဒ်လုပ်မည်',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesPdfBusy: 'PDF ပြင်ဆင်နေသည်…',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesPdfError: 'PDF မလုပ်နိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။',
+  // REVIEW: Thuzar (task 25)
+  downloadMinutesText: 'စာသားဖိုင်အဖြစ် ဒေါင်းလုဒ်လုပ်မည်',
 } as const;

@@ -335,9 +335,9 @@ export const en = {
   guidePhoneStep1: 'Put your phone call on speakerphone near your computer or second device.',
   guidePhoneStep2: 'Click Start and allow microphone access when your browser asks.',
   guidePhoneStep3: 'See Burmese translated to English (about a minute behind), and tap Reply to speak back in Burmese.',
-  guideRoomStep1: 'Place your phone or laptop on the table near the speakers.',
-  guideRoomStep2: 'Click Start and allow microphone access.',
-  guideRoomStep3: 'Follow the Burmese → English transcript (about a minute behind), and speak or type replies in Burmese.',
+  guideRoomStep1: 'Put the phone in the middle of the table. Do not cover the microphone, and do not lay it on a cloth.',
+  guideRoomStep2: 'Keep everyone within about 3 metres. One person speaking at a time works best. Click Start and allow the microphone.',
+  guideRoomStep3: 'Read the English as each person pauses. Speak or type replies in Burmese when you need to.',
   guideFileStep1: 'Choose whether you have an audio recording (MP3/M4A/WAV) or a scanned PDF/photo.',
   guideFileStep2: 'Select your file from your device.',
   guideFileStep3: 'Download the English transcript, meeting minutes, or Word (.docx) document.',
@@ -670,6 +670,7 @@ export const en = {
   uploadReady: 'Ready',
   uploadNoFile: 'No file chosen yet.',
   uploadMinutesOnly: 'Minutes only (skip Burmese translation)',
+  uploadPhoneRecordHint: "Record the meeting with your phone's voice recorder, then upload the file here.",
 
   wizardWhyLabel: 'Why this matters',
   wizardStep0Label: 'One-time setup',
@@ -713,6 +714,7 @@ export const en = {
   wizardStep3Why: 'Names are the hardest part of Burmese. Spelling them correctly here fixes them in the minutes.',
   editMeetingDetails: 'Edit meeting details',
   meetingSetupNeeded: 'Finish the 2 meeting steps, then press Start.',
+  showBurmeseText: 'Show the Burmese text too',
   onlineMeetingHint:
     'Paste the meeting link, then press Start. Admit "Myanmar Meeting Assistant" when it asks to join.',
   includeMyVoiceLabel: 'Include my voice',
@@ -725,7 +727,11 @@ export const en = {
   myVoiceDiag: 'My voice: heard {heard} / sent {sent} / dropped {dropped}',
   myVoiceDiagDrop: '{reason} × {count}',
   selfMicDenied: "Your own voice won't be in the transcript — allow the microphone to include it.",
-  roomModeTip: 'Put the phone on speaker, or sit near the people talking. Translation is about a minute behind.',
+  roomModeTip:
+    'Put the phone in the middle of the table. Do not cover the microphone, and do not lay it on a cloth. Keep everyone within about 3 metres. One person speaking at a time works best.',
+  roomListeningHint: 'Listening for each sentence. English appears shortly after someone pauses.',
+  roomLevelLabel: 'Room sound',
+  roomLowWarning: 'I can barely hear the room. Move the phone to the middle of the table.',
   minutesModeHint: 'Press Start to record. Press Stop when the meeting ends.',
 
   peopleMenu: 'People',
@@ -784,6 +790,10 @@ export const en = {
   botNewPerson: 'New person: {name} — add name and position?',
   botDismissPerson: 'Dismiss',
   botTwoOnOneDevice: 'Two people on one device show as one name.',
+  downloadMinutesPdf: 'Download minutes (PDF)',
+  downloadMinutesPdfBusy: 'Preparing PDF…',
+  downloadMinutesPdfError: 'Could not make the PDF. Please try again.',
+  downloadMinutesText: 'Download as text',
 } as const;
 
 export type TranslationKey = keyof typeof en;

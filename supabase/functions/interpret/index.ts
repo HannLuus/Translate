@@ -246,7 +246,8 @@ Deno.serve(async (req) => {
 
     const decodedSamples = audioBytes.length / 2;
     const rawSeconds = decodedSamples / 16000;
-    const billableSeconds = meetingSegment ? Math.max(0, rawSeconds - 5) : rawSeconds;
+    // The 5 s credit is for the overlap of the old fixed 60 s windows only. Short pause-cut sentences (room mode) are billed in full.
+    const billableSeconds = meetingSegment && rawSeconds > 40 ? Math.max(0, rawSeconds - 5) : rawSeconds;
     const roundedSeconds = Math.round(billableSeconds * 1000) / 1000;
     const modeLabel = meetingSegment
       ? 'segment'

@@ -714,6 +714,7 @@ export const en = {
   wizardStep3Why: 'Names are the hardest part of Burmese. Spelling them correctly here fixes them in the minutes.',
   editMeetingDetails: 'Edit meeting details',
   meetingSetupNeeded: 'Finish the 2 meeting steps, then press Start.',
+  showBurmeseText: 'Show the Burmese text too',
   onlineMeetingHint:
     'Paste the meeting link, then press Start. Admit "Myanmar Meeting Assistant" when it asks to join.',
   includeMyVoiceLabel: 'Include my voice',

@@ -901,6 +901,8 @@ export const my: TranslationDict = {
   meetingSetupNeeded: 'အစည်းအဝေး အဆင့် ၂ ဆင့် ပြီးမှ Start နှိပ်ပါ။',
   // REVIEW: Thuzar (task 17)
   // REVIEW: Thuzar (help refresh 24 Dec)
+  // REVIEW: Thuzar (show Burmese switch)
+  showBurmeseText: 'မြန်မာစာသားကိုပါ ပြမည်',
   onlineMeetingHint:
     'အစည်းအဝေးလင့်ခ်ကို ကူးထည့်ပြီး Start နှိပ်ပါ။ "Myanmar Meeting Assistant" ဝင်ခွင့်တောင်းရင် ခွင့်ပြုပါ။',
   // REVIEW: Thuzar (task 17)

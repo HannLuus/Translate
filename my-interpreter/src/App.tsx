@@ -187,6 +187,7 @@ function mergeSegmentText(candidate: string, lastLine: string): string | null {
 
 const MODE_STORAGE_KEY = MEETING_MODE_STORAGE_KEY;
 const TESTING_MODE_STORAGE_KEY = 'interpreter-testing-mode';
+const SHOW_BURMESE_PREF = 'mma-show-burmese';
 const UPLOAD_MINUTES_ONLY_KEY = 'interpreter-upload-minutes-only';
 
 const EMPTY_PROFILES: ScenarioProfile[] = [
@@ -572,6 +573,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [uploadDurationSeconds, setUploadDurationSeconds] = useState<number | null>(null);
   const [uploadDurationCounting, setUploadDurationCounting] = useState(false);
   const [testingMode, setTestingMode] = useState(true);
+  /** Live meetings: show the Burmese source line next to the English (off by default). */
+  const [showBurmese, setShowBurmese] = useState(false);
   const prevUserIdRef = useRef<string | null>(null);
   const [permissionState, setPermissionState] = useState<PermissionState>({
     tabAudio: 'unknown',
@@ -837,6 +840,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     if (!uid) return;
     writeUserPref(uid, TESTING_MODE_STORAGE_KEY, testingMode ? '1' : '0');
   }, [user?.id, testingMode]);
+  useEffect(() => {
+    const uid = user?.id;
+    if (!uid) return;
+    setShowBurmese(readUserPref(uid, SHOW_BURMESE_PREF) === '1');
+  }, [user?.id]);
   useEffect(() => {
     const uid = user?.id;
     if (!uid) return;
@@ -3408,8 +3416,22 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             </div>
           )}
 
+          {!minutesOnlySession && mode !== 'upload_recording' && (active || translationSegments.length > 0) && (
+            <label className="app__tts-toggle" data-testid="show-burmese-toggle">
+              <input
+                type="checkbox"
+                checked={showBurmese}
+                onChange={(e) => {
+                  setShowBurmese(e.target.checked);
+                  writeUserPref(user?.id, SHOW_BURMESE_PREF, e.target.checked ? '1' : '0');
+                }}
+              />
+              <span>{t('showBurmeseText')}</span>
+            </label>
+          )}
           {!minutesOnlySession && (active || translationSegments.length > 0 || Boolean(uploadOutcome)) && (
           <ConversationView
+            showBurmese={showBurmese || mode === 'upload_recording'}
             translationText={visibleSegments.map((s) => s.text).join('\n')}
             isPlayingTts={isPlayingTts}
             testingMode={testingMode || mode === 'upload_recording'}

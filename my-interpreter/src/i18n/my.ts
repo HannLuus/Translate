@@ -1060,5 +1060,9 @@ export const my: TranslationDict = {
   // REVIEW: Thuzar (task 25)
   downloadMinutesPdfError: 'PDF မလုပ်နိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။',
   // REVIEW: Thuzar (task 25)
+  downloadTranscriptWord: 'စကားပြောမှတ်တမ်းအပြည့်အစုံ (Word)',
+  downloadTranscriptPdf: 'စကားပြောမှတ်တမ်းအပြည့်အစုံ (PDF)',
+  downloadTranscriptBusy: 'စကားပြောမှတ်တမ်းကို ပြင်ဆင်နေသည်… ၁ မိနစ်ခန့်',
+  downloadTranscriptError: 'စကားပြောမှတ်တမ်း မလုပ်နိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။',
   downloadMinutesText: 'စာသားဖိုင်အဖြစ် ဒေါင်းလုဒ်လုပ်မည်',
 } as const;

@@ -21,6 +21,7 @@ import {
 } from '../services/meetingsDb';
 import { useSpeechPlayer, SPEECH_SPEEDS } from '../useSpeechPlayer';
 import { ActionItemsTable } from './ActionItemsTable';
+import { MeetingRecord } from './MeetingRecord';
 import { MinutesDownloadButtons } from './MinutesDownloadButtons';
 
 function formatMeetingRow(m: SavedMeetingRow): {
@@ -90,11 +91,14 @@ function downloadText(filename: string, text: string) {
 type Props = {
   onClose: () => void;
   onContinue?: (meeting: SavedMeetingRow) => void;
+  /** Business background and glossary, so names and terms come out right in the transcript. */
+  baseContext?: string;
 };
 
 export function SavedMeetingsPanel({
   onClose,
   onContinue,
+  baseContext,
 }: Props) {
   const { lang, t } = useI18n();
   const [meetings, setMeetings] = useState<SavedMeetingRow[]>([]);
@@ -180,6 +184,15 @@ export function SavedMeetingsPanel({
   const minutes: MeetingMinutesResult | null = selected?.minutes
     ? normalizeMinutes(selected.minutes)
     : null;
+  const keepTranscript = async (id: string, next: MeetingMinutesResult) => {
+    const patch = (m: SavedMeetingRow) => (m.id === id ? { ...m, minutes: next } : m);
+    setMeetings((rows) => rows.map(patch));
+    setSelected((m) => (m ? patch(m) : m));
+    await updateSavedMeeting(id, { minutes: next }).catch(() => undefined);
+  };
+  const attendeeText = (selected?.people_snapshot?.people ?? [])
+    .map((p) => (p.position ? `${p.name} (${p.position})` : p.name))
+    .join(', ');
   const actionRows = getActionItemRows(minutes);
   const segments = selected ? rowsToSegments(selected.segments ?? []) : [];
 
@@ -355,6 +368,9 @@ export function SavedMeetingsPanel({
                     durationSeconds={selected.recording_seconds_used}
                     people={selected.people_snapshot?.people}
                     attendanceBlock={minutes.attendanceBlock || selected.people_snapshot?.attendanceBlock}
+                    transcriptLines={(selected.segments ?? []).filter((s) => s.english?.trim())}
+                    meetingContext={[baseContext, attendeeText && `Attendees: ${attendeeText}`].filter(Boolean).join('\n\n')}
+                    onTranscriptReady={(next) => void keepTranscript(selected.id, next)}
                   />
                   <button
                     type="button"
@@ -448,6 +464,13 @@ export function SavedMeetingsPanel({
                         <li key={`sq-${i}`}>{q}</li>
                       ))}
                     </ul>
+                  </div>
+                )}
+
+                {minutes.chronologicalRecord && (
+                  <div className="app__clean-summary-wrap">
+                    <label className="app__clean-label">Record of the meeting</label>
+                    <MeetingRecord text={minutes.chronologicalRecord} />
                   </div>
                 )}
               </div>

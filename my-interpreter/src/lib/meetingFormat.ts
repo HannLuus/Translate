@@ -28,7 +28,7 @@ export function buildMinutesSpeechText(result: MeetingMinutesResult): string {
   if (result.decisions.length) parts.push(`Decisions. ${numbered(result.decisions)}`);
   if (result.actionItems.length) parts.push(`Action items. ${numbered(result.actionItems)}`);
   if (result.openQuestions.length) parts.push(`Open questions. ${numbered(result.openQuestions)}`);
-  if (result.chronologicalRecord.trim()) parts.push(`Full chronological record. ${result.chronologicalRecord.trim()}`);
+  if (result.chronologicalRecord.trim()) parts.push(`Full chronological record. ${result.chronologicalRecord.trim().replace(/^(?:#{1,6}|[-*])\s+/gm, '')}`);
   parts.push('End of meeting minutes.');
   return parts.join('\n');
 }

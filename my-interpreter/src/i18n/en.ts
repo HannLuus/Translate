@@ -798,6 +798,10 @@ export const en = {
   downloadMinutesPdf: 'Download minutes (PDF)',
   downloadMinutesPdfBusy: 'Preparing PDF…',
   downloadMinutesPdfError: 'Could not make the PDF. Please try again.',
+  downloadTranscriptWord: 'Full transcript (Word)',
+  downloadTranscriptPdf: 'Full transcript (PDF)',
+  downloadTranscriptBusy: 'Tidying the transcript… about 1 minute',
+  downloadTranscriptError: 'Could not make the transcript. Please try again.',
   downloadMinutesText: 'Download as text',
 } as const;
 

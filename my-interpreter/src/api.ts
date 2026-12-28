@@ -6,6 +6,7 @@ import type {
   InterpretDiagnostics,
   InterpretResult,
   MeetingMinutesResult,
+  TranscriptSection,
   RecentContextPair,
   ResponseResult,
   TermLockMap,
@@ -92,7 +93,8 @@ const FETCH_TIMEOUT_MS = {
   interpret: 90_000,
   /** Segment STT + Pro MT — must match Kong/VPS proxy timeout (300s) */
   interpretSegment: 300_000,
-  meetingMinutes: 180_000,
+  /** Long meetings are read in full; the server itself stops at 300s. */
+  meetingMinutes: 295_000,
 } as const;
 
 async function fetchWithTimeout(
@@ -424,6 +426,24 @@ export async function generateMeetingMinutes(
   return normalizeMinutes(data);
 }
 
+/** Same function, transcript mode: the whole meeting edited into readable text by topic and speaker. */
+export async function generateReadableTranscript(
+  segments: TranscriptSegmentInput[],
+  meetingContext?: string | null,
+): Promise<TranscriptSection[]> {
+  const headers = await authHeaders({ 'Content-Type': 'application/json' });
+  const res = await fetchWithTimeout(
+    `${API_BASE}/clean-and-summarize`,
+    { method: 'POST', headers, body: JSON.stringify({ mode: 'transcript', segments, meetingContext: meetingContext ?? null }) },
+    FETCH_TIMEOUT_MS.meetingMinutes,
+  );
+  if (!res.ok) await throwApiError(res, 'Transcript failed');
+  const data = (await res.json()) as { sections?: TranscriptSection[]; seconds_remaining?: number | null };
+  notifyBalance(data);
+  if (!Array.isArray(data.sections) || data.sections.length === 0) throw new Error('Transcript failed');
+  return data.sections;
+}
+
 /** @deprecated Use generateMeetingMinutes */
 export async function cleanAndSummarize(
   transcript: string,
@@ -486,6 +506,7 @@ export function normalizeMinutes(data: Partial<MeetingMinutesResult>): MeetingMi
     summary: executiveSummary,
     keyPoints,
     attendanceBlock: typeof data.attendanceBlock === 'string' ? data.attendanceBlock.trim() : undefined,
+    ...(data.readableTranscript?.sections?.length ? { readableTranscript: data.readableTranscript } : {}),
   };
 }
 

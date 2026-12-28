@@ -63,6 +63,20 @@ export interface MeetingMinutesResult {
   keyPoints?: string[];
   /** First minutes block for a bot meeting: who was present, late, or left early. */
   attendanceBlock?: string;
+  /** Edited full transcript, made on first download and kept with the minutes. */
+  readableTranscript?: ReadableTranscript;
+}
+
+export interface TranscriptSection {
+  heading: string;
+  gist?: string;
+  turns: { speaker: string; text: string }[];
+}
+
+export interface ReadableTranscript {
+  sections: TranscriptSection[];
+  /** Number of lines it was made from; a meeting that continued later needs a new one. */
+  sourceLines: number;
 }
 
 /** @deprecated Use MeetingMinutesResult */

@@ -1,5 +1,6 @@
 import type { ActionItem, MeetingMinutesResult } from '../types';
 import { getActionItemRows } from './meetingFormat';
+import { parseRecordBlocks, type RecordBlock } from './minutesText';
 
 export type MinutesPdfPerson = {
   name: string;
@@ -34,7 +35,7 @@ export type MinutesPdfModel = {
   actionItems: MinutesPdfActionRow[];
   openQuestions: string[];
   keyPoints: string[];
-  recordParagraphs: string[];
+  record: RecordBlock[];
   fileName: string;
   meetingDate: string;
 };
@@ -221,7 +222,10 @@ export function buildMinutesPdfModel(input: MinutesPdfInput): MinutesPdfModel {
   );
 
   const summarySource = minutes.executiveSummary || minutes.summary || '';
-  const recordSource = minutes.chronologicalRecord || minutes.cleanedTranscript || '';
+  let recordSource = (minutes.chronologicalRecord || minutes.cleanedTranscript || '').trim();
+  // The attendance line is already the "Present" table.
+  const presentLine = (minutes.attendanceBlock ?? input.attendanceBlock ?? '').trim();
+  if (attendees.length > 0 && presentLine) recordSource = recordSource.replace(presentLine, '').trim();
 
   return {
     heading: 'Meeting minutes',
@@ -235,7 +239,7 @@ export function buildMinutesPdfModel(input: MinutesPdfInput): MinutesPdfModel {
     actionItems: actionRows(minutes),
     openQuestions: (minutes.openQuestions ?? []).map(cleanLine).filter(Boolean),
     keyPoints: (minutes.keyPoints ?? []).map(cleanLine).filter(Boolean),
-    recordParagraphs: splitParagraphs(recordSource),
+    record: parseRecordBlocks(recordSource),
     fileName: minutesPdfFileName(title, startedAt),
     meetingDate: formatMeetingDateIso(startedAt),
   };

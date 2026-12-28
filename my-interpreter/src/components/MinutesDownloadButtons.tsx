@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { generateReadableTranscript, type TranscriptSegmentInput } from '../api';
 import { useI18n } from '../i18n';
 import { formatMinutesDownload } from '../lib/meetingFormat';
 import type { MinutesPdfPerson } from '../lib/minutesPdfModel';
@@ -12,6 +13,11 @@ type Props = {
   people?: MinutesPdfPerson[] | null;
   attendanceBlock?: string | null;
   compact?: boolean;
+  /** Lines of the meeting; without them there is no transcript to download. */
+  transcriptLines?: TranscriptSegmentInput[];
+  meetingContext?: string;
+  /** Keeps the finished transcript, so the next download is instant. */
+  onTranscriptReady?: (minutes: MeetingMinutesResult) => void;
 };
 
 function downloadText(filename: string, text: string) {
@@ -31,9 +37,12 @@ export function MinutesDownloadButtons({
   people,
   attendanceBlock,
   compact = false,
+  transcriptLines,
+  meetingContext,
+  onTranscriptReady,
 }: Props) {
   const { t } = useI18n();
-  const [busy, setBusy] = useState<'word' | 'pdf' | null>(null);
+  const [busy, setBusy] = useState<'word' | 'pdf' | 'transcript-word' | 'transcript-pdf' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const onDownload = async (kind: 'word' | 'pdf') => {
@@ -51,6 +60,27 @@ export function MinutesDownloadButtons({
       }
     } catch {
       setError(t(kind === 'word' ? 'downloadMinutesWordError' : 'downloadMinutesPdfError'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onTranscript = async (kind: 'word' | 'pdf') => {
+    if (busy || !transcriptLines?.length) return;
+    setBusy(`transcript-${kind}`);
+    setError(null);
+    try {
+      const saved = minutes.readableTranscript;
+      let sections = saved?.sourceLines === transcriptLines.length ? saved.sections : null;
+      if (!sections) {
+        sections = await generateReadableTranscript(transcriptLines, meetingContext);
+        onTranscriptReady?.({ ...minutes, readableTranscript: { sections, sourceLines: transcriptLines.length } });
+      }
+      const input = { sections, title, startedAt, durationSeconds, people, attendanceBlock };
+      if (kind === 'word') await (await import('../lib/buildMinutesDocx')).downloadTranscriptDocx(input);
+      else await (await import('../lib/downloadMinutesPdf')).downloadTranscriptPdf(input);
+    } catch {
+      setError(t('downloadTranscriptError'));
     } finally {
       setBusy(null);
     }
@@ -94,6 +124,24 @@ export function MinutesDownloadButtons({
       >
         {t('downloadMinutesText')}
       </button>
+      {transcriptLines && transcriptLines.length > 0 && (
+        <div className="app__minutes-downloads app__minutes-downloads--transcript">
+          {(['word', 'pdf'] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className={`app__btn app__btn--secondary${compact ? ' app__btn--compact' : ''} app__clean-download`}
+              data-testid={`download-transcript-${kind}`}
+              onClick={() => void onTranscript(kind)}
+              disabled={busy !== null}
+            >
+              {busy === `transcript-${kind}`
+                ? t('downloadTranscriptBusy')
+                : t(kind === 'word' ? 'downloadTranscriptWord' : 'downloadTranscriptPdf')}
+            </button>
+          ))}
+        </div>
+      )}
       {!compact && <p className="app__desktop-hint">{t('downloadMinutesWordHint')}</p>}
       {error && <p className="auth-message">{error}</p>}
     </div>

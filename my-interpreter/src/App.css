@@ -697,6 +697,13 @@
   margin-bottom: 0;
 }
 
+.app__minutes-downloads--transcript { flex-basis: 100%; margin: 0; }
+
+.app__clean-transcript--record { max-height: 420px; white-space: normal; }
+.app__clean-record h4 { margin: 0.9rem 0 0.3rem; font-size: 0.95rem; color: #1e3a8a; }
+.app__clean-record h4:first-child { margin-top: 0; }
+.app__clean-record p { margin: 0 0 0.5rem; }
+
 .app__minutes-text-link {
   background: none;
   border: none;

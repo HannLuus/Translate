@@ -1,4 +1,5 @@
 import type { MinutesPdfModel } from './minutesPdfModel';
+import { TRANSCRIPT_NOTE, type TranscriptModel } from './transcriptDocument';
 
 function escapeHtml(text: string): string {
   return text
@@ -121,6 +122,9 @@ export const MINUTES_PDF_CSS = `
   line-height: 1.5;
   color: #334155;
 }
+.minutes-pdf__topic { margin: 12px 0 5px; font-size: 13px; line-height: 1.35; font-weight: 700; color: #1e3a8a; }
+.minutes-pdf__list--record { margin: 0; }
+.minutes-pdf__gist { margin: 0 0 8px; font-size: 12.5px; line-height: 1.5; font-style: italic; color: #475569; }
 .minutes-pdf__footer {
   position: absolute;
   left: 52px;
@@ -192,6 +196,11 @@ export function buildMinutesPdfBlocks(model: MinutesPdfModel): MinutesPdfBlock[]
     }
   }
 
+  if (model.keyPoints.length > 0) {
+    blocks.push({ html: sectionHeading('Key points'), keepWithNext: true });
+    blocks.push({ html: bulletList(model.keyPoints, false) });
+  }
+
   if (model.decisions.length > 0) {
     blocks.push({ html: sectionHeading('Decisions'), keepWithNext: true });
     blocks.push({ html: bulletList(model.decisions, true) });
@@ -210,18 +219,44 @@ export function buildMinutesPdfBlocks(model: MinutesPdfModel): MinutesPdfBlock[]
     blocks.push({ html: bulletList(model.openQuestions, false) });
   }
 
-  if (model.keyPoints.length > 0) {
-    blocks.push({ html: sectionHeading('Key points'), keepWithNext: true });
-    blocks.push({ html: bulletList(model.keyPoints, false) });
-  }
-
-  if (model.recordParagraphs.length > 0) {
+  if (model.record.length > 0) {
     blocks.push({ html: sectionHeading('Record of the meeting'), keepWithNext: true });
-    for (const paragraph of model.recordParagraphs) {
-      blocks.push({ html: `<p class="minutes-pdf__record">${escapeHtml(paragraph)}</p>` });
+    for (const b of model.record) {
+      if (b.kind === 'heading') {
+        blocks.push({ html: `<h3 class="minutes-pdf__topic">${escapeHtml(b.text)}</h3>`, keepWithNext: true });
+        continue;
+      }
+      const inner = `${b.speaker ? `<strong>${escapeHtml(b.speaker)}:</strong> ` : ''}${escapeHtml(b.text)}`;
+      blocks.push({
+        html: b.kind === 'bullet'
+          ? `<ul class="minutes-pdf__list minutes-pdf__list--record"><li>${inner}</li></ul>`
+          : `<p class="minutes-pdf__record">${inner}</p>`,
+      });
     }
   }
 
+  return blocks;
+}
+
+export function buildTranscriptPdfBlocks(model: TranscriptModel): MinutesPdfBlock[] {
+  const blocks: MinutesPdfBlock[] = [
+    {
+      html: `<p class="minutes-pdf__kicker">Meeting transcript</p><h1 class="minutes-pdf__title">${escapeHtml(model.title)}</h1>
+      ${model.meta ? `<p class="minutes-pdf__meta">${escapeHtml(model.meta)}</p>` : ''}<p class="minutes-pdf__gist">${escapeHtml(TRANSCRIPT_NOTE)}</p>`,
+    },
+  ];
+  if (model.attendees.length > 0) {
+    blocks.push({ html: sectionHeading('Present'), keepWithNext: true });
+    blocks.push({ html: `<p class="minutes-pdf__p">${escapeHtml(model.attendees.map((a) => (a.position ? `${a.name} (${a.position})` : a.name)).join(', '))}</p>` });
+  }
+  for (const s of model.sections) {
+    blocks.push({ html: `${sectionHeading(s.heading)}${s.gist ? `<p class="minutes-pdf__gist">${escapeHtml(s.gist)}</p>` : ''}`, keepWithNext: true });
+    for (const t of s.turns) {
+      t.paragraphs.forEach((p, i) => {
+        blocks.push({ html: `<p class="minutes-pdf__p">${i === 0 ? `<strong>${escapeHtml(t.speaker)}:</strong> ` : ''}${escapeHtml(p)}</p>` });
+      });
+    }
+  }
   return blocks;
 }
 

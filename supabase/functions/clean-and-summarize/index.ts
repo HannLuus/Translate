@@ -1,6 +1,6 @@
 import { requireUserWithBalance } from '../_shared/billing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
-import { generateMeetingMinutes, type MeetingSegmentInput } from '../_shared/gemini.ts';
+import { generateMeetingMinutes, generateReadableTranscript, type MeetingSegmentInput } from '../_shared/gemini.ts';
 
 Deno.serve(async (req) => {
   const cors = handleCors(req);
@@ -16,6 +16,7 @@ Deno.serve(async (req) => {
       meetingContext?: unknown;
       segments?: unknown;
       attendanceBlock?: unknown;
+      mode?: unknown;
     };
     try {
       body = (await req.json()) as {
@@ -23,6 +24,7 @@ Deno.serve(async (req) => {
         meetingContext?: unknown;
         segments?: unknown;
         attendanceBlock?: unknown;
+        mode?: unknown;
       };
     } catch {
       return new Response(
@@ -49,10 +51,12 @@ Deno.serve(async (req) => {
         if (typeof eng !== 'string' || !eng.trim()) continue;
         const burmese = (item as MeetingSegmentInput).burmese;
         const segmentIndex = (item as MeetingSegmentInput).segmentIndex;
+        const speaker = (item as MeetingSegmentInput).speaker;
         segments.push({
           english: eng,
           burmese: typeof burmese === 'string' ? burmese : undefined,
           segmentIndex: typeof segmentIndex === 'number' ? segmentIndex : undefined,
+          speaker: typeof speaker === 'string' ? speaker.slice(0, 120) : undefined,
         });
       }
       if (segments.length === 0) segments = null;
@@ -63,6 +67,15 @@ Deno.serve(async (req) => {
         JSON.stringify({ error: 'Request body must include a non-empty transcript or segments' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
+    }
+
+    if (body.mode === 'transcript') {
+      const lines = segments ?? transcript.split('\n').map((english) => ({ english })).filter((l) => l.english.trim());
+      const sections = await generateReadableTranscript(lines, meetingContext);
+      if (!sections.length) throw new Error('The transcript came back empty. Please try again.');
+      return new Response(JSON.stringify({ sections, seconds_remaining: billing.secondsRemaining }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const result = await generateMeetingMinutes(transcript, meetingContext, segments);

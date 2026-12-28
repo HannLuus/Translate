@@ -71,9 +71,10 @@ export const en = {
   diff5Title: 'Burmese scanned docs → English Word doc',
   diff5Text:
     'Upload a scanned Burmese PDF or phone photo and download a formatted English Word (.docx) document.',
-  diff6Title: 'Audio is not stored',
+  diff6Title:
+    'You know what is kept',
   diff6Text:
-    'Meeting audio and uploaded document files are processed to produce your text and are not saved on our servers.',
+    'Our own server does not keep your meeting audio or uploaded files. When the assistant joins an online meeting, our meeting service Recall.ai keeps a recording. Ask us and we delete it.',
 
   // Landing Audience
   audienceTitle: 'Who it is for',
@@ -205,7 +206,7 @@ export const en = {
     'It runs in your browser on Windows, Mac, Android and iPhone — no app store download. For a Zoom, Teams or Google Meet meeting you only paste the meeting link and the assistant joins the meeting by itself, so it works on any device.',
   faq3Q: 'Is my meeting audio or document stored?',
   faq3A:
-    'No. We do not store your meeting audio or uploaded document files. We only store your account email, glossary/scenario profiles, payment records, and saved meeting text if you choose to save a meeting.',
+    'Uploaded files and microphone sound are not kept on our server. When the assistant joins a Zoom, Teams or Google Meet meeting, our meeting service Recall.ai (Tokyo) keeps a recording with sound and picture until we delete it. If you ask the app to name several people on one computer, we also save a clip of a few seconds of each voice with that meeting. The text of your meetings is saved in your account automatically. Email us to have a recording deleted.',
   faq4Q: 'Does it work on poor or slow internet?',
   faq4A:
     'Yes, it is designed for real Myanmar connections. Audio is compressed before upload, and if your connection drops briefly, you can also upload a recorded audio file afterwards to transcribe and generate minutes.',
@@ -239,7 +240,7 @@ export const en = {
   legalTermsTitle: 'Terms of Service',
   legalRefundTitle: 'Refund Policy',
   legalPrivacySummary:
-    'We only save your email, glossary/profiles, payment records, and meetings you choose to save. Your meeting audio and uploaded document files are NOT stored. You can delete saved meetings anytime or email us to delete your account.',
+    'We save your email, glossary and profiles, payment records, forwarded invitations and the text of your meetings. Our own server does not keep meeting audio or uploaded documents, except a short clip of each voice when you ask us to name several people on one computer. When the assistant joins an online meeting, Recall.ai (Tokyo) keeps a recording with sound and picture until we delete it. You can delete saved meetings in the app, or email us to delete a recording or your account.',
   legalTermsSummary:
     'AI translation helps you follow meetings and documents, but it is not a certified legal or medical translation. One account is for one person. Make sure you have permission from participants before recording. Purchased hours are valid for 12 months.',
   legalRefundSummary:

@@ -37,8 +37,13 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
             (such as your selected region).
           </li>
           <li>
-            <strong>Saved meeting text:</strong> only if you choose to save a meeting transcript or
-            minutes.
+            <strong>Meeting text:</strong> the transcript, translation and minutes of your
+            meetings are saved in your account automatically, so you can open them again.
+          </li>
+          <li>
+            <strong>Short voice clips (optional):</strong> if you ask the app to name several
+            people who shared one computer, we save a clip of up to 9 seconds of each voice with
+            that meeting. The clips are deleted when you delete the saved meeting.
           </li>
           <li>
             <strong>Glossary &amp; scenario profiles:</strong> names, terms, and briefing notes you
@@ -69,11 +74,16 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
           </li>
         </ul>
 
-        <h2>2. What we do NOT store</h2>
+        <h2>2. Meeting audio and uploaded files</h2>
         <ul>
           <li>
-            <strong>Meeting audio:</strong> audio is streamed or uploaded only for live
-            transcription and is not stored on our servers.
+            <strong>Microphone, computer sound and uploaded recordings:</strong> processed to
+            produce your text and not kept on our server.
+          </li>
+          <li>
+            <strong>Online meetings joined by the assistant:</strong> our meeting service Recall.ai
+            makes a recording with sound and picture and keeps it in its Tokyo region. It has no
+            automatic end date today: it stays there until we delete it. Email us and we delete it.
           </li>
           <li>
             <strong>Uploaded documents:</strong> scanned PDFs and photos are processed to generate
@@ -96,8 +106,8 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
           </li>
           <li>
             <strong>Recall.ai (Tokyo region):</strong> the "Myanmar Meeting Assistant" that joins
-            your Zoom, Teams or Google Meet meeting when you press Start, and passes each
-            speaker&apos;s audio and the list of attendees to us for translation. It only joins the
+            your Zoom, Teams or Google Meet meeting when you press Start, passes each speaker&apos;s audio and the list of attendees to us for translation,
+            and keeps a recording as described in section 2. It only joins the
             meeting whose link you give us and leaves when you press Stop.
           </li>
           <li>
@@ -121,7 +131,9 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
         <h2>5. Deletion &amp; your rights</h2>
         <p>
           You can delete any saved meeting or forwarded invitation directly inside the app at any
-          time (unused forwarded invitations are also deleted automatically after 60 days). To
+          time (unused forwarded invitations are also deleted automatically after 60 days). Deleting
+          a saved meeting does not delete the Recall.ai recording or the working text of the
+          assistant; email us to have those deleted too. To
           request full account deletion, email{' '}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> — we delete accounts within 7
           days of request.

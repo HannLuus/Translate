@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { assignLines, pickClip, summarizeVoices, textMatch, toMeetingTime, type SpokenWord } from './roomVoicesCore.ts';
+import { assignLines, fillGaps, pickClip, summarizeVoices, textMatch, toMeetingTime, type SpokenWord } from './roomVoicesCore.ts';
 
 const say = (voice: string, start: number, text: string): SpokenWord[] =>
   text.split(' ').map((t, i) => ({ voice, start: start + i * 0.5, end: start + i * 0.5 + 0.4, text: t }));
@@ -45,4 +45,18 @@ Deno.test('the sound clip has one voice only and is short', () => {
 Deno.test('text match', () => {
   assertEquals(textMatch('မင်္ဂလာပါ', 'မင်္ဂလာ ပါ'), 1);
   assertEquals(textMatch('', 'abc'), 0);
+});
+
+Deno.test('a word stretched over minutes never makes a long clip or a fake talker', () => {
+  const words = [...say('a', 0, 'one two three four'), { voice: 'a', start: 10, end: 240, text: 'hm' }, ...say('a', 241, 'five six')];
+  const clip = pickClip(words, 'a')!;
+  assert(clip.start < 1 && clip.seconds < 3);
+  assert(summarizeVoices([{ idx: 1, voice: 'a', english: 'x' }], words).voices[0].seconds < 6);
+});
+
+Deno.test('unclear lines: same person around it, or nobody', () => {
+  const line = (idx: number, startedAtRel: number) => ({ idx, startedAtRel, burmese: '', english: `l${idx}` });
+  const lines = [line(1, 10), line(2, 20), line(3, 30), line(4, 40), line(5, 50), line(6, 300)];
+  const v = (idx: number, voice: string) => ({ idx, voice, english: `l${idx}` });
+  assertEquals(fillGaps(lines, [v(1, '1'), v(3, '1'), v(5, '2')]).map((l) => l.voice), ['1', '1', '1', '', '2', '']);
 });

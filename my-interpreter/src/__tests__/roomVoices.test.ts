@@ -19,6 +19,9 @@ describe('room voices', () => {
     expect(once.map((r) => r.speaker)).toEqual(['Ko Ko', 'Room voice 2', 'Hann Luus']);
     expect(applyRoomVoices(once, [job({ '1': 'Ma Ma', '2': 'U Ba' })]).map((r) => r.speaker)).toEqual(['Ma Ma', 'U Ba', 'Hann Luus']);
     expect(applyRoomVoices(rows, [job({})])).toEqual(rows);
+    const unsure = job({ '2': 'U Ba' });
+    unsure.result!.lines[0].voice = '';
+    expect(applyRoomVoices(rows, [unsure])[0].speaker).toBe('Speaker in the room');
   });
 
   it('adds the named people to the attendance once, with their position', () => {

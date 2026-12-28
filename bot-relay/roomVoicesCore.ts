@@ -12,6 +12,8 @@ const MAX_LINE_SECONDS = 26.5;
 /** The relay notices the end of a line only when the next sound arrives, so its time can be late. */
 const LATE_STEPS = [3, 6, 9, 12, 15, 18, 24, 30, 36, 45];
 const GOOD_MATCH = 0.45;
+/** The voice service sometimes stretches one word over minutes of silence. No real word is longer than this. */
+const MAX_WORD_SECONDS = 1.5;
 
 export function toMeetingTime(fileSeconds: number, parts: RecordingPart[]): number {
   let part = parts[0];
@@ -41,10 +43,35 @@ export function textMatch(a: string, b: string): number {
   return nx + ny ? (2 * same) / (nx + ny) : 0;
 }
 
-/** `words` in meeting time. A line nobody clearly said is left out, so it keeps the computer's name. */
+const wordSeconds = (w: SpokenWord) => Math.min(MAX_WORD_SECONDS, Math.max(0.05, w.end - w.start));
+
+/**
+ * Lines without a clear voice: when the same person talks right before and right after, it is that person;
+ * otherwise the voice stays empty and the app says "Speaker in the room" instead of blaming the computer's owner.
+ */
+export function fillGaps(lines: RoomLine[], named: LineVoice[]): LineVoice[] {
+  const byIdx = new Map(named.map((l) => [l.idx, l]));
+  const all = [...lines].sort((a, b) => a.idx - b.idx);
+  const near = (i: number, step: number) => {
+    for (let n = i + step; n >= 0 && n < all.length; n += step) {
+      if (Math.abs(all[n].startedAtRel - all[i].startedAtRel) > 60) return null;
+      const hit = byIdx.get(all[n].idx);
+      if (hit) return hit.voice;
+    }
+    return null;
+  };
+  return all.map((line, i) => {
+    const hit = byIdx.get(line.idx);
+    if (hit) return hit;
+    const before = near(i, -1);
+    return { idx: line.idx, voice: before && before === near(i, 1) ? before : '', english: line.english };
+  });
+}
+
+/** `words` in meeting time. A line nobody clearly said is left out. */
 export function assignLines(lines: RoomLine[], words: SpokenWord[]): LineVoice[] {
   const sorted = [...words].sort((a, b) => a.start - b.start);
-  const mid = (w: SpokenWord) => (w.start + w.end) / 2;
+  const mid = (w: SpokenWord) => (w.end - w.start > MAX_WORD_SECONDS ? w.start : (w.start + w.end) / 2);
   const between = (from: number, to: number) => sorted.filter((w) => mid(w) >= from && mid(w) < to);
   const timed = [...lines].sort((a, b) => a.idx - b.idx);
   const lastEnd = sorted.length ? sorted[sorted.length - 1].end + 1 : 0;
@@ -69,7 +96,7 @@ export function assignLines(lines: RoomLine[], words: SpokenWord[]): LineVoice[]
     }
     previous = Math.max(previous, end);
     const time = new Map<string, number>();
-    for (const w of best) time.set(w.voice, (time.get(w.voice) ?? 0) + Math.max(0.05, w.end - w.start));
+    for (const w of best) time.set(w.voice, (time.get(w.voice) ?? 0) + wordSeconds(w));
     const top = [...time.entries()].sort((a, b) => b[1] - a[1])[0];
     if (top) out.push({ idx: line.idx, voice: top[0], english: line.english });
   }
@@ -79,7 +106,7 @@ export function assignLines(lines: RoomLine[], words: SpokenWord[]): LineVoice[]
 /** Voices that really said something, most talkative first, renamed 1, 2, 3… */
 export function summarizeVoices(assigned: LineVoice[], words: SpokenWord[]): { voices: RoomVoice[]; lines: LineVoice[] } {
   const seconds = new Map<string, number>();
-  for (const w of words) seconds.set(w.voice, (seconds.get(w.voice) ?? 0) + (w.end - w.start));
+  for (const w of words) seconds.set(w.voice, (seconds.get(w.voice) ?? 0) + wordSeconds(w));
   const ids = [...new Set(assigned.map((l) => l.voice))]
     .filter((v) => (seconds.get(v) ?? 0) >= 3)
     .sort((a, b) => (seconds.get(b) ?? 0) - (seconds.get(a) ?? 0));
@@ -101,7 +128,10 @@ export function pickClip(fileWords: SpokenWord[], voice: string, maxSeconds = 9)
   let run: { start: number; end: number; speech: number } | null = null;
   for (const w of [...fileWords].sort((a, b) => a.start - b.start)) {
     if (w.voice !== voice || (run && (w.start - run.end > 1 || w.end - run.start > maxSeconds))) run = null;
-    if (w.voice !== voice) continue;
+    if (w.voice !== voice || w.end - w.start > MAX_WORD_SECONDS) {
+      run = null;
+      continue;
+    }
     run = run ? { start: run.start, end: w.end, speech: run.speech + w.end - w.start } : { start: w.start, end: w.end, speech: w.end - w.start };
     if (!best || run.speech > best.speech) best = run;
   }

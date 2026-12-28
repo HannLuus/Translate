@@ -26,7 +26,7 @@ export function applyRoomVoices(rows: SavedSegmentRow[], jobs: RoomVoicesJob[]):
   for (const job of jobs) {
     if (!Object.values(job.names).some((n) => n.trim())) continue;
     for (const l of job.result?.lines ?? []) {
-      speaker.set(lineKey(l.idx, l.english), job.names[l.voice]?.trim() || `Room voice ${l.voice}`);
+      speaker.set(lineKey(l.idx, l.english), l.voice ? job.names[l.voice]?.trim() || `Room voice ${l.voice}` : 'Speaker in the room');
     }
   }
   return rows.map((r) => {

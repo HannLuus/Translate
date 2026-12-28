@@ -2804,68 +2804,119 @@
   }
 }
 
-/* Task 05: Hour packs, Myanmar unique amount, owner proof/reject, and purchases view */
-.booking-packs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+/* Task 27: Flat price per hour with volume discount */
+.booking-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
 
-.booking-pack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  padding: 0.75rem 0.85rem;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(15, 23, 42, 0.55);
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.booking-pack--selected {
-  border-color: #34d399;
-  background: rgba(16, 185, 129, 0.14);
-}
-
-.booking-pack__top {
+.booking-hours__stepper {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 0.4rem;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
-.booking-pack__badge {
-  font-size: 0.7rem;
-  padding: 0.12rem 0.45rem;
+.booking-hours__step-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.booking-hours__step-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.booking-hours__input {
+  width: 5.2rem;
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid #94a3b8;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.booking-hours__unit {
+  font-size: 0.92rem;
+  color: #475569;
+}
+
+.booking-hours__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.booking-hours__quick-btn {
+  min-width: 46px;
+  min-height: 38px;
+  padding: 0.35rem 0.7rem;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.2);
-  color: #6ee7b7;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
   font-weight: 600;
+  cursor: pointer;
 }
 
-.booking-pack__offer {
-  font-size: 0.72rem;
-  color: #fbbf24;
-  font-weight: 600;
+.booking-hours__quick-btn--selected {
+  border-color: #059669;
+  background: #ecfdf5;
+  color: #047857;
 }
 
-.booking-pack__price {
+.booking-hours__summary {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.booking-hours__total {
   display: flex;
   align-items: baseline;
-  gap: 0.45rem;
-  font-size: 1rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1.15rem;
 }
 
-.booking-pack__list {
-  font-size: 0.8rem;
-  text-decoration: line-through;
-  opacity: 0.65;
+.booking-hours__rate {
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.booking-hours__saving {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #047857;
+}
+
+.booking-hours__error {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #b91c1c;
+}
+
+.booking-hours__error a {
+  color: #1d4ed8;
+  text-decoration: underline;
 }
 
 .booking-mm-step {
@@ -3431,7 +3482,7 @@
 
   .app__btn,
   .platform-selector__btn,
-  .booking-pack,
+  .booking-hours__quick-btn,
   .auth-card__submit,
   .lang-switch__btn {
     min-height: 44px;

@@ -1,4 +1,4 @@
-import { calcDiscountPercent } from './bookingPricing.ts';
+import { formatUsd } from './bookingPricing.ts';
 
 type DenoEnvGlobal = { Deno?: { env?: { get(name: string): string | undefined } } };
 
@@ -367,7 +367,7 @@ function formatMoney(currency: string, value: number): string {
   const upper = currency.toUpperCase();
   if (upper === 'MMK') return `${Math.round(value).toLocaleString('en-US')} Ks`;
   if (upper === 'ZAR') return `R${Math.round(value).toLocaleString('en-US')}`;
-  return `US$${Number(value).toFixed(2)}`;
+  return formatUsd(Number(value));
 }
 
 function methodLabel(method: string, source?: string | null): string {
@@ -387,7 +387,6 @@ export async function sendReceiptEmail(opts: {
   amountCurrency: string;
   amountValue: number;
   listAmountValue?: number | null;
-  launchOfferApplied?: boolean;
   paymentMethod: string;
   paymentSource?: string | null;
   referenceCode?: string | null;
@@ -396,15 +395,9 @@ export async function sendReceiptEmail(opts: {
 }): Promise<{ ok: boolean; dryRun?: boolean; error?: string }> {
   const paidStr = formatMoney(opts.amountCurrency, opts.amountValue);
   let discountLine = '';
-  if (
-    opts.launchOfferApplied &&
-    opts.listAmountValue &&
-    opts.listAmountValue > opts.amountValue
-  ) {
-    const pct = calcDiscountPercent(opts.listAmountValue, opts.amountValue);
-    if (pct > 0) {
-      discountLine = ` (Launch offer −${pct}%, list ${formatMoney(opts.amountCurrency, opts.listAmountValue)})`;
-    }
+  if (opts.listAmountValue && opts.listAmountValue > opts.amountValue) {
+    const saving = opts.listAmountValue - opts.amountValue;
+    discountLine = ` (Volume discount: ${formatMoney(opts.amountCurrency, saving)})`;
   }
   const method = methodLabel(opts.paymentMethod, opts.paymentSource);
   const totalMinutes = Math.max(0, Math.round(opts.newBalanceSeconds / 60));

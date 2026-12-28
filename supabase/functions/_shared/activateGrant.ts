@@ -1,4 +1,4 @@
-import { PACK_VALIDITY_DAYS, getPackById, hoursToSeconds } from './bookingPricing.ts';
+import { PACK_VALIDITY_DAYS, formatHoursLabel, hoursToSeconds } from './bookingPricing.ts';
 import { sendReceiptEmail } from './notify.ts';
 import { rest } from './supabaseAuth.ts';
 
@@ -139,8 +139,7 @@ export async function activateHourGrant(
   if (opts.sendReceipt !== false && !grant.receipt_sent_at) {
     const email = await resolveUserEmail(grant.user_id, grant.user_email);
     if (email) {
-      const pack = getPackById(grant.pack_id);
-      const packLabel = pack ? pack.label : `${Number(grant.hours_purchased)} hour(s)`;
+      const packLabel = formatHoursLabel(Number(grant.hours_purchased));
       const emailRes = await sendReceiptEmail({
         to: email,
         packLabel,
@@ -148,7 +147,6 @@ export async function activateHourGrant(
         amountCurrency: grant.amount_currency,
         amountValue: Number(grant.amount_value),
         listAmountValue: grant.list_amount_value ? Number(grant.list_amount_value) : null,
-        launchOfferApplied: Boolean(grant.launch_offer_applied),
         paymentMethod: grant.payment_method,
         paymentSource: opts.source,
         referenceCode: grant.reference_code,

@@ -1883,6 +1883,10 @@
   margin: 0.75rem 0;
 }
 
+.booking-panel__total ~ .app__btn {
+  margin: 0 0.5rem 0.5rem 0;
+}
+
 .booking-panel__hint {
   font-size: 0.85rem;
   color: #475569;

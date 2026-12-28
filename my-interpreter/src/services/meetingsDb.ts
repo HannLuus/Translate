@@ -100,6 +100,8 @@ export async function updateSavedMeeting(
   id: string,
   patch: {
     segments?: TranslationSegment[];
+    /** Saved lines as they are (used when only the names change). */
+    segmentRows?: SavedSegmentRow[];
     minutes?: MeetingMinutesResult | null;
     recording_seconds_used?: number;
     title?: string;
@@ -109,6 +111,7 @@ export async function updateSavedMeeting(
 ): Promise<void> {
   const body: Record<string, unknown> = {};
   if (patch.segments) body.segments = segmentsToRows(patch.segments);
+  if (patch.segmentRows) body.segments = patch.segmentRows;
   if (patch.minutes !== undefined) body.minutes = patch.minutes;
   if (patch.recording_seconds_used !== undefined) body.recording_seconds_used = patch.recording_seconds_used;
   if (patch.title) body.title = patch.title;

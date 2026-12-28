@@ -46,7 +46,9 @@ import {
   defaultListenMode,
   isAllowedMeetingUrl,
   type ListenMode,
+  type BotStatusPayload,
 } from './lib/botMeeting';
+import { askLinesAfter, mergeBotLines } from './lib/botLines';
 import {
   buildAttendanceBlock,
   rematchAttendees,
@@ -236,6 +238,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [showPurchases, setShowPurchases] = useState(false);
   const [showOwnerDashboard, setShowOwnerDashboard] = useState(false);
   const [showSavedMeetings, setShowSavedMeetings] = useState(false);
+  const [openSavedMeetingId, setOpenSavedMeetingId] = useState<string | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [showDeviceCheck, setShowDeviceCheck] = useState(false);
@@ -609,6 +612,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const botMeetingIdRef = useRef<string | null>(null);
   botMeetingIdRef.current = botMeetingId;
   const botAfterIdxRef = useRef(0);
+  /** Lines already taken in for this bot meeting, also the ones the user removed. */
+  const botSeenRef = useRef(new Set<number>());
   const botPollRef = useRef<number | null>(null);
   const botActiveRef = useRef(false);
   const listenModeRef = useRef<ListenMode>('bot');
@@ -2513,8 +2518,28 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     openMeetingWizard({ step: 1 });
   }, [peopleDirectory, activeProfileId, openMeetingWizard, clearForNewMeeting]);
 
+  const botLineToSegment = useCallback(
+    (line: BotStatusPayload['segments'][number], people: BotAttendee[]): TranslationSegment => {
+      const label = speakerLabelFor(line.speaker, people);
+      return {
+        id: ++segmentIdRef.current,
+        segmentIndex: line.idx,
+        text: line.english,
+        burmeseText: line.burmese || undefined,
+        shownAt: Date.now(),
+        speaker: line.speaker,
+        speakerName: label.name || line.speaker,
+        speakerPosition: label.position || undefined,
+      };
+    },
+    [],
+  );
+
   const stopInterpretation = useCallback(() => {
     const botId = botMeetingIdRef.current;
+    const stoppedMeetingId = savedMeetingIdRef.current;
+    const stoppedPeople = botAttendeesRef.current;
+    const stoppedAfter = botAfterIdxRef.current;
     stopCaptureRef.current?.();
     stopCaptureRef.current = null;
     sessionsRef.current = closeOpenSession(sessionsRef.current);
@@ -2536,6 +2561,28 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             /* ignore */
           }
         }
+        // The last sentences are still being translated when Stop is pressed: collect them too.
+        for (let i = 0; i < 8; i += 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 4000));
+          // A new meeting has its own lines; never mix them.
+          if (!stoppedMeetingId || savedMeetingIdRef.current !== stoppedMeetingId || botActiveRef.current) return;
+          try {
+            const data = await botStatus(botId, askLinesAfter(stoppedAfter));
+            if (savedMeetingIdRef.current !== stoppedMeetingId || botActiveRef.current) return;
+            const before = translationSegmentsRef.current;
+            // "Clear script" was pressed: leave it empty.
+            if (before.length === 0) return;
+            const next = mergeBotLines(before, data.segments, botSeenRef.current, (line) => botLineToSegment(line, stoppedPeople));
+            if (next !== before) {
+              translationSegmentsRef.current = next;
+              setTranslationSegments(next);
+              await persistSavedMeeting({ segments: next });
+            }
+            if (data.status === 'ended' || data.status === 'failed') return;
+          } catch {
+            /* try again */
+          }
+        }
       }
     })();
     botActiveRef.current = false;
@@ -2547,7 +2594,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     continueMeetingIdRef.current = null;
     setShowReconnect(false);
     setMeetingSetupComplete(false);
-  }, [persistSavedMeeting]);
+  }, [persistSavedMeeting, botLineToSegment]);
 
   useEffect(() => {
     if (!botMeetingId || !botActiveRef.current) return;
@@ -2558,7 +2605,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       inFlight = true;
       try {
         const afterIdx = botAfterIdxRef.current;
-        const data = await botStatus(botMeetingIdRef.current, afterIdx);
+        const data = await botStatus(botMeetingIdRef.current, askLinesAfter(afterIdx));
         if (cancelled) return;
         const detail = data.statusDetail || '';
         setBotStatusLine(detail);
@@ -2586,32 +2633,23 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             attendanceBlock: buildAttendanceBlock(nextAttendees, botStartedAtRef.current),
           };
         }
+        let linesChanged = false;
         if (data.segments.length > 0) {
-          setTranslationSegments((prev) => {
-            const base = afterIdx === 0 ? prev.filter((s) => !s.speakerName) : prev;
-            const next = [...base];
-            const seen = new Set(next.filter((x) => x.speakerName).map((x) => x.segmentIndex));
-            for (const seg of data.segments) {
-              if (seen.has(seg.idx)) continue;
-              seen.add(seg.idx);
-              const label = speakerLabelFor(seg.speaker, nextAttendees.length ? nextAttendees : botAttendeesRef.current);
-              next.push({
-                id: ++segmentIdRef.current,
-                segmentIndex: seg.idx,
-                text: seg.english,
-                burmeseText: seg.burmese || undefined,
-                shownAt: Date.now(),
-                speaker: seg.speaker,
-                speakerName: label.name || seg.speaker,
-                speakerPosition: label.position || undefined,
-              });
-            }
-            translationSegmentsRef.current = next;
-            return next;
-          });
+          const people = nextAttendees.length ? nextAttendees : botAttendeesRef.current;
+          if (afterIdx === 0) botSeenRef.current = new Set();
+          const before = translationSegmentsRef.current;
+          const next = mergeBotLines(
+            afterIdx === 0 ? before.filter((s) => !s.speakerName) : before,
+            data.segments,
+            botSeenRef.current,
+            (line) => botLineToSegment(line, people),
+          );
+          linesChanged = next !== before;
+          translationSegmentsRef.current = next;
+          setTranslationSegments(next);
           const maxIdx = data.segments.reduce((n, s) => Math.max(n, s.idx), afterIdx);
           botAfterIdxRef.current = Math.max(botAfterIdxRef.current, maxIdx);
-          void persistSavedMeeting({ segments: translationSegmentsRef.current });
+          if (linesChanged) void persistSavedMeeting({ segments: translationSegmentsRef.current });
         } else if (afterIdx === 0) {
           botAfterIdxRef.current = 0;
         }
@@ -2650,7 +2688,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       window.clearInterval(id);
       botPollRef.current = null;
     };
-  }, [botMeetingId, persistSavedMeeting, t, peopleDirectory]);
+  }, [botMeetingId, persistSavedMeeting, t, peopleDirectory, botLineToSegment]);
 
   const handleResponseResult = useCallback((result: { burmeseText: string }) => {
     const text = result.burmeseText?.trim();
@@ -3510,6 +3548,19 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
           {translationSegments.length > 0 && !active && !minutesOnlySession && (
             <div className="app__minutes-precheck-wrap">
+            {listenMode === 'bot' && translationSegments.some((s) => s.speakerName) && (
+              <button
+                type="button"
+                className="app__btn app__btn--secondary app__btn--compact"
+                data-testid="open-room-voices"
+                onClick={() => {
+                  setOpenSavedMeetingId(savedMeetingIdRef.current);
+                  setShowSavedMeetings(true);
+                }}
+              >
+                {t('roomVoicesOpen')}
+              </button>
+            )}
             <div className="app__testing-actions">
               <motion.button
                 type="button"
@@ -3796,7 +3847,12 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       {showSavedMeetings && (
         <div className="app__modal-backdrop">
           <SavedMeetingsPanel
-            onClose={() => setShowSavedMeetings(false)}
+            onClose={() => {
+              setShowSavedMeetings(false);
+              setOpenSavedMeetingId(null);
+            }}
+            initialMeetingId={openSavedMeetingId}
+            knownPeople={peopleDirectory}
             onContinue={beginContinueMeeting}
             baseContext={buildMeetingContext({
               useGlossaryAndBriefing: true,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { normalizeMinutes } from '../api';
+import { generateMeetingMinutes, normalizeMinutes } from '../api';
 import { useI18n } from '../i18n';
 import { formatUserError } from '../lib/errorMessages';
 import type { MeetingMinutesResult, TranslationSegment } from '../types';
@@ -11,6 +11,7 @@ import {
   getActionItemRows,
   type SavedSegmentRow,
 } from '../lib/meetingFormat';
+import { addRoomPeople, applyRoomVoices, type RoomVoicesJob } from '../lib/roomVoices';
 import { findMeetingSearchHit, splitHighlightParts } from '../lib/meetingSearch';
 import {
   deleteSavedMeeting,
@@ -22,6 +23,7 @@ import {
 import { useSpeechPlayer, SPEECH_SPEEDS } from '../useSpeechPlayer';
 import { ActionItemsTable } from './ActionItemsTable';
 import { MeetingRecord } from './MeetingRecord';
+import { RoomVoicesPanel } from './RoomVoicesPanel';
 import { MinutesDownloadButtons } from './MinutesDownloadButtons';
 
 function formatMeetingRow(m: SavedMeetingRow): {
@@ -93,12 +95,18 @@ type Props = {
   onContinue?: (meeting: SavedMeetingRow) => void;
   /** Business background and glossary, so names and terms come out right in the transcript. */
   baseContext?: string;
+  /** Open this meeting straight away. */
+  initialMeetingId?: string | null;
+  /** People the organiser already knows, for naming room voices. */
+  knownPeople?: { id: string; name: string; position?: string | null; department?: string | null }[];
 };
 
 export function SavedMeetingsPanel({
   onClose,
   onContinue,
   baseContext,
+  initialMeetingId,
+  knownPeople = [],
 }: Props) {
   const { lang, t } = useI18n();
   const [meetings, setMeetings] = useState<SavedMeetingRow[]>([]);
@@ -119,6 +127,7 @@ export function SavedMeetingsPanel({
     setPlaybackRate,
   } = useSpeechPlayer();
 
+  const openFirstRef = useRef(initialMeetingId ?? null);
   const load = useCallback(async (keepId?: string, query = '') => {
     setSearching(Boolean(query.trim()));
     try {
@@ -126,8 +135,10 @@ export function SavedMeetingsPanel({
         ? await searchSavedMeetings(query)
         : await listSavedMeetings();
       setMeetings(rows);
-      if (keepId) {
-        setSelected(rows.find((r) => r.id === keepId) ?? null);
+      const openId = keepId ?? openFirstRef.current;
+      openFirstRef.current = null;
+      if (openId) {
+        setSelected(rows.find((r) => r.id === openId) ?? null);
       }
       setError(null);
     } catch (e) {
@@ -189,6 +200,25 @@ export function SavedMeetingsPanel({
     setMeetings((rows) => rows.map(patch));
     setSelected((m) => (m ? patch(m) : m));
     await updateSavedMeeting(id, { minutes: next }).catch(() => undefined);
+  };
+  const nameRoomVoices = async (meeting: SavedMeetingRow, jobs: RoomVoicesJob[]) => {
+    const show = (next: SavedMeetingRow) => {
+      setMeetings((rows) => rows.map((m) => (m.id === next.id ? next : m)));
+      setSelected((m) => (m?.id === next.id ? next : m));
+    };
+    const snapshot = addRoomPeople(meeting.people_snapshot, jobs, knownPeople);
+    const lines = applyRoomVoices(meeting.segments ?? [], jobs);
+    // The old transcript has the old names; it is made again at the next download.
+    const oldMinutes = meeting.minutes ? { ...meeting.minutes, readableTranscript: undefined } : null;
+    const named = { ...meeting, segments: lines, people_snapshot: snapshot, minutes: oldMinutes };
+    await updateSavedMeeting(meeting.id, { segmentRows: lines, people_snapshot: snapshot, minutes: oldMinutes });
+    show(named);
+    const people = snapshot.people.map((p) => (p.position ? `${p.name} (${p.position})` : p.name)).join(', ');
+    const context = [baseContext, `Attendees: ${people}`].filter(Boolean).join('\n\n');
+    const next = await generateMeetingMinutes('', context, lines.filter((l) => l.english?.trim()), snapshot.attendanceBlock);
+    if (snapshot.attendanceBlock) next.attendanceBlock = snapshot.attendanceBlock;
+    await updateSavedMeeting(meeting.id, { minutes: next });
+    show({ ...named, minutes: next });
   };
   const attendeeText = (selected?.people_snapshot?.people ?? [])
     .map((p) => (p.position ? `${p.name} (${p.position})` : p.name))
@@ -426,6 +456,15 @@ export function SavedMeetingsPanel({
               </button>
             </div>
 
+            {selected.segments?.some((s) => s.speaker) && (
+              <RoomVoicesPanel
+                key={selected.id}
+                meetingId={selected.id}
+                knownNames={[...new Set([...knownPeople, ...(selected.people_snapshot?.people ?? [])].map((p) => p.name.trim()).filter(Boolean))].sort()}
+                onNamed={(jobs) => nameRoomVoices(selected, jobs)}
+              />
+            )}
+
             {minutes && (
               <div className="saved-meetings__minutes">
                 {(minutes.attendanceBlock || selected?.people_snapshot?.attendanceBlock) && (
@@ -490,6 +529,7 @@ export function SavedMeetingsPanel({
                         className={`saved-meetings__segment${isHit ? ' saved-meetings__segment--highlight' : ''}`}
                       >
                         <div className="saved-meetings__segment-en">
+                          {seg.speaker && seg.speaker !== 'them' && <strong>{seg.speaker === 'you' ? 'You' : seg.speaker}: </strong>}
                           {seg.text}
                         </div>
                         {seg.burmeseText && (

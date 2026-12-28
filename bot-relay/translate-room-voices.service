@@ -1,0 +1,16 @@
+[Unit]
+Description=Translate room voices (separates people who share one computer, after the meeting)
+After=network-online.target docker.service
+
+[Service]
+WorkingDirectory=/root/sites/Translate
+EnvironmentFile=/root/.secrets/bot-relay.env
+EnvironmentFile=/root/.secrets/room-voices.env
+ExecStart=/root/.deno/bin/deno run --allow-net --allow-env --allow-read --allow-write=/tmp --allow-run=ffmpeg bot-relay/roomVoices.ts
+Restart=always
+RestartSec=5
+Nice=10
+MemoryMax=1500M
+
+[Install]
+WantedBy=multi-user.target

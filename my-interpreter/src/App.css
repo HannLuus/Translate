@@ -5590,3 +5590,18 @@
     height: min(640px, 88vh);
   }
 }
+
+.room-voices { margin-top: 1rem; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; }
+.room-voices__toggle { width: 100%; display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 0.9rem; background: none; border: none; text-align: left; font: inherit; color: #1e3a8a; cursor: pointer; }
+.room-voices__body { display: flex; flex-direction: column; gap: 0.75rem; padding: 0 0.9rem 0.9rem; font-size: 0.9rem; line-height: 1.5; color: #334155; }
+.room-voices__body p { margin: 0; }
+.room-voices__pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+.room-voices__pick label { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; max-width: 100%; }
+.room-voices select, .room-voices input[type='text'] { width: 100%; padding: 0.5rem 0.6rem; border: 1px solid #94a3b8; border-radius: 6px; background: #fff; color: #0f172a; font: inherit; font-size: 16px; box-sizing: border-box; }
+.room-voices__device { display: flex; flex-direction: column; gap: 0.6rem; }
+.room-voices__device h4 { margin: 0; color: #0f172a; }
+.room-voices__voice { padding: 0.7rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
+.room-voices__voice ul { margin: 0.4rem 0; padding-left: 1.1rem; color: #475569; }
+.room-voices__voice audio { width: 100%; height: 38px; margin-top: 0.4rem; }
+.room-voices__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; }
+.room-voices__ok { color: #166534; font-weight: 600; }

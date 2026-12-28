@@ -897,6 +897,7 @@ export const my: TranslationDict = {
   wizardStep3Why: 'မြန်မာအမည်များသည် အခက်ဆုံးဖြစ်သည်။ ဤနေရာတွင် မှန်အောင် စာလုံးပေါင်းခြင်းက မှတ်တမ်းတွင် မှန်စေသည်။',
   // REVIEW: Thuzar (task 17)
   editMeetingDetails: 'အစည်းအဝေး အချက်အလက် ပြင်ရန်',
+  newMeetingClear: 'အစည်းအဝေးအသစ် (အချက်အလက်ဟောင်းများ ရှင်းရန်)',
   // REVIEW: Thuzar (task 17)
   meetingSetupNeeded: 'အစည်းအဝေး အဆင့် ၂ ဆင့် ပြီးမှ Start နှိပ်ပါ။',
   // REVIEW: Thuzar (task 17)
@@ -1049,6 +1050,10 @@ export const my: TranslationDict = {
   // REVIEW: Thuzar (task 23)
   botTwoOnOneDevice: 'စက်တစ်လုံးတွင် လူနှစ်ဦးရှိလျှင် အမည်တစ်ခုသာ ပေါ်သည်။',
   // REVIEW: Thuzar (task 25)
+  downloadMinutesWord: 'အစည်းအဝေးမှတ်တမ်း Word ဒေါင်းလုဒ်လုပ်မည်',
+  downloadMinutesWordBusy: 'Word ဖိုင် ပြင်ဆင်နေသည်…',
+  downloadMinutesWordError: 'Word ဖိုင် မလုပ်နိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။',
+  downloadMinutesWordHint: 'မျှဝေခြင်းမပြုမီ အမည်၊ နေရာ သို့မဟုတ် အမှားငယ်များကို Word တွင် ပြင်ဆင်ပါ။',
   downloadMinutesPdf: 'အစည်းအဝေးမှတ်တမ်း PDF ဒေါင်းလုဒ်လုပ်မည်',
   // REVIEW: Thuzar (task 25)
   downloadMinutesPdfBusy: 'PDF ပြင်ဆင်နေသည်…',

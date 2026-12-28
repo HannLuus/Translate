@@ -20,6 +20,8 @@ interface Props {
   onModalOpenChange?: (open: boolean) => void;
   tutorialRequestSeq?: number;
   onEditMeetingDetails?: () => void;
+  /** Given only when there is something to clear. */
+  onNewMeeting?: () => void;
   setupComplete?: boolean;
   glossaryCount?: number;
 }
@@ -30,6 +32,7 @@ export function ScenarioProfilePanel({
   disabled,
   meetingTitle,
   onEditMeetingDetails,
+  onNewMeeting,
   setupComplete = false,
   glossaryCount,
   userId: _userId,
@@ -84,6 +87,17 @@ export function ScenarioProfilePanel({
       >
         {t('editMeetingDetails')}
       </button>
+      {onNewMeeting && (
+        <button
+          type="button"
+          className="app__btn app__btn--secondary app__context-open-btn"
+          data-testid="new-meeting-clear"
+          onClick={onNewMeeting}
+          disabled={disabled}
+        >
+          {t('newMeetingClear')}
+        </button>
+      )}
     </div>
   );
 }

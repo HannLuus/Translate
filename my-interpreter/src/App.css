@@ -559,6 +559,7 @@
   transition: background-color 0.2s;
 }
 
+.app__btn--primary,
 .app__btn--start {
   background: #4f46e5;
   color: white;

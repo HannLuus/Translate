@@ -713,6 +713,7 @@ export const en = {
   wizardStep3Title: 'Who is in the meeting',
   wizardStep3Why: 'Names are the hardest part of Burmese. Spelling them correctly here fixes them in the minutes.',
   editMeetingDetails: 'Edit meeting details',
+  newMeetingClear: 'New meeting (clear old details)',
   meetingSetupNeeded: 'Finish the 2 meeting steps, then press Start.',
   showBurmeseText: 'Show the Burmese text too',
   onlineMeetingHint:
@@ -790,6 +791,10 @@ export const en = {
   botNewPerson: 'New person: {name} — add name and position?',
   botDismissPerson: 'Dismiss',
   botTwoOnOneDevice: 'Two people on one device show as one name.',
+  downloadMinutesWord: 'Download minutes (Word)',
+  downloadMinutesWordBusy: 'Preparing Word file…',
+  downloadMinutesWordError: 'Could not make the Word file. Please try again.',
+  downloadMinutesWordHint: 'Use Word to correct names, places or small mistakes before you share the minutes.',
   downloadMinutesPdf: 'Download minutes (PDF)',
   downloadMinutesPdfBusy: 'Preparing PDF…',
   downloadMinutesPdfError: 'Could not make the PDF. Please try again.',

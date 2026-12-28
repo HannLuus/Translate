@@ -9,6 +9,11 @@ export function readUserPref(userId: string | undefined, base: string): string |
   return localStorage.getItem(userPrefKey(base, userId));
 }
 
+export function removeUserPref(userId: string | undefined, base: string): void {
+  if (!userId) return;
+  localStorage.removeItem(userPrefKey(base, userId));
+}
+
 export function writeUserPref(userId: string | undefined, base: string, value: string): void {
   if (!userId) return;
   localStorage.setItem(userPrefKey(base, userId), value);

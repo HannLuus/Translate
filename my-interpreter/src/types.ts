@@ -120,6 +120,8 @@ export interface ScenarioProfile {
   glossary: GlossaryEntry[];
   directory?: DirectoryEntry[];
   joinUrl?: string;
+  /** Set once a meeting has started with these details: the next meeting must start empty. Synced, so it survives reloads and other devices. */
+  usedInMeeting?: boolean;
   createdAt: number;
   /** People chosen for this meeting (account directory ids). */
   selectedPersonIds?: string[];

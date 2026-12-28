@@ -104,6 +104,37 @@ export function pushRecentSubject(existing: string[], subject: string): string[]
   return [next, ...existing.filter((s) => s.toLowerCase() !== next.toLowerCase())].slice(0, 5);
 }
 
+/** Everything that belongs to ONE meeting goes; business text, word list and address book stay. */
+export function clearMeetingDetails(profile: ScenarioProfile): ScenarioProfile {
+  const next: ScenarioProfile = {
+    ...profile,
+    briefing: '',
+    directory: [],
+    selectedPersonIds: [],
+    selectedPeople: [],
+  };
+  delete next.joinUrl;
+  delete next.usedInMeeting;
+  return next;
+}
+
+/** On opening the app: details already used in a meeting must not come back. */
+export function clearUsedMeetings(profiles: ScenarioProfile[], clearAll = false): ScenarioProfile[] {
+  return profiles.map((p) => (clearAll || p.usedInMeeting ? clearMeetingDetails(p) : p));
+}
+
+export function hasMeetingDetails(profile: ScenarioProfile | undefined, title: string, link: string): boolean {
+  return Boolean(
+    title.trim() ||
+      link.trim() ||
+      profile?.briefing.trim() ||
+      profile?.joinUrl ||
+      (profile?.directory ?? []).length ||
+      (profile?.selectedPersonIds ?? []).length ||
+      (profile?.selectedPeople ?? []).length,
+  );
+}
+
 export function readBusinessBackground(profile: ScenarioProfile | undefined): string {
   if (!profile) return '';
   const extra = profile as ScenarioProfile & { businessBackground?: string };

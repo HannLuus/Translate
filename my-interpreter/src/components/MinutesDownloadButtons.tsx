@@ -33,27 +33,26 @@ export function MinutesDownloadButtons({
   compact = false,
 }: Props) {
   const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'word' | 'pdf' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const onPdf = async () => {
+  const onDownload = async (kind: 'word' | 'pdf') => {
     if (busy) return;
-    setBusy(true);
+    setBusy(kind);
     setError(null);
     try {
-      const { downloadMinutesPdf } = await import('../lib/downloadMinutesPdf');
-      await downloadMinutesPdf({
-        minutes,
-        title,
-        startedAt,
-        durationSeconds,
-        people,
-        attendanceBlock,
-      });
+      const input = { minutes, title, startedAt, durationSeconds, people, attendanceBlock };
+      if (kind === 'word') {
+        const { downloadMinutesDocx } = await import('../lib/buildMinutesDocx');
+        await downloadMinutesDocx(input);
+      } else {
+        const { downloadMinutesPdf } = await import('../lib/downloadMinutesPdf');
+        await downloadMinutesPdf(input);
+      }
     } catch {
-      setError(t('downloadMinutesPdfError'));
+      setError(t(kind === 'word' ? 'downloadMinutesWordError' : 'downloadMinutesPdfError'));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -72,11 +71,20 @@ export function MinutesDownloadButtons({
       <button
         type="button"
         className={`app__btn app__btn--primary${compact ? ' app__btn--compact' : ''} app__clean-download`}
-        data-testid="download-minutes-pdf"
-        onClick={() => void onPdf()}
-        disabled={busy}
+        data-testid="download-minutes-word"
+        onClick={() => void onDownload('word')}
+        disabled={busy !== null}
       >
-        {busy ? t('downloadMinutesPdfBusy') : t('downloadMinutesPdf')}
+        {busy === 'word' ? t('downloadMinutesWordBusy') : t('downloadMinutesWord')}
+      </button>
+      <button
+        type="button"
+        className={`app__btn app__btn--secondary${compact ? ' app__btn--compact' : ''} app__clean-download`}
+        data-testid="download-minutes-pdf"
+        onClick={() => void onDownload('pdf')}
+        disabled={busy !== null}
+      >
+        {busy === 'pdf' ? t('downloadMinutesPdfBusy') : t('downloadMinutesPdf')}
       </button>
       <button
         type="button"
@@ -86,6 +94,7 @@ export function MinutesDownloadButtons({
       >
         {t('downloadMinutesText')}
       </button>
+      {!compact && <p className="app__desktop-hint">{t('downloadMinutesWordHint')}</p>}
       {error && <p className="auth-message">{error}</p>}
     </div>
   );

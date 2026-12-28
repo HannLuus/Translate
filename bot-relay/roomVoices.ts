@@ -8,6 +8,7 @@ import { recordUsage } from '../supabase/functions/_shared/usage.ts';
 import { bytesToBase64 } from './imaAdpcmEncode.ts';
 import {
   assignLines,
+  fillGaps,
   pickClip,
   summarizeVoices,
   toMeetingTime,
@@ -185,7 +186,7 @@ export async function processRoomVoices(job: Job) {
       ]);
       v.clip = `data:audio/mpeg;base64,${bytesToBase64(await Deno.readFile(mp3))}`;
     }
-    return { voices, lines: named };
+    return { voices, lines: fillGaps(lines, named) };
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

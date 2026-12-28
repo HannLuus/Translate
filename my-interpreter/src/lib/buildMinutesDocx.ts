@@ -16,6 +16,7 @@ import {
   WidthType,
   convertMillimetersToTwip,
 } from 'docx';
+import { TRANSCRIPT_NOTE, buildTranscriptModel, type TranscriptInput, type TranscriptModel } from './transcriptDocument';
 import { buildMinutesPdfModel, type MinutesPdfInput, type MinutesPdfModel } from './minutesPdfModel';
 
 const NAVY = '1E3A8A';
@@ -32,6 +33,17 @@ const heading = (value: string) =>
   new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, children: [new TextRun(value)] });
 const bullet = (value: string) =>
   new Paragraph({ bullet: { level: 0 }, spacing: { after: 60 }, children: [new TextRun(value)] });
+
+const topic = (value: string) =>
+  new Paragraph({ heading: HeadingLevel.HEADING_3, keepNext: true, children: [new TextRun(value)] });
+const spoken = (value: string, speaker?: string, asBullet = false) =>
+  new Paragraph({
+    ...(asBullet ? { bullet: { level: 0 } } : {}),
+    spacing: { after: asBullet ? 60 : 120 },
+    children: [...(speaker ? [new TextRun({ text: `${speaker}: `, bold: true })] : []), new TextRun(value)],
+  });
+const note = (value: string) =>
+  new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: value, italics: true, color: SLATE })] });
 
 function table(head: string[], rows: string[][], shares: number[]): Table {
   const widths = shares.map((share) => Math.round(TEXT_WIDTH * share));
@@ -79,6 +91,7 @@ export function createMinutesDocument(model: MinutesPdfModel): Document {
     );
   }
   if (model.summaryParagraphs.length > 0) children.push(heading('Summary'), ...model.summaryParagraphs.map(text));
+  if (model.keyPoints.length > 0) children.push(heading('Key points'), ...model.keyPoints.map(bullet));
   if (model.decisions.length > 0) children.push(heading('Decisions'), ...model.decisions.map(bullet));
   if (model.actionItems.length > 0) {
     children.push(
@@ -91,19 +104,45 @@ export function createMinutesDocument(model: MinutesPdfModel): Document {
     );
   }
   if (model.openQuestions.length > 0) children.push(heading('Open questions'), ...model.openQuestions.map(bullet));
-  if (model.keyPoints.length > 0) children.push(heading('Key points'), ...model.keyPoints.map(bullet));
-  if (model.recordParagraphs.length > 0) {
-    children.push(heading('Record of the meeting'), ...model.recordParagraphs.map(text));
+  if (model.record.length > 0) {
+    children.push(heading('Record of the meeting'));
+    for (const b of model.record) {
+      children.push(b.kind === 'heading' ? topic(b.text) : spoken(b.text, b.speaker, b.kind === 'bullet'));
+    }
   }
 
+  return wrapDocument(model.title, children);
+}
+
+/** The full transcript: topics as headings, who said what, readable paragraphs. */
+export function createTranscriptDocument(model: TranscriptModel): Document {
+  const children: Array<Paragraph | Table> = [
+    new Paragraph({ children: [new TextRun({ text: 'Meeting transcript', color: SLATE })] }),
+    new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(model.title)] }),
+  ];
+  if (model.meta) children.push(new Paragraph({ children: [new TextRun({ text: model.meta, color: SLATE })] }));
+  children.push(note(TRANSCRIPT_NOTE));
+  if (model.attendees.length > 0) {
+    children.push(heading('Present'), table(['Name', 'Position'], model.attendees.map((a) => [a.name, a.position]), [0.5, 0.5]));
+  }
+  for (const s of model.sections) {
+    children.push(heading(s.heading));
+    if (s.gist) children.push(note(s.gist));
+    for (const t of s.turns) t.paragraphs.forEach((p, i) => children.push(spoken(p, i === 0 ? t.speaker : undefined)));
+  }
+  return wrapDocument(model.title, children);
+}
+
+function wrapDocument(title: string, children: Array<Paragraph | Table>): Document {
   return new Document({
-    title: model.title,
+    title,
     creator: 'Myanmar Meeting Assistant',
     styles: {
       default: {
         document: { run: { font: FONT, size: 22, sizeComplexScript: 20 } },
         heading1: { run: { font: FONT, size: 40, bold: true, color: NAVY }, paragraph: { spacing: { before: 40, after: 60 } } },
         heading2: { run: { font: FONT, size: 27, bold: true, color: NAVY }, paragraph: { spacing: { before: 280, after: 100 } } },
+        heading3: { run: { font: FONT, size: 23, bold: true, color: NAVY }, paragraph: { spacing: { before: 180, after: 60 } } },
       },
     },
     sections: [
@@ -139,8 +178,16 @@ export function createMinutesDocument(model: MinutesPdfModel): Document {
 
 export async function downloadMinutesDocx(input: MinutesPdfInput): Promise<{ fileName: string }> {
   const model = buildMinutesPdfModel(input);
-  const fileName = model.fileName.replace(/\.pdf$/i, '.docx');
-  const url = URL.createObjectURL(await Packer.toBlob(createMinutesDocument(model)));
+  return saveDocx(createMinutesDocument(model), model.fileName.replace(/\.pdf$/i, '.docx'));
+}
+
+export async function downloadTranscriptDocx(input: TranscriptInput): Promise<{ fileName: string }> {
+  const model = buildTranscriptModel(input);
+  return saveDocx(createTranscriptDocument(model), `${model.fileBase}.docx`);
+}
+
+async function saveDocx(doc: Document, fileName: string): Promise<{ fileName: string }> {
+  const url = URL.createObjectURL(await Packer.toBlob(doc));
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;

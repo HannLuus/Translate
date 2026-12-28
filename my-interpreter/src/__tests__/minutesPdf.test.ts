@@ -119,6 +119,28 @@ describe('minutes PDF model', () => {
     expect(minutesPdfContainsMarkdown(html)).toBe(false);
   });
 
+  it('keeps topics, bullets and names of the record, and shows the attendance only once', () => {
+    const model = buildMinutesPdfModel({
+      minutes: {
+        ...BASE,
+        attendanceBlock: 'Present: Aye Chan (Branch Manager)',
+        chronologicalRecord:
+          'Present: Aye Chan (Branch Manager)\n\n## 1. Commission split\n- Ko Ko: Asked for 80/20.\n- Outcome: Review in April.\n\nOld Style Topic\nThe team met at 10:30: all agreed.',
+      },
+      title: 'Ops',
+    });
+    expect(model.record).toEqual([
+      { kind: 'heading', text: '1. Commission split' },
+      { kind: 'bullet', speaker: 'Ko Ko', text: 'Asked for 80/20.' },
+      { kind: 'bullet', speaker: 'Outcome', text: 'Review in April.' },
+      { kind: 'heading', text: 'Old Style Topic' },
+      { kind: 'text', text: 'The team met at 10:30: all agreed.' },
+    ]);
+    const html = buildMinutesPdfBlocks(model).map((b) => b.html).join('');
+    expect(html).toContain('<li><strong>Ko Ko:</strong> Asked for 80/20.</li>');
+    expect(minutesPdfContainsMarkdown(html)).toBe(false);
+  });
+
   it('writes a PDF that starts with %PDF', () => {
     const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
     const pdf = buildPdfFromJpegs([{ jpeg, width: 10, height: 10 }]);

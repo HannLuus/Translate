@@ -3,10 +3,12 @@ import { buildMinutesPdfModel } from './minutesPdfModel';
 import {
   MINUTES_PDF_CSS,
   buildMinutesPdfBlocks,
+  buildTranscriptPdfBlocks,
   tableHeadHtml,
   wrapMinutesPdfPage,
   type MinutesPdfBlock,
 } from './minutesPdfHtml';
+import { buildTranscriptModel, type TranscriptInput } from './transcriptDocument';
 import { buildPdfFromJpegs } from './pdfFromJpegs';
 
 /** Rasterise a page with the browser's own text engine so Myanmar script is shaped. */
@@ -132,8 +134,20 @@ function packPages(measureRoot: HTMLElement, blocks: MinutesPdfBlock[]): string[
   return pages.length > 0 ? pages : [''];
 }
 
-export async function downloadMinutesPdf(input: MinutesPdfInput): Promise<{ fileName: string; pageCount: number }> {
+export async function downloadMinutesPdf(input: MinutesPdfInput) {
   const model = buildMinutesPdfModel(input);
+  return downloadBlocksAsPdf(buildMinutesPdfBlocks(model), model.fileName);
+}
+
+export async function downloadTranscriptPdf(input: TranscriptInput) {
+  const model = buildTranscriptModel(input);
+  return downloadBlocksAsPdf(buildTranscriptPdfBlocks(model), `${model.fileBase}.pdf`);
+}
+
+async function downloadBlocksAsPdf(
+  blocks: MinutesPdfBlock[],
+  fileName: string,
+): Promise<{ fileName: string; pageCount: number }> {
   await waitForFonts();
   try {
     await document.fonts.load('16px "Noto Sans Myanmar"');
@@ -151,7 +165,6 @@ export async function downloadMinutesPdf(input: MinutesPdfInput): Promise<{ file
   document.body.appendChild(host);
 
   try {
-    const blocks = buildMinutesPdfBlocks(model);
     const pageBodies = packPages(host, blocks);
     const total = pageBodies.length;
     const jpegPages = [];
@@ -171,8 +184,8 @@ export async function downloadMinutesPdf(input: MinutesPdfInput): Promise<{ file
     }
 
     const pdf = buildPdfFromJpegs(jpegPages);
-    triggerDownload(pdf, model.fileName);
-    return { fileName: model.fileName, pageCount: total };
+    triggerDownload(pdf, fileName);
+    return { fileName, pageCount: total };
   } finally {
     host.remove();
   }

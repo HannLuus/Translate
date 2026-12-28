@@ -36,6 +36,7 @@ import {
   isAuthError,
   isNoBalanceError,
   onServerBalanceUpdate,
+  type TranscriptSegmentInput,
 } from './api';
 import { botSaveMeetingId, botStart, botStatus, botStop } from './services/botApi';
 import {
@@ -123,6 +124,7 @@ import { PurchasesPanel } from './components/PurchasesPanel';
 import { SavedMeetingsPanel } from './components/SavedMeetingsPanel';
 import { ContinueMeetingPrompt } from './components/ContinueMeetingPrompt';
 import { ActionItemsTable } from './components/ActionItemsTable';
+import { MeetingRecord } from './components/MeetingRecord';
 import { MinutesDownloadButtons } from './components/MinutesDownloadButtons';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { buildMinutesSpeechText, getActionItemRows } from './lib/meetingFormat';
@@ -505,6 +507,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   } | null>(null);
   const botAttendeesRef = useRef<BotAttendee[]>([]);
 
+  /** What the minutes on screen were made from; the transcript download uses the same lines. */
+  const minutesInputRef = useRef<{ lines: TranscriptSegmentInput[]; context: string } | null>(null);
   const persistSavedMeeting = useCallback(
     async (patch: Parameters<typeof updateSavedMeeting>[1]) => {
       const id = await ensureSavedMeetingId();
@@ -3533,6 +3537,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                     glossaryToText: glossaryEntriesToText,
                     directoryToText: directoryEntriesToText,
                   });
+                  minutesInputRef.current = { lines: segmentPayload, context: combinedContext };
                   try {
                     const attendanceBlock = botAttendeesRef.current.length
                       ? buildAttendanceBlock(
@@ -3662,8 +3667,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
               <div className="app__clean-transcript-wrap">
                 <label className="app__clean-label">Chronological record</label>
-                <div className="app__clean-transcript" role="document">
-                  {minutesResult.chronologicalRecord || '(Empty)'}
+                <div className="app__clean-transcript app__clean-transcript--record" role="document">
+                  <MeetingRecord text={minutesResult.chronologicalRecord || '(Empty)'} />
                 </div>
               </div>
 
@@ -3726,6 +3731,12 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 durationSeconds={recordingSecondsUsedRef.current}
                 people={(snapshotDetachedRef.current ? finishedMeetingRef.current?.snapshot : peopleSnapshotRef.current)?.people}
                 attendanceBlock={minutesResult.attendanceBlock || (snapshotDetachedRef.current ? finishedMeetingRef.current?.snapshot : peopleSnapshotRef.current)?.attendanceBlock}
+                transcriptLines={minutesInputRef.current?.lines}
+                meetingContext={minutesInputRef.current?.context}
+                onTranscriptReady={(next) => {
+                  setMinutesResult(next);
+                  void persistSavedMeeting({ minutes: next });
+                }}
               />
               <button
                 type="button"
@@ -3787,6 +3798,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           <SavedMeetingsPanel
             onClose={() => setShowSavedMeetings(false)}
             onContinue={beginContinueMeeting}
+            baseContext={buildMeetingContext({
+              useGlossaryAndBriefing: true,
+              glossary: [],
+              permanentGlossary,
+              briefing: '',
+              businessBackground: businessText,
+              glossaryToText: glossaryEntriesToText,
+              directoryToText: directoryEntriesToText,
+            })}
           />
         </div>
       )}

@@ -14,6 +14,18 @@ import {
   type SttResult,
 } from './speech.ts';
 
+import {
+  buildMeetingSource,
+  chunkLines,
+  joinSections,
+  parseDiscussion,
+  parseJsonObject,
+  parseSections,
+  renderDiscussion,
+  type DiscussionTopic,
+  type TranscriptSection,
+} from './minutesText.ts';
+
 /** Strong model for paragraph MT + meeting minutes (overridable via secrets). */
 const GEMINI_DEV_MODEL = Deno.env.get('GEMINI_DEV_MODEL') ?? 'gemini-2.5-pro';
 const VERTEX_MODEL = Deno.env.get('VERTEX_AI_MODEL') ?? 'gemini-2.5-pro';
@@ -24,6 +36,9 @@ const GENERATION_CONFIG = {
   candidateCount: 1,
   maxOutputTokens: 16384,
 };
+
+/** Minutes and transcripts are long answers; 16k could cut them off half way. */
+const LONG_ANSWER_TOKENS = 32768;
 
 const MIN_AUDIO_BYTES = 16000 * 0.5 * 2;
 /** Skip Gemini multimodal audio fallback above ~30s (too large / unreliable). */
@@ -195,6 +210,9 @@ interface GenerateOptions {
   model?: string;
   /** Gemini thinking budget in tokens; 0 = off (Flash only). */
   thinkingBudget?: number;
+  maxOutputTokens?: number;
+  /** Ask the model for a JSON answer. */
+  json?: boolean;
 }
 
 /**
@@ -231,6 +249,8 @@ async function vertexGenerateContent(
   }
 
   const generationConfig: Record<string, unknown> = { ...GENERATION_CONFIG };
+  if (opts.maxOutputTokens) generationConfig.maxOutputTokens = opts.maxOutputTokens;
+  if (opts.json) generationConfig.responseMimeType = 'application/json';
   const thinkingBudget = opts.thinkingBudget ?? defaultThinkingBudget();
   if (thinkingBudget !== undefined) {
     generationConfig.thinkingConfig = { thinkingBudget };
@@ -572,28 +592,53 @@ export async function transcribeAndTranslateAudio(
   };
 }
 
+const NAME_RULES =
+  'NAMES: each line shows the name of the connected computer. Several people can share one computer in a meeting room, ' +
+  'so when the words make clear that somebody else is talking (they are addressed by name, they introduce themselves, ' +
+  'they answer their own question), do not credit the computer owner: use the right name if it is certain, otherwise "Speaker in the room". ' +
+  'Correct misheard names, places, brands and product terms using the meeting context. Never invent a name, number or date, and never add a year that was not said.\n';
+
 const MEETING_MINUTES_SYSTEM =
-  'You are an expert meeting secretary. You receive a bilingual Burmese–English interpretation transcript from a real meeting ' +
-  '(segmented rolls of speech that were translated with ~3 minute lag). Your job is to reconstruct how the meeting actually unfolded.\n\n' +
-  'Do NOT produce a list of disconnected patches. Write a clear chronological meeting record a participant could follow.\n\n' +
+  'You are an expert meeting secretary. You receive the full bilingual Burmese–English transcript of a business meeting ' +
+  '(machine-transcribed and machine-translated, so it contains errors and repetition). Write professional minutes that a ' +
+  'person who was not there can understand and act on.\n\n' +
+  'STYLE: plain business English, short complete sentences, concrete facts (who, what, how many, how much, when). ' +
+  'No filler such as "the team discussed various matters". Cover the WHOLE meeting from the first line to the last with equal care.\n' +
+  NAME_RULES + '\n' +
   'TASKS:\n' +
   '1. executiveSummary: 3–6 sentences capturing purpose and outcomes.\n' +
-  '2. chronologicalRecord: prose organized by topic in the order discussed (use short headings). Correct clear glossary/name errors using meeting context. Keep substance; remove STT/MT noise.\n' +
+  '2. discussion: the record of the meeting, split by topic in the order discussed (usually 5–12 topics). Each topic has a short ' +
+  'specific title, 2–7 bullet points (one idea each, at most 2 sentences, with the speaker\'s name in "speaker" when it matters who said it, ' +
+  'otherwise leave "speaker" out) and an "outcome" of one sentence when something was concluded (omit it if nothing was). ' +
+  'Do not repeat the speaker\'s name at the start of "text".\n' +
   '3. decisions: concrete decisions stated or clearly agreed.\n' +
   '4. actionItems: array of objects {"task":"...","owner":"...","due":"..."}. Take owner from the attendee names in the meeting context when said (omit owner if not stated). Set due ONLY when a date or day was actually said in the meeting — never invent a due date (omit due if not stated).\n' +
   '5. openQuestions: unresolved questions or follow-ups.\n' +
-  '6. keyPoints: 3–8 bullets of the most important takeaways.\n\n' +
+  '6. keyPoints: 3–8 bullets of the most important takeaways, not a repeat of the decisions.\n\n' +
   'OUTPUT: Reply with ONLY valid JSON, no markdown:\n' +
-  '{"executiveSummary":"...","chronologicalRecord":"...","decisions":["..."],"actionItems":[{"task":"...","owner":"...","due":"..."}],"openQuestions":["..."],"keyPoints":["..."],' +
-  '"cleanedTranscript":"<same as chronologicalRecord>","summary":"<same as executiveSummary>"}';
+  '{"executiveSummary":"...","discussion":[{"topic":"...","points":[{"speaker":"...","text":"..."}],"outcome":"..."}],"decisions":["..."],' +
+  '"actionItems":[{"task":"...","owner":"...","due":"..."}],"openQuestions":["..."],"keyPoints":["..."]}';
 
-const MAX_TRANSCRIPT_CHARS = 120_000;
+const READABLE_TRANSCRIPT_SYSTEM =
+  'You are a professional transcript editor. You receive one part of a business meeting that was machine-transcribed from Burmese ' +
+  'and English and machine-translated. Turn it into a clean transcript that reads well and makes sense to someone who was not there.\n\n' +
+  'RULES:\n' +
+  '1. Keep the order and everything of substance: every fact, number, name, question, answer, objection, promise and reason. This is an edited transcript, not a summary.\n' +
+  '2. Remove noise: false starts, repeated words and sentences, "yes yes", "okay", greetings, microphone checks, and stray remarks that have nothing to do with the discussion (often mis-heard speech).\n' +
+  '3. Join the broken pieces of one person\'s thought into complete, clear sentences in plain business English. Fix obvious translation errors using the Burmese original.\n' +
+  '4. If a passage cannot be understood, leave it out, or write [unclear] when something important is clearly missing. Never guess.\n' +
+  '5. Split into sections by topic. Each section has a short specific heading, a one-sentence "gist", and the turns in order. Start a new turn when the speaker changes. Write turns in the first person, as the speaker said it.\n' +
+  '6. "PREVIOUS LINES" are only there for context: do not output them.\n' +
+  NAME_RULES + '\n' +
+  'OUTPUT: Reply with ONLY valid JSON, no markdown:\n' +
+  '{"sections":[{"heading":"...","gist":"...","turns":[{"speaker":"...","text":"..."}]}]}';
 
 export type MeetingSegmentInput = {
   burmese?: string;
   english: string;
   segmentIndex?: number;
-  speaker?: 'them' | 'you';
+  /** 'them' | 'you' in listening mode, or the person's name in a bot meeting. */
+  speaker?: string;
 };
 
 export type ActionItem = {
@@ -612,6 +657,7 @@ export type MeetingMinutesResult = {
   keyPoints: string[];
   cleanedTranscript: string;
   summary: string;
+  discussion?: DiscussionTopic[];
 };
 
 function asStringArray(v: unknown, max = 20): string[] {
@@ -662,21 +708,7 @@ export async function generateMeetingMinutes(
   segments?: MeetingSegmentInput[] | null,
 ): Promise<MeetingMinutesResult> {
   const trimmed = transcript?.trim() ?? '';
-  const segmentBlock = (segments ?? [])
-    .filter((s) => s?.english?.trim())
-    .map((s, i) => {
-      const idx = s.segmentIndex ?? i + 1;
-      const eng = s.english.trim();
-      const label =
-        s.speaker === 'you' && !eng.startsWith('You (English):')
-          ? `You (English): ${eng}`
-          : eng.startsWith('You (English):')
-            ? eng
-            : `[English]: ${eng}`;
-      const my = s.burmese?.trim() ? `\n[Burmese]: ${s.burmese.trim()}` : '';
-      return `--- Segment ${idx} ---\n${label}${my}`;
-    })
-    .join('\n\n');
+  const segmentBlock = buildMeetingSource(segments ?? []);
 
   const source = segmentBlock || trimmed;
   if (!source) {
@@ -693,115 +725,90 @@ export async function generateMeetingMinutes(
     };
   }
 
-  const truncated = source.length > MAX_TRANSCRIPT_CHARS;
-  const toSend = truncated ? source.slice(-MAX_TRANSCRIPT_CHARS) : source;
-
   let systemPrompt = MEETING_MINUTES_SYSTEM;
   if (meetingContext?.trim()) {
     systemPrompt += '\n\nMEETING CONTEXT (glossary / briefing — use to correct names and terms):\n---\n' +
       meetingContext.trim() + '\n---';
   }
-  if (truncated) {
-    systemPrompt += '\n\nNOTE: Only the later portion of a long meeting was provided due to length limits.';
-  }
-
   const userMessage =
     'Produce structured meeting minutes from this interpreted meeting transcript. ' +
-    'Reflect the real flow of discussion. Output only the JSON object.\n\nTRANSCRIPT:\n\n' + toSend;
+    'Reflect the real flow of discussion. Output only the JSON object.\n\nTRANSCRIPT:\n\n' + source;
   const contents: VertexContent[] = [{ role: 'user', parts: [{ text: userMessage }] }];
 
-  const maxAttempts = 1 + RETRY_DELAYS_MS.length;
-  let lastError: unknown;
+  const parsed = await generateJson(contents, systemPrompt, 'meeting-minutes');
+  const discussion = parseDiscussion(parsed.discussion);
+  const chronological = renderDiscussion(discussion) ||
+    (typeof parsed.chronologicalRecord === 'string' && parsed.chronologicalRecord.trim()) || '';
+  const executive = (typeof parsed.executiveSummary === 'string' && parsed.executiveSummary.trim()) ||
+    (typeof parsed.summary === 'string' && parsed.summary.trim()) || '';
+  if (!chronological && !executive) throw new Error('The minutes came back empty. Please try again.');
+  const decisions = asStringArray(parsed.decisions);
+  const { actionItems, actionItemsDetailed } = parseActionItems(parsed.actionItems);
+  const keyPoints = asStringArray(parsed.keyPoints, 10);
+  return {
+    executiveSummary: executive || 'Summary unavailable.',
+    chronologicalRecord: chronological,
+    decisions,
+    actionItems,
+    actionItemsDetailed,
+    openQuestions: asStringArray(parsed.openQuestions),
+    keyPoints: keyPoints.length ? keyPoints : [...decisions, ...actionItems].slice(0, 8),
+    cleanedTranscript: chronological,
+    summary: executive || 'Summary unavailable.',
+    ...(discussion.length ? { discussion } : {}),
+  };
+}
 
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+/**
+ * One AI call that must return a complete JSON object. An answer that is cut off, empty or broken is asked again;
+ * if it still fails the caller gets an error, never half a meeting dressed up as a finished document.
+ */
+async function generateJson(
+  contents: VertexContent[],
+  systemPrompt: string,
+  label: string,
+): Promise<Record<string, unknown>> {
+  let badAnswers = 0;
+  let rateLimits = 0;
+  while (true) {
     try {
-      if (attempt > 0) {
-        await delay(RETRY_DELAYS_MS[attempt - 1]);
-        console.warn(`[vertex] Retry ${attempt}/${maxAttempts - 1} after rate limit`);
-      }
-
-      const { text: raw, blockReason, finishReason } = await vertexGenerateContent(contents, systemPrompt);
-
-      if (blockReason) {
-        throw new Error(`Vertex blocked: ${blockReason}`);
-      }
-      if (finishReason === 'MAX_TOKENS' && raw) {
-        console.warn('[meeting-minutes] Response truncated (MAX_TOKENS); returning partial result');
-      } else if (finishReason && finishReason !== 'STOP') {
-        throw new Error(`Vertex stopped with reason: ${finishReason}`);
-      }
-      if (!raw) {
-        const fallback = truncated ? '[Earlier part omitted due to length.]\n\n' + toSend : source;
-        return {
-          executiveSummary: 'Summary unavailable.',
-          chronologicalRecord: fallback,
-          decisions: [],
-          actionItems: [],
-          openQuestions: [],
-          keyPoints: [],
-          cleanedTranscript: fallback,
-          summary: 'Summary unavailable.',
-        };
-      }
-
-      try {
-        const json = raw.replace(/^```[a-z]*\n?/i, '').replace(/```$/g, '').trim();
-        const parsed = JSON.parse(json) as Record<string, unknown>;
-        let chronological =
-          (typeof parsed.chronologicalRecord === 'string' && parsed.chronologicalRecord.trim()) ||
-          (typeof parsed.cleanedTranscript === 'string' && parsed.cleanedTranscript.trim()) ||
-          toSend;
-        if (truncated) {
-          chronological = '[Earlier part of the meeting was omitted due to length.]\n\n' + chronological;
-        }
-        const executive =
-          (typeof parsed.executiveSummary === 'string' && parsed.executiveSummary.trim()) ||
-          (typeof parsed.summary === 'string' && parsed.summary.trim()) ||
-          (finishReason === 'MAX_TOKENS'
-            ? 'Summary may be incomplete (output was truncated).'
-            : 'Summary unavailable.');
-        const decisions = asStringArray(parsed.decisions);
-        const { actionItems, actionItemsDetailed } = parseActionItems(
-          Array.isArray(parsed.actionItemsDetailed) && parsed.actionItemsDetailed.length
-            ? parsed.actionItemsDetailed
-            : parsed.actionItems,
-        );
-        const openQuestions = asStringArray(parsed.openQuestions);
-        const keyPoints = asStringArray(parsed.keyPoints, 10);
-        return {
-          executiveSummary: executive,
-          chronologicalRecord: chronological,
-          decisions,
-          actionItems,
-          actionItemsDetailed,
-          openQuestions,
-          keyPoints: keyPoints.length ? keyPoints : [...decisions, ...actionItems].slice(0, 8),
-          cleanedTranscript: chronological,
-          summary: executive,
-        };
-      } catch {
-        const fallback = truncated ? '[Earlier part omitted due to length.]\n\n' + toSend : source;
-        const summary = finishReason === 'MAX_TOKENS'
-          ? 'Summary unavailable (response was truncated).'
-          : 'Summary unavailable.';
-        return {
-          executiveSummary: summary,
-          chronologicalRecord: fallback,
-          decisions: [],
-          actionItems: [],
-          openQuestions: [],
-          keyPoints: [],
-          cleanedTranscript: fallback,
-          summary,
-        };
-      }
+      const { text, blockReason, finishReason } = await vertexGenerateContent(contents, systemPrompt, {
+        maxOutputTokens: LONG_ANSWER_TOKENS,
+        json: true,
+      });
+      if (blockReason) throw new Error(`Vertex blocked: ${blockReason}`);
+      if (finishReason && finishReason !== 'STOP') throw new Error(`The answer was not complete (${finishReason})`);
+      return parseJsonObject(text);
     } catch (e) {
-      lastError = e;
-      if (attempt === maxAttempts - 1 || !isRetryableError(e)) throw e;
+      const wait = isRetryableError(e) ? RETRY_DELAYS_MS[rateLimits++] : badAnswers++ < 2 ? 500 : undefined;
+      if (wait === undefined) throw e;
+      console.warn(`[${label}] retry: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`);
+      await delay(wait);
     }
   }
+}
 
-  throw lastError;
+/** Edited, readable transcript of the whole meeting, by topic and speaker. Long meetings are done in parts, side by side. */
+export async function generateReadableTranscript(
+  segments: MeetingSegmentInput[],
+  meetingContext?: string | null,
+): Promise<TranscriptSection[]> {
+  const chunks = chunkLines(segments);
+  const context = meetingContext?.trim()
+    ? '\n\nMEETING CONTEXT (glossary / briefing — use to correct names and terms):\n---\n' + meetingContext.trim() + '\n---'
+    : '';
+  const parts: TranscriptSection[][] = new Array(chunks.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(6, chunks.length) }, async () => {
+    while (next < chunks.length) {
+      const i = next++;
+      const before = i > 0 ? `PREVIOUS LINES:\n${buildMeetingSource(chunks[i - 1].slice(-3))}\n\n` : '';
+      const text = `${before}PART ${i + 1} OF ${chunks.length} OF THE MEETING:\n\n${buildMeetingSource(chunks[i])}`;
+      const parsed = await generateJson([{ role: 'user', parts: [{ text }] }], READABLE_TRANSCRIPT_SYSTEM + context, 'readable-transcript');
+      parts[i] = parseSections(parsed.sections);
+    }
+  }));
+  return joinSections(parts);
 }
 
 /** @deprecated Use generateMeetingMinutes */

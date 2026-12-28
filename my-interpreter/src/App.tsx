@@ -85,6 +85,9 @@ import {
   BUSINESS_DESC_PREF,
   BUSINESS_SETUP_PREF,
   BUSINESS_SKIP_WARNED_PREF,
+  clearMeetingDetails,
+  clearUsedMeetings,
+  hasMeetingDetails,
   DEFAULT_CAPTURE_MODE,
   MEETING_SETUP_DONE_PREF,
   MODE_STORAGE_KEY as MEETING_MODE_STORAGE_KEY,
@@ -150,7 +153,7 @@ import {
   type MeetingSession,
 } from './lib/meetingSessions';
 import { linkInboxToken } from './services/inviteInboxApi';
-import { readUserPref, writeUserPref } from './lib/userLocalPrefs';
+import { readUserPref, removeUserPref, writeUserPref } from './lib/userLocalPrefs';
 import { loadWorkspaceForUser, upsertInterpreterWorkspace } from './services/interpreterWorkspaceDb';
 import {
   PARALLEL_WORKERS,
@@ -251,6 +254,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [meetingSetupComplete, setMeetingSetupComplete] = useState(false);
   const freshMeetingNeededRef = useRef(false);
   const prevActiveForResetRef = useRef(false);
+  const startFailedRef = useRef(false);
+  /** Details were cleared for the next meeting: late saves (minutes) must not blank the old meeting's people. */
+  const snapshotDetachedRef = useRef(false);
+  /** The finished meeting's own details, for its minutes while the next meeting is already being set up. */
+  const finishedMeetingRef = useRef<{
+    title: string;
+    profile: ScenarioProfile;
+    snapshot: typeof peopleSnapshotRef.current;
+  } | null>(null);
   const [peopleDirectory, setPeopleDirectory] = useState<PersonRecord[]>([]);
   const [permanentGlossary, setPermanentGlossary] = useState<GlossaryEntry[]>([]);
   const [showPeopleManager, setShowPeopleManager] = useState(false);
@@ -500,7 +512,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       try {
         await updateSavedMeeting(id, {
           recording_seconds_used: recordingSecondsUsedRef.current,
-          people_snapshot: peopleSnapshotRef.current,
+          ...(snapshotDetachedRef.current ? {} : { people_snapshot: peopleSnapshotRef.current }),
           sessions: sessionsRef.current,
           ...patch,
         });
@@ -627,17 +639,30 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
   const [active, setActive] = useState(false);
   const activeBalanceRef = useRef<number | null>(null);
 
-  // When a meeting ends: empty the link box and ask for fresh meeting steps next time,
-  // so the next customer never sees (or reuses) the previous meeting's link, subject or briefing.
+  // The moment a meeting starts its details count as used (saved with the workspace), so even a closed
+  // tab or another device starts the next meeting empty. When it ends: empty the link box right away and
+  // ask for fresh steps. Subject and briefing stay until the next meeting, because the minutes need them.
   useEffect(() => {
-    if (prevActiveForResetRef.current && !active && mode === 'desktop') {
-      freshMeetingNeededRef.current = true;
-      setMeetingLink('');
-      writeUserPref(user?.id, MEETING_LINK_PREF, '');
-      setMeetingSetupComplete(false);
-      writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
-    }
+    const wasActive = prevActiveForResetRef.current;
     prevActiveForResetRef.current = active;
+    if (active) snapshotDetachedRef.current = false;
+    if (wasActive === active || (mode !== 'desktop' && mode !== 'upload_recording')) return;
+    const markUsed = (used: boolean) =>
+      setProfiles((prev) => prev.map((p) => (p.id === activeProfileId ? { ...p, usedInMeeting: used } : p)));
+    if (active) {
+      startFailedRef.current = false;
+      markUsed(true);
+      return;
+    }
+    if (startFailedRef.current) {
+      // The bot never left: same meeting, let the user press Start again.
+      startFailedRef.current = false;
+      markUsed(false);
+      return;
+    }
+    freshMeetingNeededRef.current = true;
+    setMeetingLink('');
+    setMeetingSetupComplete(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
@@ -663,9 +688,10 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     setIncludeMyVoice(inc !== '0');
     const bur = readUserPref(user?.id, 'mma-my-voice-burmese');
     setAlsoShowMyWordsInBurmese(bur === '1');
-    const storedLink = readUserPref(user?.id, MEETING_LINK_PREF) ?? '';
-    setMeetingLink(storedLink);
-    setListenMode(profile?.is_owner ? defaultListenMode(storedLink, readUserPref(user?.id, LISTEN_MODE_PREF)) : 'bot');
+    // Never remember a meeting link: an old one would send the bot to the wrong meeting.
+    removeUserPref(user?.id, MEETING_LINK_PREF);
+    setMeetingLink('');
+    setListenMode(profile?.is_owner ? defaultListenMode('', readUserPref(user?.id, LISTEN_MODE_PREF)) : 'bot');
   }, [user?.id]);
   const [error, setError] = useState<string | null>(null);
 
@@ -897,7 +923,9 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     setRecentSubjects(parseRecentSubjects(readUserPref(uid, RECENT_SUBJECTS_PREF)));
     setNothingSpecial(readUserPref(uid, BRIEFING_NOTHING_PREF) === '1');
     setJustMe(readUserPref(uid, ATTENDEES_JUST_ME_PREF) === '1');
-    setMeetingSetupComplete(readUserPref(uid, MEETING_SETUP_DONE_PREF) === '1');
+    // The subject is not kept over a reload, so the steps are never "already done" on opening.
+    setMeetingTitle('');
+    setMeetingSetupComplete(false);
     const storedBusiness = readUserPref(uid, BUSINESS_DESC_PREF);
     if (storedBusiness) setBusinessText(storedBusiness);
   }, [user?.id]);
@@ -910,7 +938,18 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     void loadWorkspaceForUser(uid)
       .then((ws) => {
         if (cancelled) return;
-        setProfiles(ws.scenario_profiles);
+        // Older versions left this key behind together with old meeting details: clear those once.
+        const leftover = readUserPref(uid, MEETING_SETUP_DONE_PREF) !== null;
+        removeUserPref(uid, MEETING_SETUP_DONE_PREF);
+        const freshProfiles = clearUsedMeetings(ws.scenario_profiles, leftover);
+        setProfiles(freshProfiles);
+        const current = freshProfiles.find((p) => p.id === ws.active_scenario_id) ?? freshProfiles[0];
+        if (!hasMeetingDetails(current, '', '')) {
+          setNothingSpecial(false);
+          setJustMe(false);
+          removeUserPref(uid, BRIEFING_NOTHING_PREF);
+          removeUserPref(uid, ATTENDEES_JUST_ME_PREF);
+        }
         setActiveProfileId(ws.active_scenario_id ?? ws.scenario_profiles[0]?.id ?? 'profile-default');
         setUseGlossaryAndBriefing(ws.use_glossary_briefing);
         setPeopleDirectory(ws.people_directory ?? []);
@@ -1631,6 +1670,25 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     void drainSegmentQueue();
   }, [failedSegmentLocalId, bumpQueueUi, drainSegmentQueue, persistJob]);
 
+  const clearForNewMeeting = useCallback(() => {
+    freshMeetingNeededRef.current = false;
+    continueMeetingIdRef.current = null;
+    continueChoiceRef.current = null;
+    if (!snapshotDetachedRef.current) {
+      finishedMeetingRef.current = { title: meetingTitle, profile: activeProfile, snapshot: peopleSnapshotRef.current };
+    }
+    snapshotDetachedRef.current = true;
+    setMeetingTitle('');
+    meetingTitleRef.current = '';
+    setMeetingLink('');
+    setMeetingSetupComplete(false);
+    setProfiles((prev) => prev.map((p) => (p.id === activeProfileId ? clearMeetingDetails(p) : p)));
+    setNothingSpecial(false);
+    setJustMe(false);
+    removeUserPref(user?.id, BRIEFING_NOTHING_PREF);
+    removeUserPref(user?.id, ATTENDEES_JUST_ME_PREF);
+  }, [user?.id, activeProfileId, activeProfile, meetingTitle]);
+
   const openMeetingWizard = useCallback((opts?: { businessOnly?: boolean; step?: 1 | 2 | 3 }) => {
     const businessDone = readUserPref(user?.id, BUSINESS_SETUP_PREF) === '1' || businessSkipped;
     if (opts?.businessOnly) {
@@ -1641,18 +1699,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       setWizardKind('meeting');
       setIncludeBusinessStep(!businessDone);
       setWizardStartStep(opts?.step ?? 1);
-      if (freshMeetingNeededRef.current) {
-        // The last meeting is over: a new meeting starts with EMPTY subject and briefing.
-        freshMeetingNeededRef.current = false;
-        setMeetingTitle('');
-        meetingTitleRef.current = '';
-        setProfiles((prev) => prev.map((p) => (p.id === activeProfileId ? { ...p, briefing: '' } : p)));
-        setNothingSpecial(false);
-        setJustMe(false);
-      }
+      // The last meeting is over: a new meeting starts empty.
+      if (freshMeetingNeededRef.current) clearForNewMeeting();
     }
     setPrepModalOpen(true);
-  }, [user?.id, businessSkipped, activeProfileId]);
+  }, [user?.id, businessSkipped, clearForNewMeeting]);
 
   const startInterpretation = useCallback(async () => {
     setError(null);
@@ -1849,6 +1900,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             setActive(false);
           };
         } catch (e) {
+          startFailedRef.current = true;
           sessionActiveRef.current = false;
           botActiveRef.current = false;
           setActive(false);
@@ -2436,6 +2488,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
 
   const beginContinueMeeting = useCallback((meeting: SavedMeetingRow) => {
     setShowSavedMeetings(false);
+    // Keep the details only when continuing the meeting that has just ended; never mix in another one's.
+    if (savedMeetingIdRef.current !== meeting.id) clearForNewMeeting();
     freshMeetingNeededRef.current = false;
     continueMeetingIdRef.current = meeting.id;
     continueChoiceRef.current = 'continue';
@@ -2452,9 +2506,8 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
       );
     }
     setMeetingSetupComplete(false);
-    writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
     openMeetingWizard({ step: 1 });
-  }, [peopleDirectory, activeProfileId, user?.id, openMeetingWizard]);
+  }, [peopleDirectory, activeProfileId, openMeetingWizard, clearForNewMeeting]);
 
   const stopInterpretation = useCallback(() => {
     const botId = botMeetingIdRef.current;
@@ -2490,8 +2543,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
     continueMeetingIdRef.current = null;
     setShowReconnect(false);
     setMeetingSetupComplete(false);
-    writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '0');
-  }, [user?.id, persistSavedMeeting]);
+  }, [persistSavedMeeting]);
 
   useEffect(() => {
     if (!botMeetingId || !botActiveRef.current) return;
@@ -2907,9 +2959,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           <div className="app__sidebar-scroll">
             <PlatformSelector
               mode={mode}
-              onModeChange={setMode}
+              onModeChange={(next) => {
+                // Room mode has no details step, so drop a finished meeting's details here.
+                if (next === 'face_to_face' && freshMeetingNeededRef.current) clearForNewMeeting();
+                setMode(next);
+              }}
               uploadFile={uploadFile}
               onUploadFileChange={(file) => {
+                if (file && freshMeetingNeededRef.current) clearForNewMeeting();
                 setUploadFile(file);
                 if (file) setError(null);
               }}
@@ -2937,6 +2994,14 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                 setupComplete={mode !== 'desktop' || meetingSetupComplete}
                 glossaryCount={permanentGlossary.length + (activeProfile.glossary?.length ?? 0)}
                 onEditMeetingDetails={() => openMeetingWizard({ step: 1 })}
+                onNewMeeting={
+                  hasMeetingDetails(activeProfile, meetingTitle, meetingLink)
+                    ? () => {
+                        clearForNewMeeting();
+                        openMeetingWizard({ step: 1 });
+                      }
+                    : undefined
+                }
               />
             )}
 
@@ -2953,8 +3018,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   }}
                   onLinkChange={(value) => {
                     setMeetingLink(value);
-                    writeUserPref(user?.id, MEETING_LINK_PREF, value);
-                    if (isAllowedMeetingUrl(value)) {
+                            if (isAllowedMeetingUrl(value)) {
                       setListenMode('bot');
                       writeUserPref(user?.id, LISTEN_MODE_PREF, 'bot');
                     }
@@ -3456,13 +3520,15 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                   const built = buildMinutesFromSessions(translationSegments, sessionsRef.current);
                   const fullScript = built.transcript;
                   const segmentPayload = built.payload;
+                  const finished = snapshotDetachedRef.current ? finishedMeetingRef.current : null;
+                  const minutesProfile = finished?.profile ?? activeProfile;
                   const combinedContext = buildMeetingContext({
                     useGlossaryAndBriefing,
-                    glossary: activeProfile.glossary,
+                    glossary: minutesProfile.glossary,
                     permanentGlossary,
-                    directory: activeProfile.directory,
-                    selectedPeople: selectedPeopleFromProfile(activeProfile, peopleDirectory),
-                    briefing: activeProfile.briefing,
+                    directory: minutesProfile.directory,
+                    selectedPeople: selectedPeopleFromProfile(minutesProfile, peopleDirectory),
+                    briefing: minutesProfile.briefing,
                     businessBackground: businessText,
                     glossaryToText: glossaryEntriesToText,
                     directoryToText: directoryEntriesToText,
@@ -3474,7 +3540,7 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
                           botStartedAtRef.current,
                           new Date().toISOString(),
                         )
-                      : peopleSnapshotRef.current?.attendanceBlock || '';
+                      : (finished?.snapshot ?? peopleSnapshotRef.current)?.attendanceBlock || '';
                     const result = applyMinutesHeader(
                       await generateMeetingMinutes(
                         fullScript || '',
@@ -3655,11 +3721,11 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
               </button>
               <MinutesDownloadButtons
                 minutes={minutesResult}
-                title={meetingTitle}
+                title={snapshotDetachedRef.current ? finishedMeetingRef.current?.title : meetingTitle}
                 startedAt={sessionStartedAtRef.current}
                 durationSeconds={recordingSecondsUsedRef.current}
-                people={peopleSnapshotRef.current?.people}
-                attendanceBlock={minutesResult.attendanceBlock || peopleSnapshotRef.current?.attendanceBlock}
+                people={(snapshotDetachedRef.current ? finishedMeetingRef.current?.snapshot : peopleSnapshotRef.current)?.people}
+                attendanceBlock={minutesResult.attendanceBlock || (snapshotDetachedRef.current ? finishedMeetingRef.current?.snapshot : peopleSnapshotRef.current)?.attendanceBlock}
               />
               <button
                 type="button"
@@ -3845,7 +3911,6 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
           }}
           onMeetingLinkChange={(value) => {
             setMeetingLink(value);
-            writeUserPref(user?.id, MEETING_LINK_PREF, value);
             if (isAllowedMeetingUrl(value)) {
               setListenMode('bot');
               writeUserPref(user?.id, LISTEN_MODE_PREF, 'bot');
@@ -3896,7 +3961,6 @@ function InterpreterApp({ onNavigate }: { onNavigate: (path: string) => void }) 
             setRecentSubjects(nextSubjects);
             writeUserPref(user?.id, RECENT_SUBJECTS_PREF, JSON.stringify(nextSubjects));
             setMeetingSetupComplete(true);
-            writeUserPref(user?.id, MEETING_SETUP_DONE_PREF, '1');
             const selected = selectedPeopleFromProfile(activeProfile, peopleDirectory);
             setPeopleDirectory((prev) => touchLastUsed(prev, selected.map((p) => p.id)));
           }}

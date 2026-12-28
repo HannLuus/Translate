@@ -71,10 +71,10 @@ Deno.test('relay integration: two participants become two named bot_segments in 
     },
     upsertAttendee: async () => {},
     interpret: async (input) => {
-      const speakerLine = input.meetingContext.includes('Aye')
-        ? 'Aye said the generator is ready.'
-        : 'Ko Ko asked for the fuel numbers.';
-      return { englishText: speakerLine, burmeseText: 'မြန်မာ', fallbackReason: null };
+      // Ko Ko speaks English: interpret() marks that as 'english_detected' and it must still be kept.
+      return input.meetingContext.includes('Aye')
+        ? { englishText: 'Aye said the generator is ready.', burmeseText: 'မြန်မာ', fallbackReason: null }
+        : { englishText: '[English] Can I quickly say something?', burmeseText: '', fallbackReason: 'english_detected' };
     },
     leaveCall: async () => {},
     getBot: async () => ({ status_changes: [{ code: 'in_call_recording' }] }),
@@ -113,6 +113,7 @@ Deno.test('relay integration: two participants become two named bot_segments in 
     assertEquals(segments.length, 2);
     assertEquals(segments[0]?.speaker, 'Aye Chan');
     assertEquals(segments[1]?.speaker, 'Ko Ko');
+    assertEquals(segments[1]?.english, 'Can I quickly say something?');
     assertEquals(segments[0]?.idx, 1);
     assertEquals(segments[1]?.idx, 2);
     void createMeetingRuntime;

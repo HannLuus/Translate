@@ -18,7 +18,7 @@ function wrap(node: ReturnType<typeof createElement>) {
   return renderToStaticMarkup(createElement(LanguageProvider, null, node));
 }
 
-describe('Task 24 — price examples and confirm', () => {
+describe('Task 24 / 27 — price examples at normal US$5 / 25,000 Ks per hour rate', () => {
   it('charges 2 plan minutes per document page for 1, 5 and 100 pages', () => {
     expect(documentPlanMinutes(1)).toBe(2);
     expect(documentPlanMinutes(5)).toBe(10);
@@ -37,30 +37,22 @@ describe('Task 24 — price examples and confirm', () => {
     expect(roundKyatUp(26666.666)).toBe(26670);
   });
 
-  it('prices the same minutes cheaper on the 25-hour pack than the 1-hour pack', () => {
+  it('prices minutes at the standard US$5 / 25,000 Ks per hour rate', () => {
     const one = quotePlanMinutes(2);
-    expect(one.oneHour.usd).toBe(0.1);
-    expect(one.oneHour.kyat).toBe(400);
-    expect(one.twentyFiveHour.usd).toBe(0.08);
-    expect(one.twentyFiveHour.kyat).toBe(270);
+    expect(one.usd).toBe(0.17);
+    expect(one.kyat).toBe(840);
 
     const five = quotePlanMinutes(10);
-    expect(five.oneHour.usd).toBe(0.5);
-    expect(five.oneHour.kyat).toBe(2000);
-    expect(five.twentyFiveHour.usd).toBe(0.37);
-    expect(five.twentyFiveHour.kyat).toBe(1340);
+    expect(five.usd).toBe(0.84);
+    expect(five.kyat).toBe(4170);
 
     const hundred = quotePlanMinutes(200);
-    expect(hundred.oneHour.usd).toBe(10);
-    expect(hundred.oneHour.kyat).toBe(40000);
-    expect(hundred.twentyFiveHour.usd).toBe(7.34);
-    expect(hundred.twentyFiveHour.kyat).toBe(26670);
+    expect(hundred.usd).toBe(16.67);
+    expect(hundred.kyat).toBe(83340);
 
     const hour = quotePlanMinutes(60);
-    expect(hour.oneHour.usd).toBe(3);
-    expect(hour.oneHour.kyat).toBe(12000);
-    expect(hour.twentyFiveHour.usd).toBe(2.2);
-    expect(hour.twentyFiveHour.kyat).toBe(8000);
+    expect(hour.usd).toBe(5);
+    expect(hour.kyat).toBe(25000);
   });
 
   it('turns the 30-minute company trial into 15 pages or a 30-minute meeting', () => {
@@ -80,7 +72,8 @@ describe('Task 24 — price examples and confirm', () => {
       'trial',
     ]);
     expect(rows.find((r) => r.id === 'doc-1')?.minutes).toBe(2);
-    expect(rows.find((r) => r.id === 'trial')?.quote.oneHour.usd).toBe(1.5);
+    expect(rows.find((r) => r.id === 'trial')?.quote.usd).toBe(2.5);
+    expect(rows.find((r) => r.id === 'trial')?.quote.kyat).toBe(12500);
   });
 
   it('shows the not-enough-minutes line and Buy hours when the balance is short', () => {

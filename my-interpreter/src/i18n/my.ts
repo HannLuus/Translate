@@ -95,12 +95,42 @@ export const my: TranslationDict = {
   audience5: 'နိုင်ငံရပ်ခြား မိသားစုများ',
 
   // Pricing Section
-  pricingTitle: 'လစဉ်ကြေးမလို — သုံးသလောက် နာရီပက်ကေ့ချ် ဝယ်ယူနိုင်ပါတယ်',
-  // REVIEW: Thuzar (task 16)
+  // REVIEW: Thuzar (task 27)
+  pricingTitle: 'ရိုးရှင်းသော ဈေးနှုန်း — အစည်းအဝေး ၁ နာရီ US$5',
+  // REVIEW: Thuzar (task 27)
   pricingLead:
-    'မှတ်ပုံတင်ထားသော ကုမ္ပဏီများအတွက် {minutes} မိနစ် အခမဲ့ စတင်သုံးနိုင်ပါတယ်။ နောက်ပိုင်း လိုအပ်မှသာ နာရီဝယ်ယူပါ။',
-  pricingOffer: 'အထူးလျှော့စျေး −{pct}%',
+    'မှတ်ပုံတင်ထားသော ကုမ္ပဏီများအတွက် {minutes} မိနစ် အခမဲ့ စတင်သုံးနိုင်ပါတယ်။ နောက်ပိုင်း ၁ နာရီမှ ၅၀၀ နာရီအထိ လိုသလောက် ဝယ်ယူနိုင်ပါတယ်။',
+  // REVIEW: Thuzar (task 27)
+  pricingHeroRate: 'အစည်းအဝေး ၁ နာရီ US$5',
+  // REVIEW: Thuzar (task 27)
+  pricingHeroKyat: '၁ နာရီ ၂၅,၀၀၀ ကျပ်',
+  // REVIEW: Thuzar (task 27)
+  pricingTierHeaderHours: 'အော်ဒါ နာရီ',
+  // REVIEW: Thuzar (task 27)
+  pricingTierHeaderUsd: 'US$ / နာရီ',
+  // REVIEW: Thuzar (task 27)
+  pricingTierHeaderKyat: 'ကျပ် / နာရီ',
+  // REVIEW: Thuzar (task 27)
+  pricingTier1: '၁ မှ ၅၀ နာရီ',
+  // REVIEW: Thuzar (task 27)
+  pricingTier2: '၅၁ မှ ၁၀၀ နာရီ',
+  // REVIEW: Thuzar (task 27)
+  pricingTier3: '၁၀၁ မှ ၅၀၀ နာရီ',
+  // REVIEW: Thuzar (task 27)
+  pricingTierNote: 'လျှော့စျေးနှုန်းသည် အပိုနာရီများအတွက်သာ တွက်ချက်ပါသည်။',
+  // REVIEW: Thuzar (task 27)
+  pricingCalcTitle: 'သင့်အော်ဒါအတွက် တွက်ချက်ပါ',
+  // REVIEW: Thuzar (task 27)
+  pricingCalcHoursLabel: 'နာရီ',
   pricingPerHour: '၁ နာရီ {price}',
+  // REVIEW: Thuzar (task 27)
+  pricingCalcSave: '{saving} သက်သာပါသည်',
+  // REVIEW: Thuzar (task 27)
+  pricingCalcInvalid: '၁ မှ ၅၀၀ အတွင်း နာရီအပြည့်အစုံ ထည့်ပါ။',
+  // REVIEW: Thuzar (task 27)
+  pricingCalcOverMax: 'နာရီ ၅၀၀ ထက်ပိုလိုအပ်ပါသလား။',
+  // REVIEW: Thuzar (task 27)
+  pricingCalcContact: 'ကျွန်ုပ်တို့ထံ ဆက်သွယ်ပါ',
   // REVIEW: Thuzar (task 16)
   pricingStartTrial: 'အခမဲ့စမ်းသုံးရန် ကုမ္ပဏီအတည်ပြုပါ',
   pricingValidTitle: 'သက်တမ်း {months} လ:',
@@ -120,9 +150,9 @@ export const my: TranslationDict = {
 
   // REVIEW: Thuzar (task 24)
   priceCostTitle: 'ဘယ်လောက်ကုန်မလဲ။',
-  // REVIEW: Thuzar (task 24)
+  // REVIEW: Thuzar (task 27)
   priceCostLead:
-    'သင့်အစီအစဉ်နာရီသာ ငွေကြေးဖြစ်ပါတယ်။ တိုက်ရိုက်အစည်းအဝေး ၁ နာရီလျှင် အစီအစဉ် ၁ နာရီ။ တင်သော အသံဖိုင် ၁ နာရီလျှင် အစီအစဉ် ၁ နာရီ။ စာရွက်စာတမ်း ၁ မျက်နှာလျှင် {minutes} မိနစ်။ အောက်က US$ နှင့် ကျပ် သည် လက်ရှိ လွှင့်စျေးပက်ကေ့ချ်ပေါ်က တူညီသော မိနစ်များ ဖြစ်ပါတယ်။',
+    'သင့်အစီအစဉ်နာရီသာ ငွေကြေးဖြစ်ပါတယ်။ တိုက်ရိုက်အစည်းအဝေး ၁ နာရီလျှင် အစီအစဉ် ၁ နာရီ။ တင်သော အသံဖိုင် ၁ နာရီလျှင် အစီအစဉ် ၁ နာရီ။ စာရွက်စာတမ်း ၁ မျက်နှာလျှင် {minutes} မိနစ်။ အောက်က US$ နှင့် ကျပ် သည် ပုံမှန် ၁ နာရီ US$5 / ၂၅,၀၀၀ ကျပ်နှုန်းဖြင့် တွက်ထားပါတယ်။',
   // REVIEW: Thuzar (task 24)
   priceCalcTabDoc: 'စာရွက်စာတမ်း',
   // REVIEW: Thuzar (task 24)
@@ -135,27 +165,23 @@ export const my: TranslationDict = {
   priceCalcHours: 'နာရီ',
   // REVIEW: Thuzar (task 24)
   priceCalcMinutes: 'မိနစ်',
-  // REVIEW: Thuzar (task 24)
+  // REVIEW: Thuzar (task 27)
   priceCalcResult:
-    'ဒါက သင့်အစီအစဉ်မှ {minutes} မိနစ် သုံးမည် — ၁ နာရီပက်ကေ့ချ်တွင် {usd1} / {ks1} ခန့်၊ ၂၅ နာရီပက်ကေ့ချ်တွင် {usd25} / {ks25} ခန့်။',
+    'ဒါက သင့်အစီအစဉ်မှ {minutes} မိနစ် သုံးမည် — ပုံမှန်နှုန်းဖြင့် {usd} / {ks} ခန့်။',
   // REVIEW: Thuzar (task 24)
   priceCalcResultBefore: 'ဒါက ',
   // REVIEW: Thuzar (task 24)
   priceCalcResultMid: ' သုံးမည် — ',
-  // REVIEW: Thuzar (task 24)
-  priceCalcResultOn1h: ' ခန့် ၁ နာရီပက်ကေ့ချ်တွင်၊ ',
-  // REVIEW: Thuzar (task 24)
-  priceCalcResultOn25h: ' ခန့် ၂၅ နာရီပက်ကေ့ချ်တွင်။',
+  // REVIEW: Thuzar (task 27)
+  priceCalcResultAfter: ' ခန့် (ပုံမှန်နှုန်း)။',
   // REVIEW: Thuzar (task 24)
   priceCalcMinutesWord: '{minutes} မိနစ်',
   // REVIEW: Thuzar (task 24)
   priceExColWhat: 'ဥပမာ',
   // REVIEW: Thuzar (task 24)
   priceExColMinutes: 'အစီအစဉ် မိနစ်',
-  // REVIEW: Thuzar (task 24)
-  priceExCol1h: '၁ နာရီပက်ကေ့ချ်',
-  // REVIEW: Thuzar (task 24)
-  priceExCol25h: '၂၅ နာရီပက်ကေ့ချ်',
+  // REVIEW: Thuzar (task 27)
+  priceExColPrice: 'ခန့်မှန်းကုန်ကျစရိတ်',
   // REVIEW: Thuzar (task 24)
   priceExDoc1: '၁ မျက်နှာ (A4 တစ်ရွက်၊ စာကြောင်း ၃၀ ခန့်)',
   // REVIEW: Thuzar (task 24)
@@ -193,9 +219,9 @@ export const my: TranslationDict = {
   priceFaqExpireA: 'ကုန်ပါတယ်။ ဝယ်ထားသော နာရီများသည် လက်ကျန်ထဲတွင် {months} လ နေပါတယ်။',
   // REVIEW: Thuzar (task 24)
   priceFaqMinQ: 'အနည်းဆုံး ကန့်သတ်ချက် ရှိသလား။',
-  // REVIEW: Thuzar (task 24)
+  // REVIEW: Thuzar (task 27)
   priceFaqMinA:
-    'နာရီပက်ကေ့ချ် တစ်ခု ဝယ်ခြင်းမှလွဲ၍ အနည်းဆုံး ဝယ်ယူမှု မရှိပါ။ ဘာသာပြန်ပြီးသော စာမျက်နှာ တစ်ခုလျှင် {minutes} မိနစ် သုံးပါတယ်။ အသံဖိုင် သို့မဟုတ် တိုက်ရိုက် အစည်းအဝေးသည် တကယ် လုပ်ဆောင်သော အချိန်ကို သုံးပါတယ်။ အစည်းအဝေး ဘော့တ်သည် အနည်းဆုံး ၁ မိနစ် နှုတ်ပါတယ်။',
+    'အနည်းဆုံး ၁ နာရီ ဝယ်ယူရပါမည်။ ဘာသာပြန်ပြီးသော စာမျက်နှာ တစ်ခုလျှင် {minutes} မိနစ် သုံးပါတယ်။ အသံဖိုင် သို့မဟုတ် တိုက်ရိုက် အစည်းအဝေးသည် တကယ် လုပ်ဆောင်သော အချိန်ကို သုံးပါတယ်။ အစည်းအဝေး ဘော့တ်သည် အနည်းဆုံး ၁ မိနစ် နှုတ်ပါတယ်။',
 
   // REVIEW: Thuzar (task 24)
   costCounting: 'အချိန် တွက်နေပါတယ်…',
@@ -225,19 +251,19 @@ export const my: TranslationDict = {
 
   // REVIEW: Thuzar (task 24)
   faqCostDocQ: 'စာရွက်စာတမ်း ဘာသာပြန်ရင် ဘယ်လောက်ကုန်မလဲ။',
-  // REVIEW: Thuzar (task 24)
+  // REVIEW: Thuzar (task 27)
   faqCostDocA:
-    '၅ မျက်နှာ စာရွက်စာတမ်းသည် သင့်အစီအစဉ်မှ ၁၀ မိနစ် သုံးပါတယ် — ၁ နာရီပက်ကေ့ချ်တွင် {usd} / {ks} ခန့်။ PDF မျက်နှာ၊ ဓာတ်ပုံ သို့မဟုတ် စကန် တစ်ခုလျှင် ၂ မိနစ် သုံးပါတယ်။',
+    '၅ မျက်နှာ စာရွက်စာတမ်းသည် သင့်အစီအစဉ်မှ ၁၀ မိနစ် သုံးပါတယ် — {usd} / {ks} ခန့်။ PDF မျက်နှာ၊ ဓာတ်ပုံ သို့မဟုတ် စကန် တစ်ခုလျှင် ၂ မိနစ် သုံးပါတယ်။',
   // REVIEW: Thuzar (task 24)
   faqCostRecQ: 'အသံသွင်း အစည်းအဝေး ဘယ်လောက်ကုန်မလဲ။',
-  // REVIEW: Thuzar (task 24)
+  // REVIEW: Thuzar (task 27)
   faqCostRecA:
-    '၁ နာရီ အသံဖိုင်သည် သင့်အစီအစဉ်မှ ၆၀ မိနစ် သုံးပါတယ် — ၁ နာရီပက်ကေ့ချ်တွင် {usd} / {ks} ခန့်၊ ၂၅ နာရီပက်ကေ့ချ်တွင် {usd25} / {ks25} ခန့်။',
+    '၁ နာရီ အသံဖိုင်သည် သင့်အစီအစဉ်မှ ၆၀ မိနစ် သုံးပါတယ် — ပုံမှန်နှုန်းဖြင့် {usd} / {ks} (နာရီ ၅၀ ထက်ပိုဝယ်ပါက အများဝယ်လျှော့စျေးဖြင့် ပိုသက်သာပါသည်)။',
   // REVIEW: Thuzar (task 24)
   faqCostLiveQ: 'တိုက်ရိုက် အစည်းအဝေး ဘယ်လောက်ကုန်မလဲ။',
-  // REVIEW: Thuzar (task 24)
+  // REVIEW: Thuzar (task 27)
   faqCostLiveA:
-    '၁ နာရီ တိုက်ရိုက် အစည်းအဝေးသည် သင့်အစီအစဉ်မှ ၆၀ မိနစ် သုံးပါတယ် — ၁ နာရီပက်ကေ့ချ်တွင် {usd} / {ks} ခန့်၊ ၂၅ နာရီပက်ကေ့ချ်တွင် {usd25} / {ks25} ခန့်။',
+    '၁ နာရီ တိုက်ရိုက် အစည်းအဝေးသည် သင့်အစီအစဉ်မှ ၆၀ မိနစ် သုံးပါတယ် — ပုံမှန်နှုန်းဖြင့် {usd} / {ks} (နာရီ ၅၀ ထက်ပိုဝယ်ပါက အများဝယ်လျှော့စျေးဖြင့် ပိုသက်သာပါသည်)။',
   // REVIEW: Thuzar (task 24)
   faqCostLink: 'ဈေးနှုန်း စာမျက်နှာက တွက်စက်ကို ဖွင့်မည်',
 
@@ -470,7 +496,8 @@ export const my: TranslationDict = {
     'အစည်းအဝေးပြီးလို့ Save ကိုနှိပ်လိုက်တဲ့အခါ မြန်မာ-အင်္ဂလိပ် စာသားအပြည့်အစုံ၊ အနှစ်ချုပ်၊ ဆုံးဖြတ်ချက်များနှင့် လုပ်ဆောင်ရန်စာရင်းများ ဒီနေရာမှာ ပေါ်လာပါမယ်။',
   purchasesTitle: 'ဝယ်ယူမှုများနှင့် လက်ကျန်အချိန်',
   purchasesEmpty: 'ဝယ်ယူမှု မရှိသေးပါ။ ၃၀ မိနစ် အခမဲ့စမ်းသုံးခွင့် (သို့) ဝယ်ယူထားသော နာရီများ ဒီမှာပေါ်ပါမယ်။',
-  buyMoreHours: 'နာရီပက်ကေ့ချ် ဝယ်ရန်',
+  // REVIEW: Thuzar (task 27)
+  buyMoreHours: 'နာရီ ဝယ်ရန်',
 
   // Plain Error Messages
   errNetworkRecording: 'အင်တာနက်လိုင်း ပြတ်သွားပါတယ် — ဆက်လက်အသံဖမ်းထားပြီး လိုင်းပြန်ကောင်းတာနဲ့ ပြန်ချိတ်ဆက်ပေးပါမယ်။',

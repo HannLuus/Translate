@@ -1,8 +1,8 @@
 import {
-  LAUNCH_OFFER_ACTIVE,
-  getPackById,
-  getPackPriceKyat,
   hoursToSeconds,
+  packIdForHours,
+  priceForHours,
+  resolveOrderHours,
 } from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { generateMyanmarRefCode, pickUniqueKyatAmount } from '../_shared/mmPaymentParser.ts';
@@ -12,7 +12,7 @@ import {
 } from '../_shared/notify.ts';
 import { getUserFromRequest, rest, unauthorized } from '../_shared/supabaseAuth.ts';
 
-Deno.serve(async (req) => {
+export async function handleBookingMyanmarRequest(req: Request): Promise<Response> {
   const cors = handleCors(req);
   if (cors) return cors;
   if (req.method !== 'POST') {
@@ -27,6 +27,7 @@ Deno.serve(async (req) => {
 
   const body = (await req.json()) as {
     action?: 'create' | 'notify_paid';
+    hours?: unknown;
     pack_id?: string;
     grant_id?: string;
     proof_path?: string;
@@ -101,13 +102,16 @@ Deno.serve(async (req) => {
     });
   }
 
-  const pack = getPackById(body.pack_id);
-  if (!pack) {
-    return new Response(JSON.stringify({ error: 'Invalid pack_id' }), {
+  const resolved = resolveOrderHours(body);
+  if (!resolved.ok) {
+    return new Response(JSON.stringify({ error: resolved.error }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
+  const hours = resolved.hours;
+  const quote = priceForHours(hours);
+  const packId = packIdForHours(hours);
 
   const profRes = await rest(`profiles?id=eq.${user.id}&select=payer_region,is_owner`);
   if (!profRes.ok) {
@@ -146,22 +150,22 @@ Deno.serve(async (req) => {
     : [];
   const usedAmounts = openRows.map((r) => Number(r.amount_value));
 
-  const baseKyat = getPackPriceKyat(pack);
+  const baseKyat = quote.kyat;
   const uniqueKyat = pickUniqueKyatAmount(baseKyat, usedAmounts);
   const referenceCode = generateMyanmarRefCode();
 
   const row = {
     user_id: user.id,
     user_email: user.email ?? null,
-    pack_id: pack.id,
-    hours_purchased: pack.hours,
-    seconds_remaining: hoursToSeconds(pack.hours),
+    pack_id: packId,
+    hours_purchased: hours,
+    seconds_remaining: hoursToSeconds(hours),
     status: 'pending',
     payment_method: 'myanmar_qr',
     amount_currency: 'MMK',
     amount_value: uniqueKyat,
-    list_amount_value: pack.listKyat,
-    launch_offer_applied: LAUNCH_OFFER_ACTIVE,
+    list_amount_value: quote.listKyat,
+    launch_offer_applied: false,
     reference_code: referenceCode,
     proof_path: body.proof_path && body.proof_path.startsWith(`${user.id}/`) && !body.proof_path.includes('..') ? body.proof_path : null,
   };
@@ -185,7 +189,8 @@ Deno.serve(async (req) => {
     JSON.stringify({
       event: 'myanmar_booking_created',
       grant_id: g.id,
-      pack_id: pack.id,
+      pack_id: packId,
+      hours_purchased: hours,
       amount_kyat: uniqueKyat,
       reference_code: referenceCode,
     }),
@@ -194,7 +199,8 @@ Deno.serve(async (req) => {
   return new Response(
     JSON.stringify({
       grant: g,
-      pack_id: pack.id,
+      pack_id: packId,
+      hours_purchased: hours,
       amount_kyat: uniqueKyat,
       base_kyat: baseKyat,
       reference_code: referenceCode,
@@ -203,4 +209,8 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     },
   );
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handleBookingMyanmarRequest);
+}

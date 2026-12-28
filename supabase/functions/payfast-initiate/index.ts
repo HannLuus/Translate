@@ -1,8 +1,10 @@
 import {
-  LAUNCH_OFFER_ACTIVE,
-  getPackById,
-  getPackPriceZar,
+  formatHoursLabel,
   hoursToSeconds,
+  packIdForHours,
+  priceForHours,
+  resolveOrderHours,
+  usdToZar,
 } from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { buildPayfastSignature } from '../_shared/payfast.ts';
@@ -14,7 +16,7 @@ function payfastProcessUrl(): string {
     : 'https://www.payfast.co.za/eng/process';
 }
 
-Deno.serve(async (req) => {
+export async function handlePayfastInitiateRequest(req: Request): Promise<Response> {
   const cors = handleCors(req);
   if (cors) return cors;
   if (req.method !== 'POST') {
@@ -39,7 +41,7 @@ Deno.serve(async (req) => {
   const user = await getUserFromRequest(req);
   if (!user) return unauthorized();
 
-  const body = (await req.json()) as { pack_id?: string; gateway?: string };
+  const body = (await req.json()) as { hours?: unknown; pack_id?: string; gateway?: string };
   if (body.gateway && body.gateway !== 'payfast') {
     return new Response(JSON.stringify({ error: 'Use gateway payfast' }), {
       status: 400,
@@ -47,13 +49,16 @@ Deno.serve(async (req) => {
     });
   }
 
-  const pack = getPackById(body.pack_id);
-  if (!pack) {
-    return new Response(JSON.stringify({ error: 'Invalid pack_id' }), {
+  const resolved = resolveOrderHours(body);
+  if (!resolved.ok) {
+    return new Response(JSON.stringify({ error: resolved.error }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
+  const hours = resolved.hours;
+  const quote = priceForHours(hours);
+  const packId = packIdForHours(hours);
 
   const profRes = await rest(`profiles?id=eq.${user.id}&select=payer_region,is_owner`);
   const profile = ((await profRes.json()) as { payer_region?: string; is_owner?: boolean }[])[0];
@@ -65,24 +70,24 @@ Deno.serve(async (req) => {
   }
 
   const zarPerUsd = Number(Deno.env.get('ZAR_PER_USD') || '18.5');
-  const amountZar = getPackPriceZar(pack, zarPerUsd);
-  const listAmountZar = Math.round(pack.listUsd * (Number.isFinite(zarPerUsd) && zarPerUsd > 0 ? zarPerUsd : 18.5));
+  const amountZar = usdToZar(quote.usd, zarPerUsd);
+  const listAmountZar = usdToZar(quote.listUsd, zarPerUsd);
 
   const insert = await rest('hour_grants', {
     method: 'POST',
     body: JSON.stringify({
       user_id: user.id,
       user_email: user.email ?? null,
-      pack_id: pack.id,
-      hours_purchased: pack.hours,
-      seconds_remaining: hoursToSeconds(pack.hours),
+      pack_id: packId,
+      hours_purchased: hours,
+      seconds_remaining: hoursToSeconds(hours),
       status: 'pending',
       payment_method: 'payfast',
       payment_source: 'payfast',
       amount_currency: 'ZAR',
       amount_value: amountZar,
       list_amount_value: listAmountZar,
-      launch_offer_applied: LAUNCH_OFFER_ACTIVE,
+      launch_offer_applied: false,
     }),
     prefer: 'return=representation',
   });
@@ -108,7 +113,7 @@ Deno.serve(async (req) => {
     ['email_address', user.email ?? ''],
     ['m_payment_id', grantId],
     ['amount', amountZar.toFixed(2)],
-    ['item_name', `Myanmar Meeting Assistant — ${pack.label}`],
+    ['item_name', `Myanmar Meeting Assistant — ${formatHoursLabel(hours)}`],
   ];
 
   const passphrase = Deno.env.get('PAYFAST_PASSPHRASE');
@@ -120,7 +125,8 @@ Deno.serve(async (req) => {
     JSON.stringify({
       event: 'payfast_initiated',
       grant_id: grantId,
-      pack_id: pack.id,
+      pack_id: packId,
+      hours_purchased: hours,
       amount_zar: amountZar,
     }),
   );
@@ -129,11 +135,16 @@ Deno.serve(async (req) => {
     JSON.stringify({
       redirect_url: redirectUrl,
       grant_id: grantId,
-      pack_id: pack.id,
+      pack_id: packId,
+      hours_purchased: hours,
       amount_zar: amountZar,
     }),
     {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     },
   );
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handlePayfastInitiateRequest);
+}

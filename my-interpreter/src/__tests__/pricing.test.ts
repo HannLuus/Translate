@@ -1,26 +1,43 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  calcDiscountPercent as sharedCalcDiscountPercent,
   DOC_MINUTES_PER_PAGE as SHARED_DOC_MINUTES_PER_PAGE,
-  getPackById,
-  getPackPriceKyat,
-  getPackPriceUsd,
-  getPackPriceZar,
-  HOUR_PACKS as SHARED_HOUR_PACKS,
-  LAUNCH_OFFER_ACTIVE as SHARED_LAUNCH_OFFER_ACTIVE,
+  MAX_ORDER_HOURS as SHARED_MAX_ORDER_HOURS,
+  MIN_ORDER_HOURS as SHARED_MIN_ORDER_HOURS,
+  NORMAL_KYAT_PER_HOUR as SHARED_NORMAL_KYAT_PER_HOUR,
+  NORMAL_USD_PER_HOUR as SHARED_NORMAL_USD_PER_HOUR,
   PACK_VALIDITY_DAYS,
   PACK_VALIDITY_MONTHS as SHARED_PACK_VALIDITY_MONTHS,
   TRIAL_MINUTES as SHARED_TRIAL_MINUTES,
+  formatHoursLabel as sharedFormatHoursLabel,
+  hoursToSeconds,
+  isLegacyPackId,
+  parseOrderHours as sharedParseOrderHours,
+  priceForHours as sharedPriceForHours,
+  resolveOrderHours,
+  usdToZar,
 } from '../../../supabase/functions/_shared/bookingPricing';
 import { BRAND_BY, BRAND_NAME, SUPPORT_EMAIL } from '../brand';
+import { PurchasesPanel } from '../components/PurchasesPanel';
+import { LanguageProvider } from '../i18n';
+import { PricingSection } from '../landing/PricingSection';
 import {
-  calcDiscountPercent,
   DOC_MINUTES_PER_PAGE,
-  HOUR_PACKS,
-  LAUNCH_OFFER_ACTIVE,
+  MAX_ORDER_HOURS,
+  MIN_ORDER_HOURS,
+  NORMAL_KYAT_PER_HOUR,
+  NORMAL_USD_PER_HOUR,
   PACK_VALIDITY_MONTHS,
   TRIAL_MINUTES,
+  formatHoursLabel,
+  parseOrderHours,
+  priceForHours,
 } from '../lib/pricing';
+
+vi.mock('../services/productApi', () => ({
+  fetchPurchasesAndUsage: vi.fn().mockResolvedValue({ grants: [], charges: [] }),
+}));
 
 describe('pricing & brand constants', () => {
   it('defines brand identity and support email', () => {
@@ -29,45 +46,90 @@ describe('pricing & brand constants', () => {
     expect(SUPPORT_EMAIL).toBe('support@vetrojunction.co.za');
   });
 
-  it('defines the 4 approved hour packs and calculates discount percentages', () => {
+  it('matches the approved must-match table for US$5/h with volume discounts', () => {
     expect(TRIAL_MINUTES).toBe(30);
     expect(DOC_MINUTES_PER_PAGE).toBe(2);
     expect(PACK_VALIDITY_MONTHS).toBe(12);
-    expect(LAUNCH_OFFER_ACTIVE).toBe(true);
-    expect(HOUR_PACKS).toHaveLength(4);
+    expect(MIN_ORDER_HOURS).toBe(1);
+    expect(MAX_ORDER_HOURS).toBe(500);
+    expect(NORMAL_USD_PER_HOUR).toBe(5);
+    expect(NORMAL_KYAT_PER_HOUR).toBe(25_000);
 
-    const oneHour = HOUR_PACKS.find((p) => p.id === '1h')!;
-    expect(calcDiscountPercent(oneHour.listUsd, oneHour.launchUsd)).toBe(23);
-    expect(calcDiscountPercent(oneHour.listKyat, oneHour.launchKyat)).toBe(25);
+    const expected: Array<[number, number, number]> = [
+      [1, 5, 25_000],
+      [20, 100, 500_000],
+      [50, 250, 1_250_000],
+      [51, 254.5, 1_272_500],
+      [100, 475, 2_375_000],
+      [101, 479, 2_395_000],
+      [200, 875, 4_375_000],
+      [500, 2_075, 10_375_000],
+    ];
 
-    const twentyFiveHour = HOUR_PACKS.find((p) => p.id === '25h')!;
-    expect(twentyFiveHour.launchUsd / twentyFiveHour.hours).toBeCloseTo(2.2, 2);
+    for (const [hours, usd, kyat] of expected) {
+      const q = priceForHours(hours);
+      expect(q.usd).toBe(usd);
+      expect(q.kyat).toBe(kyat);
+      expect(q.listUsd).toBe(hours * 5);
+      expect(q.listKyat).toBe(hours * 25_000);
+      expect(q.savingUsd).toBe(q.listUsd - usd);
+      expect(q.savingKyat).toBe(q.listKyat - kyat);
+    }
   });
 
-  it('keeps src/lib/pricing.ts and _shared/bookingPricing.ts identical', () => {
-    expect(SHARED_HOUR_PACKS).toEqual(HOUR_PACKS);
-    expect(SHARED_LAUNCH_OFFER_ACTIVE).toBe(LAUNCH_OFFER_ACTIVE);
+  it('keeps src/lib/pricing.ts and _shared/bookingPricing.ts identical for every hour 1 to 500', () => {
+    expect(SHARED_MIN_ORDER_HOURS).toBe(MIN_ORDER_HOURS);
+    expect(SHARED_MAX_ORDER_HOURS).toBe(MAX_ORDER_HOURS);
+    expect(SHARED_NORMAL_USD_PER_HOUR).toBe(NORMAL_USD_PER_HOUR);
+    expect(SHARED_NORMAL_KYAT_PER_HOUR).toBe(NORMAL_KYAT_PER_HOUR);
     expect(SHARED_PACK_VALIDITY_MONTHS).toBe(PACK_VALIDITY_MONTHS);
     expect(PACK_VALIDITY_DAYS).toBe(365);
     expect(SHARED_TRIAL_MINUTES).toBe(TRIAL_MINUTES);
     expect(SHARED_DOC_MINUTES_PER_PAGE).toBe(DOC_MINUTES_PER_PAGE);
-    for (const p of HOUR_PACKS) {
-      expect(sharedCalcDiscountPercent(p.listUsd, p.launchUsd)).toBe(
-        calcDiscountPercent(p.listUsd, p.launchUsd),
-      );
-      expect(sharedCalcDiscountPercent(p.listKyat, p.launchKyat)).toBe(
-        calcDiscountPercent(p.listKyat, p.launchKyat),
-      );
+
+    for (let h = 1; h <= 500; h++) {
+      expect(sharedPriceForHours(h)).toEqual(priceForHours(h));
+      expect(sharedFormatHoursLabel(h)).toBe(formatHoursLabel(h));
     }
   });
 
-  it('resolves packs and server-side prices including ZAR conversion', () => {
-    const p5 = getPackById('5h')!;
-    expect(p5.hours).toBe(5);
-    expect(getPackById('h5')?.id).toBe('5h');
-    expect(getPackById('invalid')).toBeUndefined();
-    expect(getPackPriceUsd(p5)).toBe(13);
-    expect(getPackPriceKyat(p5)).toBe(50_000);
-    expect(getPackPriceZar(p5, 18.5)).toBe(241);
+  it('refuses invalid hours and legacy pack_ids while computing ZAR & seconds', () => {
+    const badInputs: unknown[] = [0, -5, 1.5, '20abc', 501, null, undefined, ''];
+    for (const raw of badInputs) {
+      expect(parseOrderHours(raw).ok).toBe(false);
+      expect(sharedParseOrderHours(raw).ok).toBe(false);
+      expect(resolveOrderHours({ hours: raw }).ok).toBe(false);
+    }
+
+    for (const legacy of ['1h', '5h', '10h', '25h', 'H5']) {
+      expect(isLegacyPackId(legacy)).toBe(true);
+      const res = resolveOrderHours({ pack_id: legacy });
+      expect(res).toEqual({
+        ok: false,
+        error: 'Prices have changed. Please refresh the page.',
+      });
+    }
+
+    expect(usdToZar(475, 18.5)).toBe(8788);
+    expect(hoursToSeconds(100)).toBe(360_000);
+  });
+
+  it('renders PricingSection without launch offer, Popular, Best value, or crossed-out prices', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        LanguageProvider,
+        null,
+        createElement(PricingSection, { onNavigate: () => {} }),
+      ),
+    );
+    expect(html).toContain('US$5 per meeting hour');
+    expect(html).toContain('25,000 Ks');
+    expect(html).toContain('The lower price counts for the extra hours.');
+    expect(html).not.toContain('Launch offer');
+    expect(html).not.toContain('Popular');
+    expect(html).not.toContain('Best value');
+    expect(html).not.toContain('pub-pack__list');
+    // Touch PurchasesPanel export so it stays typechecked
+    expect(typeof PurchasesPanel).toBe('function');
   });
 });

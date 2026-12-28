@@ -1,6 +1,5 @@
 import { getApiBase } from '../api';
 import type { MyanmarGrantStatusRow } from '../lib/myanmarPayment';
-import type { HourPack } from '../lib/pricing';
 import { getAccessToken, supabase } from '../lib/supabase';
 
 async function authHeaders(): Promise<Record<string, string>> {
@@ -33,17 +32,18 @@ export async function setupProfile(payerRegion: 'myanmar' | 'international'): Pr
 export type MyanmarBookingCreated = {
   grant: { id: string };
   pack_id: string;
+  hours_purchased?: number;
   amount_kyat: number;
   base_kyat: number;
   reference_code: string;
 };
 
-export async function createMyanmarBooking(packId: HourPack['id']): Promise<MyanmarBookingCreated> {
+export async function createMyanmarBooking(hours: number): Promise<MyanmarBookingCreated> {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/booking-myanmar`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ action: 'create', pack_id: packId }),
+    body: JSON.stringify({ action: 'create', hours }),
   });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<MyanmarBookingCreated>;
@@ -139,23 +139,23 @@ export async function listPendingMyanmarBookings(): Promise<PendingMyanmarBookin
   return res.json() as Promise<PendingMyanmarBooking[]>;
 }
 
-export async function startPayfastCheckout(packId: HourPack['id']) {
+export async function startPayfastCheckout(hours: number) {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/payfast-initiate`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ pack_id: packId, gateway: 'payfast' }),
+    body: JSON.stringify({ hours, gateway: 'payfast' }),
   });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<{ redirect_url: string; grant_id: string; amount_zar: number }>;
 }
 
-export async function startPaypalCheckout(packId: HourPack['id']) {
+export async function startPaypalCheckout(hours: number) {
   const headers = await authHeaders();
   const res = await fetch(`${getApiBase()}/paypal-create`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ pack_id: packId, gateway: 'paypal' }),
+    body: JSON.stringify({ hours, gateway: 'paypal' }),
   });
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<{

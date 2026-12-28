@@ -21,13 +21,9 @@ function QuoteResult({ quote }: { quote: CostQuote }) {
       <strong>{t('priceCalcMinutesWord', { minutes: quote.minutes })}</strong>
       {t('priceCalcResultMid')}
       <strong>
-        {quote.oneHour.usdLabel} / {quote.oneHour.kyatLabel}
+        {quote.usdLabel} / {quote.kyatLabel}
       </strong>
-      {t('priceCalcResultOn1h')}
-      <strong>
-        {quote.twentyFiveHour.usdLabel} / {quote.twentyFiveHour.kyatLabel}
-      </strong>
-      {t('priceCalcResultOn25h')}
+      {t('priceCalcResultAfter')}
     </p>
   );
 }
@@ -148,8 +144,7 @@ export function PriceExamples() {
               <tr>
                 <th>{t('priceExColWhat')}</th>
                 <th>{t('priceExColMinutes')}</th>
-                <th>{t('priceExCol1h')}</th>
-                <th>{t('priceExCol25h')}</th>
+                <th>{t('priceExColPrice')}</th>
               </tr>
             </thead>
             <tbody>
@@ -157,11 +152,8 @@ export function PriceExamples() {
                 <tr key={row.id} data-example={row.id}>
                   <td data-label={t('priceExColWhat')}>{exampleLabel(row.id)}</td>
                   <td data-label={t('priceExColMinutes')}>{row.minutes}</td>
-                  <td data-label={t('priceExCol1h')}>
-                    {row.quote.oneHour.usdLabel} / {row.quote.oneHour.kyatLabel}
-                  </td>
-                  <td data-label={t('priceExCol25h')}>
-                    {row.quote.twentyFiveHour.usdLabel} / {row.quote.twentyFiveHour.kyatLabel}
+                  <td data-label={t('priceExColPrice')}>
+                    {row.quote.usdLabel} / {row.quote.kyatLabel}
                   </td>
                 </tr>
               ))}

@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL } from '../brand';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { motion } from 'framer-motion';
 import { useI18n } from '../i18n';
 import { formatUserError } from '../lib/errorMessages';
@@ -13,13 +13,15 @@ import {
   type MyanmarPaymentEnvConfig,
 } from '../lib/myanmarPayment';
 import {
-  HOUR_PACKS,
-  LAUNCH_OFFER_ACTIVE,
+  DEFAULT_ORDER_HOURS,
+  MAX_ORDER_HOURS,
+  MIN_ORDER_HOURS,
   PACK_VALIDITY_MONTHS,
-  calcDiscountPercent,
+  QUICK_HOUR_OPTIONS,
   formatKyat,
   formatUsd,
-  type HourPack,
+  parseOrderHours,
+  priceForHours,
 } from '../lib/pricing';
 import type { UserProfile } from '../lib/supabase';
 import {
@@ -59,7 +61,7 @@ export function BookingPanel({
   initialMyanmarBanner,
 }: Props) {
   const { lang, t } = useI18n();
-  const [selectedPackId, setSelectedPackId] = useState<HourPack['id']>('5h');
+  const [hoursInput, setHoursInput] = useState<string>(String(DEFAULT_ORDER_HOURS));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [myanmarOrder, setMyanmarOrder] = useState<MyanmarBookingCreated | null>(null);
@@ -70,7 +72,25 @@ export function BookingPanel({
   );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const selectedPack = HOUR_PACKS.find((p) => p.id === selectedPackId) ?? HOUR_PACKS[0];
+  const parsedHours = parseOrderHours(hoursInput);
+  const quote = parsedHours.ok ? priceForHours(parsedHours.hours) : null;
+  const currentHours = parsedHours.ok ? parsedHours.hours : DEFAULT_ORDER_HOURS;
+
+  const stepHours = (delta: number) => {
+    const base = parsedHours.ok ? parsedHours.hours : DEFAULT_ORDER_HOURS;
+    const next = Math.min(MAX_ORDER_HOURS, Math.max(MIN_ORDER_HOURS, base + delta));
+    setHoursInput(String(next));
+  };
+
+  const handleHoursKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      stepHours(1);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      stepHours(-1);
+    }
+  };
   const isMyanmar = profile.payer_region === 'myanmar';
   const mmTabs = getConfiguredMyanmarTabs(paymentEnvConfig ?? DEFAULT_MM_CONFIG);
   const [activeTab, setActiveTab] = useState<MyanmarPayMethodId>(mmTabs[0]?.id ?? 'kbzpay');
@@ -103,10 +123,11 @@ export function BookingPanel({
   const contactHref = SUPPORT_TELEGRAM_URL?.trim() || `mailto:${SUPPORT_EMAIL}`;
 
   const startMyanmarOrder = async () => {
+    if (!quote) return;
     setBusy(true);
     setMessage(null);
     try {
-      const order = await createMyanmarBooking(selectedPack.id);
+      const order = await createMyanmarBooking(quote.hours);
       setMyanmarOrder(order);
       setMyanmarSubmitted(false);
       setProofFile(null);
@@ -156,15 +177,16 @@ export function BookingPanel({
   };
 
   const payInternational = async (gateway: 'payfast' | 'paypal') => {
+    if (!quote) return;
     setBusy(true);
     setMessage(null);
     try {
       if (gateway === 'payfast') {
-        const { redirect_url } = await startPayfastCheckout(selectedPack.id);
+        const { redirect_url } = await startPayfastCheckout(quote.hours);
         window.location.href = redirect_url;
         return;
       }
-      const { approval_url, order_id, grant_id } = await startPaypalCheckout(selectedPack.id);
+      const { approval_url, order_id, grant_id } = await startPaypalCheckout(quote.hours);
       sessionStorage.setItem('paypal_checkout', JSON.stringify({ order_id, grant_id }));
       window.location.href = approval_url;
     } catch (e) {
@@ -206,40 +228,91 @@ export function BookingPanel({
               {t('mmPay24hNotice')}
             </p>
           )}
-          <div className="booking-packs" role="radiogroup" aria-label="Hour packs">
-            {HOUR_PACKS.map((pack) => {
-              const selected = pack.id === selectedPack.id;
-              const pct = isMyanmar
-                ? calcDiscountPercent(pack.listKyat, pack.launchKyat)
-                : calcDiscountPercent(pack.listUsd, pack.launchUsd);
-              const activePrice = isMyanmar
-                ? formatKyat(LAUNCH_OFFER_ACTIVE ? pack.launchKyat : pack.listKyat)
-                : formatUsd(LAUNCH_OFFER_ACTIVE ? pack.launchUsd : pack.listUsd);
-              const listPrice = isMyanmar ? formatKyat(pack.listKyat) : formatUsd(pack.listUsd);
+          <div className="booking-hours" data-testid="booking-hours-picker">
+            <div className="booking-hours__stepper">
+              <button
+                type="button"
+                className="booking-hours__step-btn"
+                aria-label="Decrease hours"
+                disabled={busy || (parsedHours.ok && currentHours <= MIN_ORDER_HOURS)}
+                onClick={() => stepHours(-1)}
+              >
+                −
+              </button>
+              <input
+                type="text"
+                inputMode="numeric"
+                role="spinbutton"
+                aria-label={t('pricingCalcHoursLabel')}
+                aria-valuemin={MIN_ORDER_HOURS}
+                aria-valuemax={MAX_ORDER_HOURS}
+                aria-valuenow={parsedHours.ok ? parsedHours.hours : undefined}
+                className="booking-hours__input"
+                data-testid="booking-hours-input"
+                value={hoursInput}
+                onChange={(e) => setHoursInput(e.target.value)}
+                onKeyDown={handleHoursKeyDown}
+                disabled={busy}
+              />
+              <button
+                type="button"
+                className="booking-hours__step-btn"
+                aria-label="Increase hours"
+                disabled={busy || (parsedHours.ok && currentHours >= MAX_ORDER_HOURS)}
+                onClick={() => stepHours(1)}
+              >
+                +
+              </button>
+              <span className="booking-hours__unit">{t('pricingCalcHoursLabel')}</span>
+            </div>
 
-              return (
+            <div className="booking-hours__quick" role="group" aria-label="Quick hour choices">
+              {QUICK_HOUR_OPTIONS.map((n) => (
                 <button
-                  key={pack.id}
+                  key={n}
                   type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  className={`booking-pack ${selected ? 'booking-pack--selected' : ''}`}
-                  onClick={() => setSelectedPackId(pack.id)}
+                  className={`booking-hours__quick-btn ${parsedHours.ok && parsedHours.hours === n ? 'booking-hours__quick-btn--selected' : ''}`}
+                  data-testid={`booking-quick-${n}`}
+                  onClick={() => setHoursInput(String(n))}
+                  disabled={busy}
                 >
-                  <div className="booking-pack__top">
-                    <strong>{pack.label}</strong>
-                    {pack.badge && <span className="booking-pack__badge">{pack.badge}</span>}
-                  </div>
-                  {LAUNCH_OFFER_ACTIVE && pct > 0 && (
-                    <span className="booking-pack__offer">Launch offer −{pct}%</span>
-                  )}
-                  <div className="booking-pack__price">
-                    {LAUNCH_OFFER_ACTIVE && <span className="booking-pack__list">{listPrice}</span>}
-                    <strong>{activePrice}</strong>
-                  </div>
+                  {n}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+
+            {quote ? (
+              <div className="booking-hours__summary" data-testid="booking-hours-summary">
+                <div className="booking-hours__total">
+                  <strong>{isMyanmar ? formatKyat(quote.kyat) : formatUsd(quote.usd)}</strong>
+                  <span className="booking-hours__rate">
+                    {t('pricingPerHour', {
+                      price: isMyanmar ? formatKyat(quote.perHourKyat) : formatUsd(quote.perHourUsd),
+                    })}
+                  </span>
+                </div>
+                {quote.savingUsd > 0 && (
+                  <div className="booking-hours__saving" data-testid="booking-hours-saving">
+                    {t('pricingCalcSave', {
+                      saving: isMyanmar ? formatKyat(quote.savingKyat) : formatUsd(quote.savingUsd),
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="booking-hours__error" role="alert" data-testid="booking-hours-error">
+                {!parsedHours.ok && parsedHours.reason === 'too_high' ? (
+                  <>
+                    {t('pricingCalcOverMax')}{' '}
+                    <a href={contactHref} target="_blank" rel="noreferrer">
+                      {t('pricingCalcContact')}
+                    </a>
+                  </>
+                ) : (
+                  t('pricingCalcInvalid')
+                )}
+              </p>
+            )}
           </div>
           <p className="booking-panel__hint">
             Valid {PACK_VALIDITY_MONTHS} months from purchase.
@@ -372,27 +445,28 @@ export function BookingPanel({
           <motion.button
             type="button"
             className="app__btn app__btn--start"
-            disabled={busy}
+            disabled={busy || !quote}
             onClick={() => void startMyanmarOrder()}
             whileTap={{ scale: 0.98 }}
           >
             {busy
               ? 'Creating order…'
-              : `Pay in Myanmar (${formatKyat(LAUNCH_OFFER_ACTIVE ? selectedPack.launchKyat : selectedPack.listKyat)})`}
+              : quote
+                ? `Pay in Myanmar (${formatKyat(quote.kyat)})`
+                : 'Pay in Myanmar'}
           </motion.button>
         )
       ) : (
         <>
-          <p className="booking-panel__total">
-            Total:{' '}
-            <strong>
-              {formatUsd(LAUNCH_OFFER_ACTIVE ? selectedPack.launchUsd : selectedPack.listUsd)} USD
-            </strong>
-          </p>
+          {quote && (
+            <p className="booking-panel__total">
+              Total: <strong>{formatUsd(quote.usd)} USD</strong>
+            </p>
+          )}
           <motion.button
             type="button"
             className="app__btn app__btn--start"
-            disabled={busy}
+            disabled={busy || !quote}
             onClick={() => void payInternational('paypal')}
             whileTap={{ scale: 0.98 }}
           >
@@ -401,7 +475,7 @@ export function BookingPanel({
           <motion.button
             type="button"
             className="app__btn app__btn--secondary"
-            disabled={busy}
+            disabled={busy || !quote}
             onClick={() => void payInternational('payfast')}
             whileTap={{ scale: 0.98 }}
           >

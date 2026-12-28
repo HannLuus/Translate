@@ -51,20 +51,16 @@ export function LandingPage({ onNavigate, isSignedIn }: LandingPageProps) {
   const hourQuote = quotePlanMinutes(60);
   const faqVars: Partial<Record<TranslationKey, Record<string, string | number>>> = {
     faqCostDocA: {
-      usd: docQuote.oneHour.usdLabel,
-      ks: docQuote.oneHour.kyatLabel,
+      usd: docQuote.usdLabel,
+      ks: docQuote.kyatLabel,
     },
     faqCostRecA: {
-      usd: hourQuote.oneHour.usdLabel,
-      ks: hourQuote.oneHour.kyatLabel,
-      usd25: hourQuote.twentyFiveHour.usdLabel,
-      ks25: hourQuote.twentyFiveHour.kyatLabel,
+      usd: hourQuote.usdLabel,
+      ks: hourQuote.kyatLabel,
     },
     faqCostLiveA: {
-      usd: hourQuote.oneHour.usdLabel,
-      ks: hourQuote.oneHour.kyatLabel,
-      usd25: hourQuote.twentyFiveHour.usdLabel,
-      ks25: hourQuote.twentyFiveHour.kyatLabel,
+      usd: hourQuote.usdLabel,
+      ks: hourQuote.kyatLabel,
     },
   };
 

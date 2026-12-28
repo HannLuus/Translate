@@ -86,11 +86,25 @@ export const en = {
   audience5: 'Cross-border families',
 
   // Pricing Section
-  pricingTitle: 'Simple hour packs — no subscription',
+  pricingTitle: 'Simple pricing — US$5 per meeting hour',
   pricingLead:
-    'Start with {minutes} free minutes for registered companies. After that, buy hours only when you need them.',
-  pricingOffer: 'Launch offer −{pct}%',
+    'Start with {minutes} free minutes for registered companies. After that, buy any whole number of hours from 1 to 500.',
+  pricingHeroRate: 'US$5 per meeting hour',
+  pricingHeroKyat: '25,000 Ks per hour',
+  pricingTierHeaderHours: 'Hours in order',
+  pricingTierHeaderUsd: 'US$ / hour',
+  pricingTierHeaderKyat: 'Ks / hour',
+  pricingTier1: 'Hour 1 to 50',
+  pricingTier2: 'Hour 51 to 100',
+  pricingTier3: 'Hour 101 to 500',
+  pricingTierNote: 'The lower price counts for the extra hours.',
+  pricingCalcTitle: 'Calculate your order',
+  pricingCalcHoursLabel: 'Hours',
   pricingPerHour: '{price}/hour',
+  pricingCalcSave: 'You save {saving}',
+  pricingCalcInvalid: 'Enter a whole number of hours from 1 to 500.',
+  pricingCalcOverMax: 'Need more than 500 hours?',
+  pricingCalcContact: 'Contact us',
   pricingStartTrial: 'Verify company for free trial',
   pricingValidTitle: 'Valid {months} months:',
   pricingValidText: 'purchased hours stay in your balance for a full year.',
@@ -109,7 +123,7 @@ export const en = {
   // What will it cost? (task 24)
   priceCostTitle: 'What will it cost?',
   priceCostLead:
-    'Hours of your plan are the only currency. A live meeting uses 1 hour of plan per hour. An uploaded recording uses 1 hour per hour of audio. A document uses {minutes} minutes per page. The US$ and Kyat figures below are the same minutes priced on the current launch packs.',
+    'Hours of your plan are the only currency. A live meeting uses 1 hour of plan per hour. An uploaded recording uses 1 hour per hour of audio. A document uses {minutes} minutes per page. The US$ and Kyat figures below use the standard US$5 / 25,000 Ks per hour rate.',
   priceCalcTabDoc: 'Document',
   priceCalcTabRec: 'Recorded meeting',
   priceCalcTabLive: 'Live meeting',
@@ -117,16 +131,14 @@ export const en = {
   priceCalcHours: 'Hours',
   priceCalcMinutes: 'Minutes',
   priceCalcResult:
-    'That uses {minutes} minutes of your plan — about {usd1} / {ks1} on the 1-hour pack, {usd25} / {ks25} on the 25-hour pack.',
+    'That uses {minutes} minutes of your plan — about {usd} / {ks} at the standard rate.',
   priceCalcResultBefore: 'That uses ',
   priceCalcResultMid: ' of your plan — about ',
-  priceCalcResultOn1h: ' on the 1-hour pack, ',
-  priceCalcResultOn25h: ' on the 25-hour pack.',
+  priceCalcResultAfter: ' at the standard rate.',
   priceCalcMinutesWord: '{minutes} minutes',
   priceExColWhat: 'Example',
   priceExColMinutes: 'Plan minutes',
-  priceExCol1h: '1-hour pack',
-  priceExCol25h: '25-hour pack',
+  priceExColPrice: 'Estimated cost',
   priceExDoc1: '1 page (one A4 page, about 30 lines)',
   priceExDoc5: '5 pages',
   priceExDoc20: '20 pages',
@@ -148,7 +160,7 @@ export const en = {
   priceFaqExpireA: 'Yes. Purchased hours stay in your balance for {months} months.',
   priceFaqMinQ: 'Is there a minimum?',
   priceFaqMinA:
-    'There is no minimum purchase beyond one hour pack. A document uses {minutes} minutes per page that is translated. A recording or live meeting uses the time that is actually processed. The meeting bot charges at least 1 minute.',
+    'The minimum order is 1 hour. A document uses {minutes} minutes per page that is translated. A recording or live meeting uses the time that is actually processed. The meeting bot charges at least 1 minute.',
 
   costCounting: 'Working out the length…',
   costDocLine: 'This document: {pages} pages = {minutes} minutes of your plan.',
@@ -166,13 +178,13 @@ export const en = {
 
   faqCostDocQ: 'How much does it cost to translate a document?',
   faqCostDocA:
-    'A 5-page document uses 10 minutes of your plan — about {usd} / {ks} on the 1-hour pack. Each page uses 2 minutes, whether it is a PDF page, a photo, or a scan.',
+    'A 5-page document uses 10 minutes of your plan — about {usd} / {ks}. Each page uses 2 minutes, whether it is a PDF page, a photo, or a scan.',
   faqCostRecQ: 'How much does a recorded meeting cost?',
   faqCostRecA:
-    'A 1-hour recording uses 60 minutes of your plan — about {usd} / {ks} on the 1-hour pack, or {usd25} / {ks25} on the 25-hour pack.',
+    'A 1-hour recording uses 60 minutes of your plan — {usd} / {ks} at the standard rate (less with volume discounts on orders over 50 hours).',
   faqCostLiveQ: 'How much does a live meeting cost?',
   faqCostLiveA:
-    'A 1-hour live meeting uses 60 minutes of your plan — about {usd} / {ks} on the 1-hour pack, or {usd25} / {ks25} on the 25-hour pack.',
+    'A 1-hour live meeting uses 60 minutes of your plan — {usd} / {ks} at the standard rate (less with volume discounts on orders over 50 hours).',
   faqCostLink: 'Open the calculator on the pricing page',
 
   // Honest Limits
@@ -374,8 +386,8 @@ export const en = {
   savedMeetingsEmptyDesc:
     'When you finish a meeting and click Save, your full Burmese & English transcript, summary, decisions, and action items will appear here.',
   purchasesTitle: 'Your purchases & balance',
-  purchasesEmpty: 'No purchases yet. Your 30 free trial minutes or bought packs will show here.',
-  buyMoreHours: 'Buy hour pack',
+  purchasesEmpty: 'No purchases yet. Your 30 free trial minutes or bought hours will show here.',
+  buyMoreHours: 'Buy hours',
 
   // Plain Error Messages
   errNetworkRecording: 'Connection lost — we keep recording and catch up when it is back.',

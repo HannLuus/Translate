@@ -649,6 +649,7 @@
   .pub-cost-table td {
     display: block;
     width: 100%;
+    box-sizing: border-box;
   }
 
   .pub-cost-table tr {

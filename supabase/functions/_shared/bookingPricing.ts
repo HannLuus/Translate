@@ -1,64 +1,112 @@
-export interface HourPack {
-  id: '1h' | '5h' | '10h' | '25h';
-  hours: number;
-  label: string;
-  listUsd: number;
-  launchUsd: number;
-  listKyat: number;
-  launchKyat: number;
-  badge?: string;
-}
-
 export const TRIAL_MINUTES = 30;
 export const DOC_MINUTES_PER_PAGE = 2;
 export const PACK_VALIDITY_MONTHS = 12;
 export const PACK_VALIDITY_DAYS = 365;
-export const LAUNCH_OFFER_ACTIVE = true;
 
-export const HOUR_PACKS: readonly HourPack[] = [
-  {
-    id: '1h',
-    hours: 1,
-    label: '1 hour',
-    listUsd: 3.9,
-    launchUsd: 3,
-    listKyat: 16_000,
-    launchKyat: 12_000,
-  },
-  {
-    id: '5h',
-    hours: 5,
-    label: '5 hours',
-    listUsd: 16.9,
-    launchUsd: 13,
-    listKyat: 65_000,
-    launchKyat: 50_000,
-    badge: 'Popular',
-  },
-  {
-    id: '10h',
-    hours: 10,
-    label: '10 hours',
-    listUsd: 31,
-    launchUsd: 24,
-    listKyat: 117_000,
-    launchKyat: 90_000,
-  },
-  {
-    id: '25h',
-    hours: 25,
-    label: '25 hours',
-    listUsd: 71.5,
-    launchUsd: 55,
-    listKyat: 260_000,
-    launchKyat: 200_000,
-    badge: 'Best value',
-  },
-] as const;
+export const MIN_ORDER_HOURS = 1;
+export const MAX_ORDER_HOURS = 500;
+export const NORMAL_USD_PER_HOUR = 5;
+export const NORMAL_KYAT_PER_HOUR = 25_000;
 
-export function calcDiscountPercent(listPrice: number, launchPrice: number): number {
-  if (listPrice <= 0 || launchPrice >= listPrice) return 0;
-  return Math.round(((listPrice - launchPrice) / listPrice) * 100);
+export interface OrderPriceQuote {
+  hours: number;
+  usd: number;
+  kyat: number;
+  listUsd: number;
+  listKyat: number;
+  savingUsd: number;
+  savingKyat: number;
+  perHourUsd: number;
+  perHourKyat: number;
+}
+
+export type ParsedOrderHours =
+  | { ok: true; hours: number }
+  | { ok: false; reason: 'invalid' | 'too_high' };
+
+const LEGACY_PACK_IDS = new Set(['1h', 'h1', '5h', 'h5', '10h', 'h10', '25h', 'h25']);
+
+export function isLegacyPackId(packId: unknown): boolean {
+  if (typeof packId !== 'string') return false;
+  return LEGACY_PACK_IDS.has(packId.trim().toLowerCase());
+}
+
+export function resolveOrderHours(body: {
+  hours?: unknown;
+  pack_id?: unknown;
+}): { ok: true; hours: number } | { ok: false; error: string } {
+  if (isLegacyPackId(body.pack_id)) {
+    return { ok: false, error: 'Prices have changed. Please refresh the page.' };
+  }
+  const parsed = parseOrderHours(body.hours);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      error:
+        parsed.reason === 'too_high'
+          ? 'Maximum 500 hours per order. Please contact us for larger orders.'
+          : 'Please enter a whole number of hours between 1 and 500.',
+    };
+  }
+  return parsed;
+}
+
+export function parseOrderHours(raw: unknown): ParsedOrderHours {
+  let n: number;
+  if (typeof raw === 'number') {
+    if (!Number.isInteger(raw)) return { ok: false, reason: 'invalid' };
+    n = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return { ok: false, reason: 'invalid' };
+    n = Number(trimmed);
+    if (!Number.isSafeInteger(n)) return { ok: false, reason: 'invalid' };
+  } else {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  if (n < MIN_ORDER_HOURS) return { ok: false, reason: 'invalid' };
+  if (n > MAX_ORDER_HOURS) return { ok: false, reason: 'too_high' };
+  return { ok: true, hours: n };
+}
+
+export function priceForHours(hours: number): OrderPriceQuote {
+  if (!Number.isInteger(hours) || hours < MIN_ORDER_HOURS || hours > MAX_ORDER_HOURS) {
+    throw new RangeError(`Hours must be a whole number from ${MIN_ORDER_HOURS} to ${MAX_ORDER_HOURS}`);
+  }
+
+  const h1 = Math.min(hours, 50);
+  const h2 = Math.max(0, Math.min(hours, 100) - 50);
+  const h3 = Math.max(0, hours - 100);
+
+  const totalCents = h1 * 500 + h2 * 450 + h3 * 400;
+  const listCents = hours * 500;
+  const savingCents = listCents - totalCents;
+
+  const kyat = h1 * 25_000 + h2 * 22_500 + h3 * 20_000;
+  const listKyat = hours * 25_000;
+  const savingKyat = listKyat - kyat;
+
+  return {
+    hours,
+    usd: totalCents / 100,
+    kyat,
+    listUsd: listCents / 100,
+    listKyat,
+    savingUsd: savingCents / 100,
+    savingKyat,
+    perHourUsd: Math.round(totalCents / hours) / 100,
+    perHourKyat: Math.round(kyat / hours),
+  };
+}
+
+export function packIdForHours(hours: number): string {
+  return `flat_${hours}`;
+}
+
+export function formatHoursLabel(hours: number): string {
+  const safe = Number.isFinite(hours) ? hours : 0;
+  return `${safe} ${safe === 1 ? 'hour' : 'hours'}`;
 }
 
 export function formatUsd(amount: number): string {
@@ -66,38 +114,12 @@ export function formatUsd(amount: number): string {
 }
 
 export function formatKyat(amount: number): string {
-  return `${amount.toLocaleString('en-US')} Ks`;
+  return `${Math.round(amount).toLocaleString('en-US')} Ks`;
 }
 
-const PACK_ALIASES: Record<string, HourPack['id']> = {
-  '1h': '1h',
-  h1: '1h',
-  '5h': '5h',
-  h5: '5h',
-  '10h': '10h',
-  h10: '10h',
-  '25h': '25h',
-  h25: '25h',
-};
-
-export function getPackById(packId: string | undefined | null): HourPack | undefined {
-  if (!packId) return undefined;
-  const canonical = PACK_ALIASES[packId.trim().toLowerCase()];
-  if (!canonical) return undefined;
-  return HOUR_PACKS.find((p) => p.id === canonical);
-}
-
-export function getPackPriceUsd(pack: HourPack): number {
-  return LAUNCH_OFFER_ACTIVE ? pack.launchUsd : pack.listUsd;
-}
-
-export function getPackPriceKyat(pack: HourPack): number {
-  return LAUNCH_OFFER_ACTIVE ? pack.launchKyat : pack.listKyat;
-}
-
-export function getPackPriceZar(pack: HourPack, zarPerUsd = 18.5): number {
+export function usdToZar(usd: number, zarPerUsd = 18.5): number {
   const rate = Number.isFinite(zarPerUsd) && zarPerUsd > 0 ? zarPerUsd : 18.5;
-  return Math.round(getPackPriceUsd(pack) * rate);
+  return Math.round(usd * rate);
 }
 
 export function hoursToSeconds(hours: number): number {

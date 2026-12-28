@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useI18n } from '../i18n';
 import { formatUserError } from '../lib/errorMessages';
-import { calcDiscountPercent } from '../lib/pricing';
+import { formatHoursLabel, formatUsd } from '../lib/pricing';
 import {
   fetchPurchasesAndUsage,
   type PurchaseGrantRecord,
@@ -13,7 +13,7 @@ function formatAmount(currency: string, value: number): string {
   const upper = currency.toUpperCase();
   if (upper === 'MMK') return `${Math.round(value).toLocaleString('en-US')} Ks`;
   if (upper === 'ZAR') return `R${Math.round(value).toLocaleString('en-US')}`;
-  return `US$${Number(value).toFixed(2)}`;
+  return formatUsd(Number(value));
 }
 
 function methodLabel(method: string, source: string | null): string {
@@ -65,22 +65,22 @@ export function PurchasesPanel({ onClose }: { onClose: () => void }) {
 
       {!loading && !error && (
         <>
-          <h3 className="purchases-panel__subtitle">Hour packs &amp; grants</h3>
+          <h3 className="purchases-panel__subtitle">Purchased hours &amp; grants</h3>
           {grants.length === 0 ? (
             <p className="booking-panel__hint">{t('purchasesEmpty')}</p>
           ) : (
             <ul className="purchases-list">
               {grants.map((g) => {
                 const hoursLeft = (Number(g.seconds_remaining) / 3600).toFixed(2).replace(/\.00$/, '');
-                const pct =
-                  g.launch_offer_applied && g.list_amount_value && g.list_amount_value > g.amount_value
-                    ? calcDiscountPercent(Number(g.list_amount_value), Number(g.amount_value))
+                const saving =
+                  g.list_amount_value != null && Number(g.list_amount_value) > Number(g.amount_value)
+                    ? Number(g.list_amount_value) - Number(g.amount_value)
                     : 0;
                 return (
                   <li key={g.id} className="purchases-list__item">
                     <div className="purchases-list__top">
                       <strong>
-                        {Number(g.hours_purchased)} h · {methodLabel(g.payment_method, g.payment_source)}
+                        {formatHoursLabel(Number(g.hours_purchased))} · {methodLabel(g.payment_method, g.payment_source)}
                       </strong>
                       <span className={`purchases-status purchases-status--${g.status}`}>
                         {g.status}
@@ -92,7 +92,9 @@ export function PurchasesPanel({ onClose }: { onClose: () => void }) {
                         {g.payment_method === 'trial'
                           ? 'Free'
                           : formatAmount(g.amount_currency, Number(g.amount_value))}
-                        {pct > 0 ? ` (Launch −${pct}%)` : ''}
+                        {saving > 0
+                          ? ` (Volume discount: ${formatAmount(g.amount_currency, saving)})`
+                          : ''}
                       </span>
                       <span>{hoursLeft} h left</span>
                       {g.expires_at && (

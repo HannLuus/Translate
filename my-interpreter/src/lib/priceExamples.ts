@@ -1,27 +1,18 @@
 import {
   DOC_MINUTES_PER_PAGE,
+  NORMAL_KYAT_PER_HOUR,
+  NORMAL_USD_PER_HOUR,
+  TRIAL_MINUTES,
   formatKyat,
   formatUsd,
-  HOUR_PACKS,
-  LAUNCH_OFFER_ACTIVE,
-  TRIAL_MINUTES,
-  type HourPack,
 } from './pricing';
 
-export interface PackMinutePrice {
-  packId: HourPack['id'];
-  hours: number;
+export interface CostQuote {
   minutes: number;
   usd: number;
   kyat: number;
   usdLabel: string;
   kyatLabel: string;
-}
-
-export interface CostQuote {
-  minutes: number;
-  oneHour: PackMinutePrice;
-  twentyFiveHour: PackMinutePrice;
 }
 
 export interface PriceExampleRow {
@@ -31,14 +22,6 @@ export interface PriceExampleRow {
   audioMinutes?: number;
   minutes: number;
   quote: CostQuote;
-}
-
-function packPriceUsd(pack: HourPack): number {
-  return LAUNCH_OFFER_ACTIVE ? pack.launchUsd : pack.listUsd;
-}
-
-function packPriceKyat(pack: HourPack): number {
-  return LAUNCH_OFFER_ACTIVE ? pack.launchKyat : pack.listKyat;
 }
 
 /** Round a USD amount up to the next cent. */
@@ -53,20 +36,11 @@ export function roundKyatUp(amount: number): number {
   return Math.ceil(amount / 10 - 1e-9) * 10;
 }
 
-export function packById(id: HourPack['id']): HourPack {
-  const pack = HOUR_PACKS.find((p) => p.id === id);
-  if (!pack) throw new Error(`Unknown pack ${id}`);
-  return pack;
-}
-
-export function priceForPlanMinutes(minutes: number, pack: HourPack): PackMinutePrice {
-  const safeMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
-  const packMinutes = pack.hours * 60;
-  const usd = roundUsdUp((safeMinutes * packPriceUsd(pack)) / packMinutes);
-  const kyat = roundKyatUp((safeMinutes * packPriceKyat(pack)) / packMinutes);
+export function priceForPlanMinutes(minutes: number): CostQuote {
+  const safeMinutes = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0;
+  const usd = roundUsdUp((safeMinutes * NORMAL_USD_PER_HOUR) / 60);
+  const kyat = roundKyatUp((safeMinutes * NORMAL_KYAT_PER_HOUR) / 60);
   return {
-    packId: pack.id,
-    hours: pack.hours,
     minutes: safeMinutes,
     usd,
     kyat,
@@ -76,12 +50,7 @@ export function priceForPlanMinutes(minutes: number, pack: HourPack): PackMinute
 }
 
 export function quotePlanMinutes(minutes: number): CostQuote {
-  const safeMinutes = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0;
-  return {
-    minutes: safeMinutes,
-    oneHour: priceForPlanMinutes(safeMinutes, packById('1h')),
-    twentyFiveHour: priceForPlanMinutes(safeMinutes, packById('25h')),
-  };
+  return priceForPlanMinutes(minutes);
 }
 
 export function documentPlanMinutes(pages: number): number {
@@ -156,5 +125,5 @@ export function priceExampleRows(): PriceExampleRow[] {
 }
 
 export function formatQuoteLine(quote: CostQuote): string {
-  return `${quote.oneHour.usdLabel} / ${quote.oneHour.kyatLabel} · ${quote.twentyFiveHour.usdLabel} / ${quote.twentyFiveHour.kyatLabel}`;
+  return `${quote.usdLabel} / ${quote.kyatLabel}`;
 }

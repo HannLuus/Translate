@@ -1,5 +1,5 @@
 import { activateHourGrant } from '../_shared/activateGrant.ts';
-import { getPackById } from '../_shared/bookingPricing.ts';
+import { formatHoursLabel } from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { sendRejectionEmail } from '../_shared/notify.ts';
 import { getUserFromRequest, rest, unauthorized } from '../_shared/supabaseAuth.ts';
@@ -82,10 +82,9 @@ Deno.serve(async (req) => {
     }
 
     if (grant.user_email) {
-      const pack = getPackById(grant.pack_id);
       await sendRejectionEmail({
         to: grant.user_email,
-        packLabel: pack ? pack.label : `${Number(grant.hours_purchased)} hour(s)`,
+        packLabel: formatHoursLabel(Number(grant.hours_purchased)),
         amountKyat: Number(grant.amount_value),
         referenceCode: grant.reference_code,
         reason,

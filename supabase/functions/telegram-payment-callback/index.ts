@@ -1,5 +1,5 @@
 import { activateHourGrant } from '../_shared/activateGrant.ts';
-import { getPackById } from '../_shared/bookingPricing.ts';
+import { formatHoursLabel } from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import {
   sendCompanyTrialApprovedEmail,
@@ -126,10 +126,9 @@ async function performAction(grantId: string, action: 'c' | 'r'): Promise<{ ok: 
   const grant = rows[0];
   if (!grant) return { ok: false, label: 'Pending booking not found (maybe already handled).' };
   if (grant.user_email) {
-    const pack = getPackById(grant.pack_id);
     await sendRejectionEmail({
       to: grant.user_email,
-      packLabel: pack ? pack.label : `${Number(grant.hours_purchased)} hour(s)`,
+      packLabel: formatHoursLabel(Number(grant.hours_purchased)),
       amountKyat: Number(grant.amount_value),
       referenceCode: grant.reference_code,
       reason,
@@ -339,10 +338,9 @@ Deno.serve(async (req) => {
   }
 
   if (grant.user_email) {
-    const pack = getPackById(grant.pack_id);
     await sendRejectionEmail({
       to: grant.user_email,
-      packLabel: pack ? pack.label : `${Number(grant.hours_purchased)} hour(s)`,
+      packLabel: formatHoursLabel(Number(grant.hours_purchased)),
       amountKyat: Number(grant.amount_value),
       referenceCode: grant.reference_code,
       reason,

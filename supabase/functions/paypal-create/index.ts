@@ -1,8 +1,9 @@
 import {
-  LAUNCH_OFFER_ACTIVE,
-  getPackById,
-  getPackPriceUsd,
+  formatHoursLabel,
   hoursToSeconds,
+  packIdForHours,
+  priceForHours,
+  resolveOrderHours,
 } from '../_shared/bookingPricing.ts';
 import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { getUserFromRequest, rest, unauthorized } from '../_shared/supabaseAuth.ts';
@@ -32,7 +33,7 @@ async function paypalAccessToken(): Promise<string> {
   return data.access_token;
 }
 
-Deno.serve(async (req) => {
+export async function handlePaypalCreateRequest(req: Request): Promise<Response> {
   const cors = handleCors(req);
   if (cors) return cors;
   if (req.method !== 'POST') {
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
   const user = await getUserFromRequest(req);
   if (!user) return unauthorized();
 
-  const body = (await req.json()) as { pack_id?: string; gateway?: string };
+  const body = (await req.json()) as { hours?: unknown; pack_id?: string; gateway?: string };
   if (body.gateway && body.gateway !== 'paypal') {
     return new Response(JSON.stringify({ error: 'Use gateway paypal' }), {
       status: 400,
@@ -53,13 +54,16 @@ Deno.serve(async (req) => {
     });
   }
 
-  const pack = getPackById(body.pack_id);
-  if (!pack) {
-    return new Response(JSON.stringify({ error: 'Invalid pack_id' }), {
+  const resolved = resolveOrderHours(body);
+  if (!resolved.ok) {
+    return new Response(JSON.stringify({ error: resolved.error }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
+  const hours = resolved.hours;
+  const quote = priceForHours(hours);
+  const packId = packIdForHours(hours);
 
   const returnUrl = Deno.env.get('PAYPAL_RETURN_URL');
   const cancelUrl = Deno.env.get('PAYPAL_CANCEL_URL') ?? returnUrl;
@@ -79,23 +83,23 @@ Deno.serve(async (req) => {
     });
   }
 
-  const amountNum = getPackPriceUsd(pack);
+  const amountNum = quote.usd;
   const amount = amountNum.toFixed(2);
   const insert = await rest('hour_grants', {
     method: 'POST',
     body: JSON.stringify({
       user_id: user.id,
       user_email: user.email ?? null,
-      pack_id: pack.id,
-      hours_purchased: pack.hours,
-      seconds_remaining: hoursToSeconds(pack.hours),
+      pack_id: packId,
+      hours_purchased: hours,
+      seconds_remaining: hoursToSeconds(hours),
       status: 'pending',
       payment_method: 'paypal',
       payment_source: 'paypal',
       amount_currency: 'USD',
       amount_value: amountNum,
-      list_amount_value: pack.listUsd,
-      launch_offer_applied: LAUNCH_OFFER_ACTIVE,
+      list_amount_value: quote.listUsd,
+      launch_offer_applied: false,
     }),
     prefer: 'return=representation',
   });
@@ -127,7 +131,7 @@ Deno.serve(async (req) => {
             reference_id: grantId,
             custom_id: grantId,
             amount: { currency_code: 'USD', value: amount },
-            description: `Myanmar Meeting Assistant — ${pack.label}`,
+            description: `Myanmar Meeting Assistant — ${formatHoursLabel(hours)}`,
           },
         ],
         application_context: {
@@ -158,13 +162,14 @@ Deno.serve(async (req) => {
       method: 'PATCH',
       body: JSON.stringify({ external_ref: order.id }),
     });
-    console.log(JSON.stringify({ event: 'paypal_order_created', grant_id: grantId, order_id: order.id, pack_id: pack.id }));
+    console.log(JSON.stringify({ event: 'paypal_order_created', grant_id: grantId, order_id: order.id, pack_id: packId, hours_purchased: hours }));
     return new Response(
       JSON.stringify({
         order_id: order.id,
         approval_url: approve,
         grant_id: grantId,
-        pack_id: pack.id,
+        pack_id: packId,
+        hours_purchased: hours,
         amount_usd: amountNum,
       }),
       {
@@ -181,4 +186,8 @@ Deno.serve(async (req) => {
     }
     throw e;
   }
-});
+}
+
+if (import.meta.main) {
+  Deno.serve(handlePaypalCreateRequest);
+}

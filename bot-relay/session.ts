@@ -22,7 +22,7 @@ import {
   type BillingState,
 } from './billingClock.ts';
 import { bytesToBase64, encodePcm16ToImaAdpcm, IMA_ADPCM_CODEC, base64ToBytes } from './imaAdpcmEncode.ts';
-import { shouldDropInterpretResult } from './textFilters.ts';
+import { readInterpretResult, shouldDropInterpretResult } from './textFilters.ts';
 import {
   createUtteranceDetector,
   int16ToPcmBytes,
@@ -82,7 +82,7 @@ export type MeetingRuntime = {
   inFlight: number;
   queue: QueuedUtterance[];
   recent: Array<{ burmese: string; english: string }>;
-  lastEnglish: string;
+  lastEnglish: Map<number, string>;
   billing: BillingState;
   counts: { heard: number; sent: number; dropped: number; errors: number };
   closedAt: number | null;
@@ -102,7 +102,7 @@ export function createMeetingRuntime(meeting: BotMeetingRow): MeetingRuntime {
     inFlight: 0,
     queue: [],
     recent: [],
-    lastEnglish: '',
+    lastEnglish: new Map(),
     billing: createBillingState(),
     counts: { heard: 0, sent: 0, dropped: 0, errors: 0 },
     closedAt: null,
@@ -266,9 +266,14 @@ async function processJob(runtime: MeetingRuntime, deps: RelayDeps, job: QueuedU
       recentContext: runtime.recent,
       botUserId: runtime.meeting.user_id,
     });
-    const drop = shouldDropInterpretResult(result.englishText, result.burmeseText, runtime.lastEnglish);
-    if (drop || result.fallbackReason) {
+    const line = readInterpretResult(result);
+    // Compare with this person's own last line only: two people may both say "Yes, I agree".
+    const lastEnglish = runtime.lastEnglish.get(job.participantId) ?? '';
+    const drop = line.failure ?? shouldDropInterpretResult(line.english, line.burmese, lastEnglish);
+    if (drop) {
       runtime.counts.dropped += 1;
+      // Reason and person number only, never the words: a lost voice must be visible in the log.
+      console.warn(JSON.stringify({ event: 'bot_line_dropped', participant: job.participantId, reason: drop.slice(0, 80) }));
       return;
     }
     await deps.insertSegment({
@@ -277,13 +282,13 @@ async function processJob(runtime: MeetingRuntime, deps: RelayDeps, job: QueuedU
       speaker: job.speaker,
       participant_id: job.participantId,
       started_at_rel: job.startedAtRel,
-      burmese: result.burmeseText.trim(),
-      english: result.englishText.trim(),
+      burmese: line.burmese,
+      english: line.english,
     });
-    runtime.lastEnglish = result.englishText.trim() || runtime.lastEnglish;
+    if (line.english) runtime.lastEnglish.set(job.participantId, line.english);
     runtime.recent = [
       ...runtime.recent,
-      { burmese: result.burmeseText.trim(), english: result.englishText.trim() },
+      { burmese: line.burmese, english: line.english },
     ].slice(-6);
     runtime.counts.sent += 1;
   } catch {

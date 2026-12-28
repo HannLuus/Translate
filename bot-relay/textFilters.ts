@@ -26,6 +26,24 @@ export function isDuplicateSegment(candidate: string, lastLine: string): boolean
   return jaccard(new Set(tokenize(c)), new Set(tokenize(l))) >= 0.72;
 }
 
+/**
+ * interpret() also reports `english_detected` in fallbackReason. That is NOT a failure: the person spoke
+ * English and the English text is right there. Dropping it made English speakers vanish from the meeting
+ * (28 Dec 2026: 45 lines lost). Anything else in fallbackReason is a real failure.
+ */
+export function readInterpretResult(result: {
+  englishText: string;
+  burmeseText: string;
+  fallbackReason?: string | null;
+}): { english: string; burmese: string; failure: string | null } {
+  const spokeEnglish = result.fallbackReason === 'english_detected';
+  return {
+    english: result.englishText.trim().replace(/^\[English\]\s*/, ''),
+    burmese: result.burmeseText.trim(),
+    failure: spokeEnglish ? null : result.fallbackReason || null,
+  };
+}
+
 export function shouldDropInterpretResult(english: string, burmese: string, lastEnglish: string): string | null {
   const eng = english.trim();
   const my = burmese.trim();

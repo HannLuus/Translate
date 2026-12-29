@@ -1,5 +1,11 @@
 # Translate (Burmese ↔ English interpreter) — handoff for Antigravity
 
+> **Four rules for every task** (full page: `/root/ops/HANDOFF-STANDARD.md`, read it first; this project's own rules win if they differ)
+> 1. Find the cause before you fix. After three failed fixes, stop and report.
+> 2. For every bug, write a test that fails first, then fix it, and keep the test.
+> 3. Task files name exact files, exact checks and a "Review focus" (what is most likely to go wrong for a real user).
+> 4. No "done" without fresh proof: every "Done when" item is PASS, FAIL or NOT TESTED, with the real result.
+
 Phrase from Lucas: **"translate next task"**. Claude writes tasks, reviews and DEPLOYS. You build.
 
 ## Big picture

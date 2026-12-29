@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { assignLines, fillGaps, pickClip, summarizeVoices, textMatch, toMeetingTime, type SpokenWord } from './roomVoicesCore.ts';
+import { assignLines, fillGaps, pickClip, recordingGone, summarizeVoices, textMatch, toMeetingTime, type SpokenWord } from './roomVoicesCore.ts';
 
 const say = (voice: string, start: number, text: string): SpokenWord[] =>
   text.split(' ').map((t, i) => ({ voice, start: start + i * 0.5, end: start + i * 0.5 + 0.4, text: t }));
@@ -59,4 +59,14 @@ Deno.test('unclear lines: same person around it, or nobody', () => {
   const lines = [line(1, 10), line(2, 20), line(3, 30), line(4, 40), line(5, 50), line(6, 300)];
   const v = (idx: number, voice: string) => ({ idx, voice, english: `l${idx}` });
   assertEquals(fillGaps(lines, [v(1, '1'), v(3, '1'), v(5, '2')]).map((l) => l.voice), ['1', '1', '1', '', '2', '']);
+});
+
+Deno.test('a deleted or expired recording is gone; a waiting or partly kept one is not', () => {
+  const now = Date.parse('2026-12-29T12:00:00Z');
+  assertEquals(recordingGone([], now), false);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: null }], now), false);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: '2026-12-30T00:00:00Z' }], now), false);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: '2026-12-29T11:00:00Z' }], now), true);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'deleted' } }], now), true);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'deleted' } }, { id: 'b', status: { code: 'done' } }], now), false);
 });

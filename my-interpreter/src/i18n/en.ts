@@ -74,7 +74,7 @@ export const en = {
   diff6Title:
     'You know what is kept',
   diff6Text:
-    'Our own server does not keep your meeting audio or uploaded files. When the assistant joins an online meeting, our meeting service Recall.ai keeps a recording. Ask us and we delete it.',
+    'Our own server does not keep your meeting audio or uploaded files. When the assistant joins an online meeting, our meeting service Recall.ai keeps a recording for 5 days. Then it is deleted automatically.',
 
   // Landing Audience
   audienceTitle: 'Who it is for',
@@ -206,7 +206,7 @@ export const en = {
     'It runs in your browser on Windows, Mac, Android and iPhone — no app store download. For a Zoom, Teams or Google Meet meeting you only paste the meeting link and the assistant joins the meeting by itself, so it works on any device.',
   faq3Q: 'Is my meeting audio or document stored?',
   faq3A:
-    'Uploaded files and microphone sound are not kept on our server. When the assistant joins a Zoom, Teams or Google Meet meeting, our meeting service Recall.ai (Tokyo) keeps a recording with sound and picture until we delete it. If you ask the app to name several people on one computer, we also save a clip of a few seconds of each voice with that meeting. The text of your meetings is saved in your account automatically. Email us to have a recording deleted.',
+    'Uploaded files and microphone sound are not kept on our server. When the assistant joins a Zoom, Teams or Google Meet meeting, our meeting service Recall.ai (Tokyo) keeps a recording with sound and picture for 5 days. Then it is deleted automatically. If you ask the app to name several people on one computer, we also save a clip of a few seconds of each voice with that meeting. The text of your meetings is saved in your account automatically. Email us to have a recording deleted sooner.',
   faq4Q: 'Does it work on poor or slow internet?',
   faq4A:
     'Yes, it is designed for real Myanmar connections. Audio is compressed before upload, and if your connection drops briefly, you can also upload a recorded audio file afterwards to transcribe and generate minutes.',
@@ -240,7 +240,7 @@ export const en = {
   legalTermsTitle: 'Terms of Service',
   legalRefundTitle: 'Refund Policy',
   legalPrivacySummary:
-    'We save your email, glossary and profiles, payment records, forwarded invitations and the text of your meetings. Our own server does not keep meeting audio or uploaded documents, except a short clip of each voice when you ask us to name several people on one computer. When the assistant joins an online meeting, Recall.ai (Tokyo) keeps a recording with sound and picture until we delete it. You can delete saved meetings in the app, or email us to delete a recording or your account.',
+    'We save your email, glossary and profiles, payment records, forwarded invitations and the text of your meetings. Our own server does not keep meeting audio or uploaded documents, except a short clip of each voice when you ask us to name several people on one computer. When the assistant joins an online meeting, Recall.ai (Tokyo) keeps a recording with sound and picture for 5 days. Then it is deleted automatically. You can delete saved meetings in the app, or email us to delete a recording sooner or to delete your account.',
   legalTermsSummary:
     'AI translation helps you follow meetings and documents, but it is not a certified legal or medical translation. One account is for one person. Make sure you have permission from participants before recording. Purchased hours are valid for 12 months.',
   legalRefundSummary:
@@ -812,7 +812,7 @@ export const en = {
   downloadMinutesPdfBusy: 'Preparing PDF…',
   downloadMinutesPdfError: 'Could not make the PDF. Please try again.',
   roomVoicesTitle: 'Several people on one computer?',
-  roomVoicesHow: 'When people sit together in a meeting room, everything they say is under one name. The app can separate their voices. Listen to each voice, type the name, and the minutes are written again with the right people.',
+  roomVoicesHow: 'When people sit together in a meeting room, everything they say is under one name. The app can separate their voices. Listen to each voice, type the name, and the minutes are written again with the right people. Do this within 5 days of the meeting: after that the recording is deleted.',
   roomVoicesWhich: 'Which computer was shared?',
   roomVoicesLines: 'lines',
   roomVoicesStart: 'Separate the voices',

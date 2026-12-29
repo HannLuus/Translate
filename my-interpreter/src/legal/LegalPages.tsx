@@ -82,8 +82,8 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
           </li>
           <li>
             <strong>Online meetings joined by the assistant:</strong> our meeting service Recall.ai
-            makes a recording with sound and picture and keeps it in its Tokyo region. It has no
-            automatic end date today: it stays there until we delete it. Email us and we delete it.
+            makes a recording with sound and picture and keeps it in its Tokyo region for 5
+            days. Then it is deleted automatically. Email us if you want it deleted sooner.
           </li>
           <li>
             <strong>Uploaded documents:</strong> scanned PDFs and photos are processed to generate
@@ -132,8 +132,8 @@ export function PrivacyPage({ onNavigate, isSignedIn }: LegalPageProps) {
         <p>
           You can delete any saved meeting or forwarded invitation directly inside the app at any
           time (unused forwarded invitations are also deleted automatically after 60 days). Deleting
-          a saved meeting does not delete the Recall.ai recording or the working text of the
-          assistant; email us to have those deleted too. To
+          a saved meeting does not delete the working text of the assistant, or the Recall.ai
+          recording before its 5 days are over; email us to have those deleted too. To
           request full account deletion, email{' '}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> — we delete accounts within 7
           days of request.

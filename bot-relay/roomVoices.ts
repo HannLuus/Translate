@@ -10,8 +10,10 @@ import {
   assignLines,
   fillGaps,
   pickClip,
+  recordingGone,
   summarizeVoices,
   toMeetingTime,
+  type BotRecording,
   type RecordingPart,
   type RoomLine,
   type SpokenWord,
@@ -23,6 +25,8 @@ type Part = { download_url: string; participant?: { id?: number }; start_timesta
 const BYTES_PER_SECOND = 32_000;
 const CHUNK = 4_000_000;
 const MAX_ATTEMPTS = 4;
+
+const RECORDING_GONE = 'The recording of this meeting is already deleted, so the voices can no longer be separated. Recordings are kept for 5 days.';
 
 /** Message the organiser may read; anything else is shown as a general error. */
 class Plain extends Error {}
@@ -54,7 +58,8 @@ async function recallJson(path: string): Promise<Record<string, unknown>> {
 }
 
 async function findParts(recallBotId: string, participantId: number): Promise<Part[]> {
-  const bot = (await recallJson(`bot/${encodeURIComponent(recallBotId)}/`)) as { recordings?: Array<{ id: string }> };
+  const bot = (await recallJson(`bot/${encodeURIComponent(recallBotId)}/`)) as { recordings?: BotRecording[] };
+  if (recordingGone(bot.recordings ?? [], Date.now())) throw new Plain(RECORDING_GONE);
   const out: Part[] = [];
   for (const rec of bot.recordings ?? []) {
     const list = (await recallJson(`audio_separate/?recording_id=${encodeURIComponent(rec.id)}`)) as {

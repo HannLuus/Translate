@@ -121,6 +121,9 @@ async function patchMeeting(deps: BotApiDeps, id: string, patch: Record<string, 
   if (!res.ok) throw new Error('Could not update the meeting');
 }
 
+/** How long Recall.ai keeps a meeting recording. */
+export const RECORDING_KEPT_HOURS = 5 * 24;
+
 export async function handleBotStart(req: Request, deps: BotApiDeps = defaultBotApiDeps()): Promise<Response> {
   const cors = handleCors(req);
   if (cors) return cors;
@@ -214,6 +217,9 @@ export async function handleBotStart(req: Request, deps: BotApiDeps = defaultBot
       meeting_url: meetingUrl,
       bot_name: BOT_NAME,
       recording_config: {
+        // Sound and picture are deleted by Recall.ai 5 days after the meeting (Lucas, 29 Dec 2026).
+        // The privacy texts promise this: change both together.
+        retention: { type: 'timed', hours: RECORDING_KEPT_HOURS },
         audio_separate_raw: {},
         realtime_endpoints: [
           {

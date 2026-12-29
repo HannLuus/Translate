@@ -137,3 +137,12 @@ export function pickClip(fileWords: SpokenWord[], voice: string, maxSeconds = 9)
   }
   return best ? { start: Math.max(0, best.start - 0.1), seconds: best.end - best.start + 0.3 } : null;
 }
+
+export type BotRecording = { id: string; expires_at?: string | null; status?: { code?: string } };
+
+/** True when there were recordings and every one of them has been deleted or has expired. */
+export function recordingGone(recordings: BotRecording[], now: number): boolean {
+  return recordings.length > 0 && recordings.every((r) =>
+    r.status?.code === 'deleted' || (!!r.expires_at && Date.parse(r.expires_at) <= now)
+  );
+}

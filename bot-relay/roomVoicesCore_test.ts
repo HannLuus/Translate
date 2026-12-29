@@ -63,10 +63,12 @@ Deno.test('unclear lines: same person around it, or nobody', () => {
 
 Deno.test('a deleted or expired recording is gone; a waiting or partly kept one is not', () => {
   const now = Date.parse('2026-12-29T12:00:00Z');
-  assertEquals(recordingGone([], now), false);
-  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: null }], now), false);
-  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: '2026-12-30T00:00:00Z' }], now), false);
-  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: '2026-12-29T11:00:00Z' }], now), true);
-  assertEquals(recordingGone([{ id: 'a', status: { code: 'deleted' } }], now), true);
-  assertEquals(recordingGone([{ id: 'a', status: { code: 'deleted' } }, { id: 'b', status: { code: 'done' } }], now), false);
+  assertEquals(recordingGone([], now, null), false);
+  assertEquals(recordingGone([], now, '2026-12-29T11:50:00Z'), false);
+  assertEquals(recordingGone([], now, '2026-12-28T11:50:00Z'), true);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: null }], now, null), false);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: '2026-12-30T00:00:00Z' }], now, null), false);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'done' }, expires_at: '2026-12-29T11:00:00Z' }], now, null), true);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'deleted' } }], now, null), true);
+  assertEquals(recordingGone([{ id: 'a', status: { code: 'deleted' } }, { id: 'b', status: { code: 'done' } }], now, null), false);
 });

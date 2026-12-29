@@ -140,9 +140,13 @@ export function pickClip(fileWords: SpokenWord[], voice: string, maxSeconds = 9)
 
 export type BotRecording = { id: string; expires_at?: string | null; status?: { code?: string } };
 
-/** True when there were recordings and every one of them has been deleted or has expired. */
-export function recordingGone(recordings: BotRecording[], now: number): boolean {
-  return recordings.length > 0 && recordings.every((r) =>
+/**
+ * True when every recording has been deleted or has expired. Recall.ai drops a deleted recording from the list,
+ * so an empty list means "gone" once the meeting ended over an hour ago, and "not ready yet" before that.
+ */
+export function recordingGone(recordings: BotRecording[], now: number, endedAt: string | null): boolean {
+  if (!recordings.length) return !!endedAt && now - Date.parse(endedAt) > 3_600_000;
+  return recordings.every((r) =>
     r.status?.code === 'deleted' || (!!r.expires_at && Date.parse(r.expires_at) <= now)
   );
 }

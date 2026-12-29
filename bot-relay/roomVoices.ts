@@ -57,9 +57,9 @@ async function recallJson(path: string): Promise<Record<string, unknown>> {
   return await res.json();
 }
 
-async function findParts(recallBotId: string, participantId: number): Promise<Part[]> {
+async function findParts(recallBotId: string, participantId: number, endedAt: string | null): Promise<Part[]> {
   const bot = (await recallJson(`bot/${encodeURIComponent(recallBotId)}/`)) as { recordings?: BotRecording[] };
-  if (recordingGone(bot.recordings ?? [], Date.now())) throw new Plain(RECORDING_GONE);
+  if (recordingGone(bot.recordings ?? [], Date.now(), endedAt)) throw new Plain(RECORDING_GONE);
   const out: Part[] = [];
   for (const rec of bot.recordings ?? []) {
     const list = (await recallJson(`audio_separate/?recording_id=${encodeURIComponent(rec.id)}`)) as {
@@ -142,14 +142,14 @@ async function separate(path: string, seconds: number, userId: string): Promise<
 }
 
 export async function processRoomVoices(job: Job) {
-  const [meeting] = await rows<{ recall_bot_id: string }>(`bot_meetings?id=eq.${job.bot_meeting_id}&select=recall_bot_id`);
+  const [meeting] = await rows<{ recall_bot_id: string; ended_at: string | null }>(`bot_meetings?id=eq.${job.bot_meeting_id}&select=recall_bot_id,ended_at`);
   const segs = await rows<{ idx: number; started_at_rel: number | null; burmese: string | null; english: string | null }>(
     `bot_segments?bot_meeting_id=eq.${job.bot_meeting_id}&participant_id=eq.${job.participant_id}&select=idx,started_at_rel,burmese,english&order=idx.asc&limit=10000`,
   );
   const lines: RoomLine[] = segs.map((s) => ({
     idx: s.idx, startedAtRel: s.started_at_rel ?? 0, burmese: s.burmese ?? '', english: s.english ?? '',
   }));
-  const parts = await findParts(meeting.recall_bot_id, job.participant_id);
+  const parts = await findParts(meeting.recall_bot_id, job.participant_id, meeting.ended_at);
   if (!parts.length) throw new Error('recording not ready');
 
   const dir = await Deno.makeTempDir({ prefix: 'room-voices-' });
